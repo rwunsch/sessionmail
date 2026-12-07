@@ -40,14 +40,16 @@ CLAUDE = 7_000_001           # a claude that exists only in the injected `ps` ta
 HOOKS_ON = '{"version": 1, "hooks": true}\n'
 HOOKS_OFF = '{"version": 1, "hooks": false}\n'
 
-has_kqueue = pytest.mark.skipif(not hasattr(select, "kqueue"),
-                                reason="the control case needs a host with kqueue")
+has_kqueue = pytest.mark.skipif(not _detect.can_watch(),
+                                reason="the control case needs a host with a watch (kqueue or inotify)")
 
 
 @pytest.fixture
 def no_kqueue(monkeypatch):
-    """This host, as one without `select.kqueue`."""
+    """This host, as one with no watch at all: no `select.kqueue`, and no
+    inotify either (Linux), so `_detect.watch_kind()` is None."""
     monkeypatch.delattr(select, "kqueue", raising=False)
+    monkeypatch.setattr(_detect, "_INOTIFY", False)
 
 
 def write(path: Path, text: str) -> Path:
@@ -396,6 +398,7 @@ CHILD_NO_KQUEUE = f"""
 import select
 from sessionmail import _seat, pager
 vars(select).pop("kqueue", None)
+from sessionmail import _detect as _dt; _dt._INOTIFY = False
 _seat._ps_table = lambda: ({{{CLAUDE}: 1}}, {{{CLAUDE}: "claude"}})
 _seat._ps_one = lambda pid: ({{}}, {{}})
 _seat.claude_for = lambda session, ps=None, me=None, live=None: {CLAUDE}

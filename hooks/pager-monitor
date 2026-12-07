@@ -16,8 +16,18 @@
 # NO `pager` ON PATH: Claude Code does not restart a monitor that exits, so
 # say so on stdout - the one channel the seat hears - in the pager's own
 # DEAF form, and exit 2, the pager's "could not look".
-if ! command -v pager >/dev/null 2>&1; then
+# Which pager: `sessionpager` (the same CLI under a name nothing else uses),
+# else a `pager` that says it is ours. Debian and Ubuntu ship /usr/bin/pager
+# (less, for man-db), so a bare `command -v pager` can find a stranger; its
+# `--version` says "less ...", ours says "pager, version ...".
+PAGER_CMD=
+if command -v sessionpager >/dev/null 2>&1; then
+    PAGER_CMD=sessionpager
+elif command -v pager >/dev/null 2>&1 && pager --version 2>/dev/null | grep -q '^pager, version'; then
+    PAGER_CMD=pager
+fi
+if [ -z "$PAGER_CMD" ]; then
     echo "pager: DEAF - the pager monitor found no \`pager\` on PATH (run \`uv tool install sessionmail\`). Run \`pager listen\` in the background to listen once it is installed."
     exit 2
 fi
-exec pager listen --monitor
+exec "$PAGER_CMD" listen --monitor

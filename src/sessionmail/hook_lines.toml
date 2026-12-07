@@ -62,7 +62,7 @@ deaf_not_listening = "pager: DEAF - pager is not listening, and no monitor hears
 # `pager mute` and `pager unmute` say it in place of the two ways out, and
 # the Stop hook says nothing at all. It names no arm instruction. Formatted
 # where said, with {platform} (sys.platform).
-cannot_listen = "pager cannot listen on {platform}: select.kqueue is missing, and the pager's watch needs it. Nothing pages this session and there is nothing to arm; `message list --unread` shows its mail."
+cannot_listen = "pager cannot listen on {platform}: it has neither select.kqueue nor inotify, and the pager's watch needs one. Nothing pages this session and there is nothing to arm; `message list --unread` shows its mail."
 # `pager status` before claude has started for this session (a
 # `session start` context generator, such as a wake item, runs before claude
 # is exec'd). Nothing CAN be listening yet, so it is not deaf - but nothing

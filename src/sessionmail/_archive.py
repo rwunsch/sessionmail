@@ -91,6 +91,8 @@ def _iso(t: float) -> str:
 def sidecar_dir(env: dict[str, str]) -> Path:
     if env.get("SESSION_SIDECAR_DIR"):
         return Path(env["SESSION_SIDECAR_DIR"])
+    if env.get("CLAUDE_CONFIG_DIR"):
+        return Path(os.path.expanduser(env["CLAUDE_CONFIG_DIR"])) / "sessions"
     return Path(env.get("HOME") or Path.home()) / ".claude" / "sessions"
 
 

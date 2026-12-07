@@ -385,7 +385,7 @@ state_leaf seats;    SEATS_LEAF="$STATE_LEAF"      # seats/<seat>/subscriptions/
 state_leaf sessions; SESSIONS_LEAF="$STATE_LEAF"   # sessions/<sid>/{address,subscriptions/}
 # Claude Code's per-session sidecars (<pid>.json) - where LIVE comes from. The
 # same override name `session list` and sessiontools read.
-SIDECAR_DIR="${SESSION_SIDECAR_DIR:-$HOME/.claude/sessions}"
+SIDECAR_DIR="${SESSION_SIDECAR_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sessions}"
 # The STORE DIRECTORY marker (nested-v1). Its name is shared with
 # `taskmaster.core.mailbox.STORE_MARKER`, which is what WRITES it; this generator
 # only ever READS it. Marker over inference — see the nested-layout note above.
@@ -1008,20 +1008,35 @@ live_sessions_json() {
   [ -d "$SIDECAR_DIR" ] || return 2
   ps_tab="$(LC_ALL=C TZ=UTC ps -axo pid=,lstart= 2>/dev/null)" || return 2
   [ -n "$ps_tab" ] || return 2
+  # Linux: Claude Code writes procStart as clock ticks since boot (field 22
+  # of /proc/<pid>/stat), not a ctime. Its epoch is btime + ticks / HZ, the
+  # rule procps uses for lstart and sessiontools.procs.parse_start uses too.
+  # No /proc/stat (macOS): btime stays empty and a digits-only start is
+  # simply not provable, as before.
+  local btime="" hz=""
+  btime="$(awk '$1=="btime"{print $2; exit}' /proc/stat 2>/dev/null)" || btime=""
+  hz="$(getconf CLK_TCK 2>/dev/null)" || hz=""
+  case "$btime" in ''|*[!0-9]*) btime="" ;; esac
+  case "$hz" in ''|*[!0-9]*|0) hz="" ;; esac
   cars="$(for f in "$SIDECAR_DIR"/*.json; do
             [ -f "$f" ] || continue
             sidecar_read "$f"
           done)"
-  printf '%s\n' "$cars" | jq -s -c --arg ps "$ps_tab" '
+  printf '%s\n' "$cars" | jq -s -c --arg ps "$ps_tab" --arg btime "$btime" --arg hz "$hz" '
     def epoch: try (gsub(" +"; " ") | sub("^ | $"; ""; "g")
                     | strptime("%a %b %d %H:%M:%S %Y") | mktime) catch null;
+    def claimed: if test("^[0-9]{1,20}$")
+                 then (if $btime != "" and $hz != ""
+                       then ($btime | tonumber) + (((. | tonumber) / ($hz | tonumber)) | floor)
+                       else null end)
+                 else epoch end;
     ([ $ps | split("\n")[]
        | capture("^\\s*(?<pid>[0-9]+)\\s+(?<start>.*\\S)\\s*$")? ]
      | map({key: .pid, value: (.start | epoch)}) | from_entries) as $started
     | [ .[]
         | select(.sid != "" and .start != "")
         | ($started[.pid] // null) as $t
-        | (.start | epoch) as $s
+        | (.start | claimed) as $s
         | select($t != null and $s != null and (($t - $s) | fabs) <= 2)
         | {session_id: .sid, agent: .agent} ]'
 }

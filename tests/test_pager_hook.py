@@ -181,7 +181,8 @@ def test_hooks_json_registers_both_events_through_the_shim():
     shim = ROOT / "hooks/pager-hook"
     assert shim.stat().st_mode & stat.S_IXUSR, "the shim must be executable"
     body = shim.read_text()
-    assert 'exec pager hook "$@"' in body
+    assert 'exec "$PAGER_CMD" hook "$@"' in body
+    assert "command -v sessionpager" in body, "prefer the name no OS ships (Debian: /usr/bin/pager is less)"
     assert "CLAUDE_CODE_SESSION_ID" not in body, "no second copy of the seat rule in shell"
 
 

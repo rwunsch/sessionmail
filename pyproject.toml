@@ -43,6 +43,8 @@ dependencies = [
 [project.scripts]
 message = "sessionmail.message:cli"
 pager = "sessionmail.pager:cli"
+# The same CLI under a name no OS ships: Debian/Ubuntu have /usr/bin/pager (less).
+sessionpager = "sessionmail.pager:cli"
 memory = "sessionmail.memory:cli"
 
 [project.urls]

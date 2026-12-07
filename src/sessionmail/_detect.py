@@ -108,18 +108,126 @@ EX_UNSUPPORTED = 5
 
 def can_watch() -> bool:
     """Can this platform make the watch? The ONE capability check: true iff
-    `select` has `kqueue` (BSD and macOS). Everything that must not reach
-    the watch where it cannot be made asks this, and nothing else spells
-    the test out."""
-    return hasattr(select, "kqueue")
+    `select` has `kqueue` (BSD and macOS) or libc has inotify (Linux).
+    Everything that must not reach the watch where it cannot be made asks
+    this, and nothing else spells the test out."""
+    return watch_kind() is not None
+
+
+def _ctypes_errno() -> int:
+    import ctypes
+    return ctypes.get_errno()
+
+
+def _inotify_lib():
+    """libc's inotify calls through ctypes (Linux), or None where there are
+    none. Looked up once; no third-party package and no child process."""
+    global _INOTIFY
+    if _INOTIFY is None:
+        _INOTIFY = False
+        if sys.platform.startswith("linux"):
+            try:
+                import ctypes
+                import ctypes.util
+                libc = ctypes.CDLL(ctypes.util.find_library("c") or "libc.so.6",
+                                   use_errno=True)
+                libc.inotify_init1.argtypes = [ctypes.c_int]
+                libc.inotify_init1.restype = ctypes.c_int
+                libc.inotify_add_watch.argtypes = [ctypes.c_int, ctypes.c_char_p,
+                                                   ctypes.c_uint32]
+                libc.inotify_add_watch.restype = ctypes.c_int
+                _INOTIFY = libc
+            except (OSError, AttributeError):
+                _INOTIFY = False
+    return _INOTIFY or None
+
+
+_INOTIFY: object | None = None
+#: <sys/inotify.h>: what changes new/'s listing (kqueue's NOTE_WRITE on a
+#: directory fires for the same four).
+_IN_CREATE, _IN_DELETE = 0x100, 0x200
+_IN_MOVED_FROM, _IN_MOVED_TO = 0x40, 0x80
+_IN_ONLYDIR = 0x01000000
+_IN_MASK = _IN_CREATE | _IN_DELETE | _IN_MOVED_FROM | _IN_MOVED_TO | _IN_ONLYDIR
+_IN_NONBLOCK, _IN_CLOEXEC = os.O_NONBLOCK, getattr(os, "O_CLOEXEC", 0o2000000)
+
+
+def watch_kind() -> str | None:
+    """'kqueue' (BSD, macOS), 'inotify' (Linux), or None: no watch here."""
+    if hasattr(select, "kqueue"):
+        return "kqueue"
+    if _inotify_lib() is not None:
+        return "inotify"
+    return None
+
+
+class _Waiter:
+    """The event leg, whichever the kernel offers: `wait(seconds)` returns on
+    a change to the directory or when SECONDS run out, whichever is first.
+    The caller rescans either way; the event only decides how soon."""
+
+    def __init__(self, new: Path) -> None:
+        self.kind = watch_kind()
+        if self.kind is None:
+            raise Unsupported()
+        if self.kind == "kqueue":
+            # O_EVTONLY (macOS): a watch-only descriptor that does not pin the
+            # volume. The kqueue holds this fd for the life of the wait and both
+            # close with the process - nothing is left behind.
+            self._fd = os.open(new, os.O_RDONLY | getattr(os, "O_EVTONLY", 0))
+            self._kq = select.kqueue()
+            try:
+                self._kq.control([select.kevent(
+                    self._fd,
+                    filter=select.KQ_FILTER_VNODE,
+                    flags=select.KQ_EV_ADD | select.KQ_EV_CLEAR,
+                    fflags=select.KQ_NOTE_WRITE | select.KQ_NOTE_EXTEND,
+                )], 0, 0)
+            except BaseException:
+                self.close()
+                raise
+            return
+        libc = _inotify_lib()
+        fd = libc.inotify_init1(_IN_NONBLOCK | _IN_CLOEXEC)
+        if fd < 0:
+            err = _ctypes_errno()
+            raise OSError(err, os.strerror(err), str(new))
+        self._fd = fd
+        if libc.inotify_add_watch(fd, os.fsencode(new), _IN_MASK) < 0:
+            err = _ctypes_errno()
+            os.close(fd)
+            raise OSError(err, os.strerror(err), str(new))
+
+    def wait(self, seconds: float) -> None:
+        seconds = max(0.0, seconds)
+        if self.kind == "kqueue":
+            self._kq.control(None, 1, seconds)
+            return
+        ready, _, _ = select.select([self._fd], [], [], seconds)
+        if ready:
+            # Drain every queued event: the rescan reads the directory itself.
+            try:
+                while os.read(self._fd, 65536):
+                    pass
+            except BlockingIOError:
+                pass
+
+    def close(self) -> None:
+        kq = getattr(self, "_kq", None)
+        if kq is not None:
+            kq.close()
+        fd = getattr(self, "_fd", None)
+        if fd is not None:
+            os.close(fd)
+            self._fd = None
 
 
 class Unsupported(Exception):
-    """This platform has no kqueue, so new/ cannot be watched here."""
+    """This platform has neither kqueue nor inotify, so new/ cannot be watched here."""
 
     def __init__(self, platform: str | None = None) -> None:
         self.platform = sys.platform if platform is None else platform
-        super().__init__(f"cannot watch on {self.platform}: select.kqueue is missing")
+        super().__init__(f"cannot watch on {self.platform}: neither select.kqueue nor inotify is available")
 
 
 class NoSuchBox(Exception):
@@ -194,18 +302,8 @@ def detect(box: Path | str, *, poll: float = DEFAULT_POLL,
         raise Unsupported()
     new = _new_dir(Path(box))
 
-    # O_EVTONLY (macOS): a watch-only descriptor that does not pin the
-    # volume. The kqueue holds this fd for the life of the wait and both
-    # close with the process - nothing is left behind.
-    fd = os.open(new, os.O_RDONLY | getattr(os, "O_EVTONLY", 0))
-    kq = select.kqueue()
+    waiter = _Waiter(new)
     try:
-        kq.control([select.kevent(
-            fd,
-            filter=select.KQ_FILTER_VNODE,
-            flags=select.KQ_EV_ADD | select.KQ_EV_CLEAR,
-            fflags=select.KQ_NOTE_WRITE | select.KQ_NOTE_EXTEND,
-        )], 0, 0)
         deadline = None if timeout is None else time.monotonic() + timeout
         while True:
             # Look FIRST: a resident is returned without waiting at all.
@@ -237,10 +335,9 @@ def detect(box: Path | str, *, poll: float = DEFAULT_POLL,
                 wait = min(wait, deadline - now)
             # An event OR the wait expiring: either way, look again. The
             # event only decides how soon.
-            kq.control(None, 1, max(0.0, wait))
+            waiter.wait(wait)
     finally:
-        kq.close()
-        os.close(fd)
+        waiter.close()
 
 
 def follow(box: Path | str, on_wake: Callable[[list[Arrival]], None], *,

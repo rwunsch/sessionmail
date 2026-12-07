@@ -25,7 +25,17 @@
 # that no session id appears in this file, because the seat rule has one
 # copy and it is not in shell. PPID is only "about once", which is all a
 # nudge needs.
-if ! command -v pager >/dev/null 2>&1; then
+# Which pager: `sessionpager` (the same CLI under a name nothing else uses),
+# else a `pager` that says it is ours. Debian and Ubuntu ship /usr/bin/pager
+# (less, for man-db), so a bare `command -v pager` can find a stranger; its
+# `--version` says "less ...", ours says "pager, version ...".
+PAGER_CMD=
+if command -v sessionpager >/dev/null 2>&1; then
+    PAGER_CMD=sessionpager
+elif command -v pager >/dev/null 2>&1 && pager --version 2>/dev/null | grep -q '^pager, version'; then
+    PAGER_CMD=pager
+fi
+if [ -z "$PAGER_CMD" ]; then
     stamp="${TMPDIR:-/tmp}/sessionmail-not-installed.$(id -u).$PPID"
     if [ ! -f "$stamp" ]; then
         : > "$stamp" 2>/dev/null
@@ -33,4 +43,4 @@ if ! command -v pager >/dev/null 2>&1; then
     fi
     exit 0
 fi
-exec pager hook "$@"
+exec "$PAGER_CMD" hook "$@"
