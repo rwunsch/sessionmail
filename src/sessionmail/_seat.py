@@ -38,6 +38,7 @@ that changes what it is measuring.
 from __future__ import annotations
 
 from sessionplatform import locks as fcntl
+from sessionplatform import procs
 import json
 import os
 import stat
@@ -1978,7 +1979,7 @@ def clear_listening(seat: Seat, session: str, pid: int) -> None:
 
 def _pid_alive(pid: int) -> bool:
     try:
-        os.kill(pid, 0)
+        procs.probe(pid)
     except ProcessLookupError:
         return False
     except PermissionError:
