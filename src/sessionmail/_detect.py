@@ -149,7 +149,8 @@ _IN_CREATE, _IN_DELETE = 0x100, 0x200
 _IN_MOVED_FROM, _IN_MOVED_TO = 0x40, 0x80
 _IN_ONLYDIR = 0x01000000
 _IN_MASK = _IN_CREATE | _IN_DELETE | _IN_MOVED_FROM | _IN_MOVED_TO | _IN_ONLYDIR
-_IN_NONBLOCK, _IN_CLOEXEC = os.O_NONBLOCK, getattr(os, "O_CLOEXEC", 0o2000000)
+# inotify is Linux only; the getattr defaults (Linux values) let this module import on Windows.
+_IN_NONBLOCK, _IN_CLOEXEC = getattr(os, "O_NONBLOCK", 0o4000), getattr(os, "O_CLOEXEC", 0o2000000)
 
 
 def watch_kind() -> str | None:

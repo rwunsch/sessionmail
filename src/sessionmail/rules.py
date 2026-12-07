@@ -117,7 +117,6 @@ writes nothing, so a `wake!` wakes through a mode and leaves it on.
 from __future__ import annotations
 
 import os
-import pwd
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -134,6 +133,8 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from types import MappingProxyType
 from typing import Literal
+
+from sessionplatform import accounts
 
 from sessionmail import _headers, _operator, _outside, _parsers, _seat, _settings, _voice
 
@@ -1701,7 +1702,7 @@ def account_home() -> Path:
     agent could change that at load"* (10.28), and `$HOME` is
     an environment variable too. So the locked file's root is the one an
     agent's environment cannot move."""
-    return Path(pwd.getpwuid(os.getuid()).pw_dir)
+    return accounts.home_dir()
 
 
 def default_locked_path() -> Path:

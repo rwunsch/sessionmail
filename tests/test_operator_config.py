@@ -30,6 +30,8 @@ from click.testing import CliRunner
 from conftest import ACCOUNT_DEFAULT, SC6_OPERATOR, write_operator
 from test_message_subscription import IVAN_SID, JUDY_SID, SID, as_seat, fleet, sub  # noqa: F401 - `fleet` is a fixture
 
+from sessionplatform import accounts
+
 from sessionmail import _operator
 from sessionmail import message as message_mod
 from sessionmail import pager as pager_mod
@@ -465,7 +467,7 @@ def test_an_unsafe_name_from_the_seam_is_no_default(stranger, monkeypatch, name)
     stranger(None)
     monkeypatch.setattr(_operator, "account_name", lambda: name)
     assert _operator.read() == _operator.NOTHING
-    monkeypatch.setattr(_operator.pwd, "getpwuid", lambda uid: _Entry(name))
+    monkeypatch.setattr(accounts.pwd, "getpwuid", lambda uid: _Entry(name))
     monkeypatch.setattr(_operator.os, "getuid", lambda: 501)
     assert REAL_ACCOUNT_NAME() is None
 
@@ -481,11 +483,11 @@ def test_no_pwd_entry_or_root_is_no_default(stranger, monkeypatch):
     assert _operator.read() == _operator.NOTHING
     monkeypatch.setattr(_operator, "account_name", REAL_ACCOUNT_NAME)
     monkeypatch.setattr(_operator.os, "getuid", lambda: 501)
-    monkeypatch.setattr(_operator.pwd, "getpwuid", no_entry)
+    monkeypatch.setattr(accounts.pwd, "getpwuid", no_entry)
     assert REAL_ACCOUNT_NAME() is None
     assert _operator.read() == _operator.NOTHING
     monkeypatch.setattr(_operator.os, "getuid", lambda: 0)
-    monkeypatch.setattr(_operator.pwd, "getpwuid", lambda uid: _Entry("root"))
+    monkeypatch.setattr(accounts.pwd, "getpwuid", lambda uid: _Entry("root"))
     assert REAL_ACCOUNT_NAME() is None
     assert _operator.read() == _operator.NOTHING
 
@@ -493,7 +495,7 @@ def test_no_pwd_entry_or_root_is_no_default(stranger, monkeypatch):
 def test_the_account_name_is_case_folded(monkeypatch):
     """Test 7's other side: a safe name is taken, case-folded."""
     monkeypatch.setattr(_operator.os, "getuid", lambda: 501)
-    monkeypatch.setattr(_operator.pwd, "getpwuid", lambda uid: _Entry("Acct-Default"))
+    monkeypatch.setattr(accounts.pwd, "getpwuid", lambda uid: _Entry("Acct-Default"))
     assert REAL_ACCOUNT_NAME() == "acct-default"
 
 

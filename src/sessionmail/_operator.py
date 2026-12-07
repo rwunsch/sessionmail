@@ -51,11 +51,12 @@ is a separate, later change.
 from __future__ import annotations
 
 import os
-import pwd
 import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 from stat import S_ISDIR, S_ISREG
+
+from sessionplatform import accounts
 
 from . import _settings
 from ._maildir import strict_mode
@@ -272,12 +273,10 @@ def account_name() -> str | None:
     as a person), or when the name is not a safe local part. THE test seam
     for the default (the suite's conftest patches it to a fake name: on a
     real host it can be a live seat's name)."""
-    uid = os.getuid()
-    if uid == 0:
+    if accounts.is_superuser():
         return None
-    try:
-        name = pwd.getpwuid(uid).pw_name
-    except KeyError:
+    name = accounts.login_name()
+    if name is None:
         return None
     return _safe_name(name)
 

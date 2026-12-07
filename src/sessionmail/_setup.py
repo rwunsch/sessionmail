@@ -134,7 +134,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import pwd
 import re
 import shlex
 import shutil
@@ -144,6 +143,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TextIO
+
+from sessionplatform import accounts
 
 #: The verb's name. A rename inside `message` is this one edit.
 VERB = "setup"
@@ -1326,9 +1327,8 @@ def delivery_step(env: Mapping[str, str], profile: Step) -> Step:
                      "switches a host to index at delivery")
     prog, user = service_argv(line)
     runs = f"{INSERT_SERVICE}/unix runs {prog or '(no argv=)'}"
-    try:
-        me = pwd.getpwuid(os.getuid()).pw_name
-    except KeyError:
+    me = accounts.login_name()
+    if me is None:
         me = str(os.getuid())
     if user and user != me:
         return fixed(BLOCKED, f"{runs} as user={user}, but setup runs as {me}: the profile it "
