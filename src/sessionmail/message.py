@@ -10,7 +10,7 @@ from datetime import datetime
 
 import click
 
-import fcntl
+from sessionplatform import locks as fcntl
 import os
 import re
 import signal

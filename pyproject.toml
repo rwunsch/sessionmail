@@ -21,6 +21,7 @@ dependencies = [
     "mcp>=2.2.0",
     "pymdown-extensions>=10.0",
     "sessiontools>=0.3.3",
+    "sessionplatform>=0.1.0",
 ]
 
 # One package, three commands (OpenSpec spec package):
@@ -113,3 +114,7 @@ dev = ["pytest>=8", "jsonschema>=4"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.uv.sources]
+# The sibling checkout, editable, until sessionplatform is published.
+sessionplatform = { path = "../sessionplatform", editable = true }

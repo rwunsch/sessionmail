@@ -39,7 +39,7 @@ one read or write with `LayerError`, never an import of this package.
 
 from __future__ import annotations
 
-import fcntl
+from sessionplatform import locks as fcntl
 import json
 import os
 import time

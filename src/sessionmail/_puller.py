@@ -56,7 +56,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import email.utils
-import fcntl
+from sessionplatform import locks as fcntl
 import imaplib
 import ipaddress
 import json

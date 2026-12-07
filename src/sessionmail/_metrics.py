@@ -17,7 +17,7 @@ not report as failed because a metrics file is unwritable."""
 
 from __future__ import annotations
 
-import fcntl
+from sessionplatform import locks as fcntl
 import os
 import re
 from pathlib import Path

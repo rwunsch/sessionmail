@@ -29,7 +29,7 @@ subprocess, no network.
 
 from __future__ import annotations
 
-import fcntl
+from sessionplatform import locks as fcntl
 import json
 import math
 import os

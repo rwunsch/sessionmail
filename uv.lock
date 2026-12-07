@@ -735,6 +735,7 @@ dependencies = [
     { name = "markdown" },
     { name = "mcp" },
     { name = "pymdown-extensions" },
+    { name = "sessionplatform" },
     { name = "sessiontools" },
 ]
 
@@ -751,6 +752,7 @@ requires-dist = [
     { name = "markdown", specifier = ">=3.6" },
     { name = "mcp", specifier = ">=2.2.0" },
     { name = "pymdown-extensions", specifier = ">=10.0" },
+    { name = "sessionplatform", editable = "../sessionplatform" },
     { name = "sessiontools", specifier = ">=0.3.3" },
 ]
 
@@ -758,6 +760,19 @@ requires-dist = [
 dev = [
     { name = "jsonschema", specifier = ">=4" },
     { name = "pytest", specifier = ">=8" },
+]
+
+[[package]]
+name = "sessionplatform"
+version = "0.1.0"
+source = { editable = "../sessionplatform" }
+
+[package.metadata]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = ">=8" },
+    { name = "ruff", specifier = ">=0.6" },
 ]
 
 [[package]]
