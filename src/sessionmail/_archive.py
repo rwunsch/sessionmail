@@ -45,6 +45,8 @@ from email.policy import default as default_policy
 from pathlib import Path
 from typing import Callable, Iterable
 
+from sessionplatform import maildir as _md
+
 from . import _boxes, _drop, _generator, _seat
 from ._maildir import make_private_dirs, strict_mode
 
@@ -691,10 +693,11 @@ def _dangling(ctx: Ctx, c: Census) -> None:
 def _fresh_name(leaf: Path, name: str) -> Path:
     """A free maildir name beside NAME: its unique part gets `-arch<N>`,
     and any `:2,<flags>` info is kept."""
-    base, sep, info = name.partition(":2,")
+    base = _md.split_info(name)[0]
+    info = name[len(base):]                 # keeps the separator this name already has
     n = 1
     while True:
-        cand = leaf / (f"{base}-arch{n}{sep}{info}")
+        cand = leaf / (f"{base}-arch{n}{info}")
         if not cand.exists():
             return cand
         n += 1

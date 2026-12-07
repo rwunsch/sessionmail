@@ -38,6 +38,8 @@ from email.parser import BytesHeaderParser
 from email.policy import default as default_policy
 from pathlib import Path
 
+from sessionplatform import maildir as _md
+
 from . import _outside
 from ._headers import UNREADABLE, Unreadable, as_written, read_header, safe_header
 
@@ -69,7 +71,6 @@ DEFAULT_ROOT = f"{DEFAULT_MAIL_ROOT}/{BOXES}"
 #: Where a mail root came from (`mail_root_why`, `message path --why`).
 FROM_VAR, FROM_FILE, FROM_DEFAULT = f"${ROOT_VAR}", "mail.json root", "default"
 
-_INFO = re.compile(r":2,[A-Za-z]*$")
 
 
 class NoSuchBox(Exception):
@@ -517,7 +518,7 @@ def box_dir(box: str, env: dict[str, str] | None = None) -> Path:
 
 
 def _key(path: Path) -> str:
-    return _INFO.sub("", path.name)
+    return _md.split_info(path.name)[0]
 
 
 def bare_id(value: str | None) -> str:
@@ -689,8 +690,7 @@ def is_draft(path: Path) -> bool:
     (`<name>:2,D`, alone or among others). The flag is how every reader
     tells a draft from mail; notmuch maps it to its `draft` tag. By NAME
     only: nothing is opened."""
-    m = _INFO.search(path.name)
-    return m is not None and "D" in m.group(0)[3:]
+    return "D" in _md.flags(path.name)
 
 
 @dataclass(frozen=True)
