@@ -27,7 +27,10 @@ BARE_PATH = "/usr/bin:/bin"
 def _fake_pager(directory: Path, said: str = "pid=$$ argv=$*") -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     fake = directory / "pager"
-    fake.write_text(f'#!/bin/sh\necho "{said}"\n')
+    # It answers `--version` as the real pager does: the shim checks that, so a
+    # `pager` that is something else (Debian's /usr/bin/pager is less) is never run.
+    fake.write_text(f'#!/bin/sh\nif [ "$1" = --version ]; then echo "pager, version 0"; exit 0; fi\n'
+                    f'echo "{said}"\n')
     fake.chmod(0o755)
     return fake
 
@@ -102,8 +105,16 @@ def test_the_shim_text_never_names_a_venv():
 
 
 def test_no_pager_on_path_says_deaf_on_stdout_and_exits_2(tmp_path):
+    # No pager of OURS on the bare PATH. Another `pager` may be there (Debian and
+    # Ubuntu: /usr/bin/pager is less): the shim must not take it for ours, so it
+    # is still DEAF - the case the shim's `--version` check exists for.
     for d in BARE_PATH.split(os.pathsep):
-        assert not (Path(d) / "pager").exists(), d
+        assert not (Path(d) / "sessionpager").exists(), d
+        other = Path(d) / "pager"
+        if other.exists():
+            v = subprocess.run([str(other), "--version"], capture_output=True, text=True,
+                               timeout=10, stdin=subprocess.DEVNULL)
+            assert not v.stdout.startswith("pager, version"), other
     shim = _checkout(tmp_path)       # a checkout venv pager exists: still DEAF
     result = subprocess.run([str(shim)], capture_output=True, text=True, timeout=10,
                             env={**os.environ, "PATH": BARE_PATH})

@@ -318,7 +318,7 @@ def test_nothing_installs_or_bootstraps_it_and_message_seat_agent_reaches_the_pa
     for word in ("launchctl", "LaunchAgents", "seat-agent"):
         assert word not in makefile, f"the Makefile mentions {word}"
     assert "seat-agent" not in pyproject and 'packages = ["src/sessionmail"]' in pyproject
-    assert set(tomllib.loads(pyproject)["project"]["scripts"]) == {"message", "pager", "memory"}
+    assert set(tomllib.loads(pyproject)["project"]["scripts"]) == {"message", "pager", "memory", "sessionpager"}
     from sessionmail import message
     assert Path(message.SEAT_AGENT) == WRAPPER.resolve()
     assert Path(message.SEAT_TEMPLATE) == TEMPLATE.resolve()

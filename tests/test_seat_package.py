@@ -61,7 +61,7 @@ def test_both_artifacts_lines_name_the_seat_dir():
 
 def test_nothing_new_is_on_path():
     """The package spec's three commands, exactly (ruling (b))."""
-    assert set(pyproject()["project"]["scripts"]) == {"message", "pager", "memory"}
+    assert set(pyproject()["project"]["scripts"]) == {"message", "pager", "memory", "sessionpager"}
 
 
 # ── the shims at the old paths ───────────────────────────────────────────────

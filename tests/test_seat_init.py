@@ -646,7 +646,7 @@ def test_seat_init_is_a_message_verb_and_no_command_of_its_own(git_env):
     file: after an option click does not know, argparse's own help answers,
     with the prog that file sets (design §3)."""
     text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text()
-    assert set(tomllib.loads(text)["project"]["scripts"]) == {"message", "pager", "memory"}
+    assert set(tomllib.loads(text)["project"]["scripts"]) == {"message", "pager", "memory", "sessionpager"}
     assert "seat-init" not in text and "seat_init" not in text
     assert 'packages = ["src/sessionmail"]' in text
     assert os.access(SCRIPT, os.X_OK)
