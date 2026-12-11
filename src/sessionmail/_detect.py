@@ -14,10 +14,12 @@ The contract, whole:
     (D07: the detector detects; marking, moving, claiming are not here),
     so a caller that never moves anything out of new/ gets the same list
     back on every call - by design, and said out loud.
-  - BLOCKS on an in-process kqueue watch of the new/ directory: it
-    rings ~1 ms after the file lands; a file descriptor in this
-    process, so R16 holds by construction - there is no child to orphan).
-  - A POLL LEG behind the watch: kqueue's own wait is bounded to POLL
+  - BLOCKS on an in-process watch of the new/ directory
+    (sessionplatform.watch): kqueue on macOS and inotify on Linux ring
+    ~1 ms after the file lands; where there is neither (Windows) it scans
+    new/'s listing every 0.5 s. All of it is in this process, so R16
+    holds by construction - there is no child to orphan.
+  - A POLL LEG behind the watch: the watch's wait is bounded to POLL
     seconds and every return, event or not, rescans. That IS the 1 s
     fallback the design allows, behind the watch, not instead of it.
   - SETTLE (a batch window, opt-in, default 0): once new/ is non-empty
@@ -38,8 +40,8 @@ $SESSIONMAIL_ROOT, else mail.json's `root`, else ~/.sessionkit/mail; then
 stores/, or agents/ on a tree born before the move).
 One-shot: print each Message-ID in new/ as `<id>` on its own line, exit
 0; exit 124 on --timeout; exit 2 when the box cannot be watched; exit 5
-on a platform with no kqueue (`can_watch()` is False): one line naming
-the platform, before anything is opened.
+where `can_watch()` is False (one line naming the platform, before
+anything is opened) - no platform since the poll fallback.
 --follow never exits: each wake reports each file ONCE for the life of
 the run (the loop remembers what it has reported, not the
 disk), then waits for the next; with --exec CMD the ids go to CMD as
@@ -84,7 +86,6 @@ from __future__ import annotations
 
 import errno
 import os
-import select
 import subprocess
 import sys
 import time
@@ -94,6 +95,8 @@ from email.parser import BytesHeaderParser
 from email.policy import default as default_policy
 from pathlib import Path
 
+from sessionplatform import watch as _watch
+
 from sessionmail import _maildir
 from sessionmail._headers import as_written, safe_header
 
@@ -101,130 +104,35 @@ DEFAULT_POLL = 1.0
 POLL_VAR = "SESSIONMAIL_DETECT_POLL"
 SETTLE_VAR = "SESSIONMAIL_DETECT_SETTLE"
 EX_ARRIVED, EX_COULD_NOT_WATCH, EX_TIMEOUT = 0, 2, 124
-#: No kqueue on this platform: the watch cannot be made at all. The same
-#: code `pager listen` exits with for the same refusal.
+#: The watch cannot be made on this platform at all (`can_watch()` is
+#: False). The same code `pager listen` exits with for the same refusal.
+#: Unreachable since the poll fallback - every platform can watch - and
+#: kept so the code keeps its meaning.
 EX_UNSUPPORTED = 5
 
 
 def can_watch() -> bool:
-    """Can this platform make the watch? The ONE capability check: true iff
-    `select` has `kqueue` (BSD and macOS) or libc has inotify (Linux).
-    Everything that must not reach the watch where it cannot be made asks
-    this, and nothing else spells the test out."""
-    return watch_kind() is not None
+    """Can this platform make the watch? The ONE capability check, and since
+    the poll fallback (sessionplatform.watch) the answer is True everywhere:
+    where there is neither kqueue nor inotify (Windows) the watch scans new/
+    every 0.5 s instead. The refusal behind it (Unsupported, EX_UNSUPPORTED,
+    the pager's cannot-listen line) is kept for a platform that cannot even
+    do that; no platform reaches it today, and the tests reach it by making
+    this return False. Everything that must not reach the watch where it
+    cannot be made asks this, and nothing else spells the test out."""
+    return True
 
 
-def _ctypes_errno() -> int:
-    import ctypes
-    return ctypes.get_errno()
-
-
-def _inotify_lib():
-    """libc's inotify calls through ctypes (Linux), or None where there are
-    none. Looked up once; no third-party package and no child process."""
-    global _INOTIFY
-    if _INOTIFY is None:
-        _INOTIFY = False
-        if sys.platform.startswith("linux"):
-            try:
-                import ctypes
-                import ctypes.util
-                libc = ctypes.CDLL(ctypes.util.find_library("c") or "libc.so.6",
-                                   use_errno=True)
-                libc.inotify_init1.argtypes = [ctypes.c_int]
-                libc.inotify_init1.restype = ctypes.c_int
-                libc.inotify_add_watch.argtypes = [ctypes.c_int, ctypes.c_char_p,
-                                                   ctypes.c_uint32]
-                libc.inotify_add_watch.restype = ctypes.c_int
-                _INOTIFY = libc
-            except (OSError, AttributeError):
-                _INOTIFY = False
-    return _INOTIFY or None
-
-
-_INOTIFY: object | None = None
-#: <sys/inotify.h>: what changes new/'s listing (kqueue's NOTE_WRITE on a
-#: directory fires for the same four).
-_IN_CREATE, _IN_DELETE = 0x100, 0x200
-_IN_MOVED_FROM, _IN_MOVED_TO = 0x40, 0x80
-_IN_ONLYDIR = 0x01000000
-_IN_MASK = _IN_CREATE | _IN_DELETE | _IN_MOVED_FROM | _IN_MOVED_TO | _IN_ONLYDIR
-# inotify is Linux only; the getattr defaults (Linux values) let this module import on Windows.
-_IN_NONBLOCK, _IN_CLOEXEC = getattr(os, "O_NONBLOCK", 0o4000), getattr(os, "O_CLOEXEC", 0o2000000)
-
-
-def watch_kind() -> str | None:
-    """'kqueue' (BSD, macOS), 'inotify' (Linux), or None: no watch here."""
-    if hasattr(select, "kqueue"):
-        return "kqueue"
-    if _inotify_lib() is not None:
-        return "inotify"
-    return None
-
-
-class _Waiter:
-    """The event leg, whichever the kernel offers: `wait(seconds)` returns on
-    a change to the directory or when SECONDS run out, whichever is first.
-    The caller rescans either way; the event only decides how soon."""
-
-    def __init__(self, new: Path) -> None:
-        self.kind = watch_kind()
-        if self.kind is None:
-            raise Unsupported()
-        if self.kind == "kqueue":
-            # O_EVTONLY (macOS): a watch-only descriptor that does not pin the
-            # volume. The kqueue holds this fd for the life of the wait and both
-            # close with the process - nothing is left behind.
-            self._fd = os.open(new, os.O_RDONLY | getattr(os, "O_EVTONLY", 0))
-            self._kq = select.kqueue()
-            try:
-                self._kq.control([select.kevent(
-                    self._fd,
-                    filter=select.KQ_FILTER_VNODE,
-                    flags=select.KQ_EV_ADD | select.KQ_EV_CLEAR,
-                    fflags=select.KQ_NOTE_WRITE | select.KQ_NOTE_EXTEND,
-                )], 0, 0)
-            except BaseException:
-                self.close()
-                raise
-            return
-        libc = _inotify_lib()
-        fd = libc.inotify_init1(_IN_NONBLOCK | _IN_CLOEXEC)
-        if fd < 0:
-            err = _ctypes_errno()
-            raise OSError(err, os.strerror(err), str(new))
-        self._fd = fd
-        if libc.inotify_add_watch(fd, os.fsencode(new), _IN_MASK) < 0:
-            err = _ctypes_errno()
-            os.close(fd)
-            raise OSError(err, os.strerror(err), str(new))
-
-    def wait(self, seconds: float) -> None:
-        seconds = max(0.0, seconds)
-        if self.kind == "kqueue":
-            self._kq.control(None, 1, seconds)
-            return
-        ready, _, _ = select.select([self._fd], [], [], seconds)
-        if ready:
-            # Drain every queued event: the rescan reads the directory itself.
-            try:
-                while os.read(self._fd, 65536):
-                    pass
-            except BlockingIOError:
-                pass
-
-    def close(self) -> None:
-        kq = getattr(self, "_kq", None)
-        if kq is not None:
-            kq.close()
-        fd = getattr(self, "_fd", None)
-        if fd is not None:
-            os.close(fd)
-            self._fd = None
+def watch_kind() -> str:
+    """'kqueue' (macOS, BSD), 'inotify' (Linux) or 'poll' (everywhere else,
+    and anywhere with SESSIONPLATFORM_WATCH=poll): sessionplatform.watch's."""
+    return _watch.watch_kind()
 
 
 class Unsupported(Exception):
-    """This platform has neither kqueue nor inotify, so new/ cannot be watched here."""
+    """new/ cannot be watched on this platform (`can_watch()` is False).
+    No platform raises it since the poll fallback; its message still names
+    the event APIs, as it did when their absence was the reason."""
 
     def __init__(self, platform: str | None = None) -> None:
         self.platform = sys.platform if platform is None else platform
@@ -303,7 +211,7 @@ def detect(box: Path | str, *, poll: float = DEFAULT_POLL,
         raise Unsupported()
     new = _new_dir(Path(box))
 
-    waiter = _Waiter(new)
+    waiter = _watch.Waiter(new)
     try:
         deadline = None if timeout is None else time.monotonic() + timeout
         while True:

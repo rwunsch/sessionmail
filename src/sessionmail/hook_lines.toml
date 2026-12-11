@@ -54,9 +54,11 @@ ways_out = "Two ways out: run `pager listen` in the background (the hand arm), o
 deaf_monitor_missing = "pager: DEAF - this session's pager monitor did not arm (monitor_missing; Claude Code's gate tengu_amber_sentinel={gate} in ~/.claude.json). {ways_out}"
 deaf_monitor_ended = "pager: DEAF - this session's pager monitor was ended, and Claude Code does not restart one. {ways_out}"
 deaf_not_listening = "pager: DEAF - pager is not listening, and no monitor hears for this session: {why}. {ways_out}"
-# A platform with no select.kqueue: the watch under `pager listen` cannot be
-# made there, so no listener can run and arming is certain to fail. This
-# line takes the place of every "not listening" and DEAF line on such a
+# A platform where the watch under `pager listen` cannot be made (none since
+# sessionplatform.watch polls where there is no kqueue or inotify; the line is
+# kept, and its wording still names the event APIs, which no host now
+# reads), so no listener can run and arming is certain to fail. This line
+# takes the place of every "not listening" and DEAF line on such a
 # platform: the pager monitor says it once as it refuses, the PostToolBatch
 # hook says it once (then only on change), `pager status` reads it,
 # `pager mute` and `pager unmute` say it in place of the two ways out, and

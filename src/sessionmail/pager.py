@@ -87,11 +87,13 @@ ORPHAN_PARENT = 1
 #: `listen --monitor`: a flag it cannot take with it.
 EX_USAGE = 1
 
-#: `listen`, bare or `--monitor`: this platform has no
-#: kqueue, so the watch cannot be made (`_detect.can_watch()` is False). ONE
+#: `listen`, bare or `--monitor`: the watch cannot be made on this
+#: platform (`_detect.can_watch()` is False). ONE
 #: plain line naming the platform, said before anything is born, stamped or
 #: mailed, and no traceback. Distinct from 2 (could not look at a box): no
-#: box, here or anywhere, can be watched on this platform.
+#: box, here or anywhere, can be watched on this platform. Unreachable since
+#: the poll fallback (sessionplatform.watch scans new/ where there is no
+#: kqueue or inotify, as on Windows); kept so the code keeps its meaning.
 EX_UNSUPPORTED = 5
 
 #: The least gap between two stdout lines of a monitor.
@@ -199,7 +201,8 @@ def _deaf_template(key: str) -> str:
 DEAF_MONITOR_MISSING = _deaf_template("deaf_monitor_missing")
 DEAF_MONITOR_ENDED = _deaf_template("deaf_monitor_ended")
 DEAF_NOT_LISTENING = _deaf_template("deaf_not_listening")
-#: A platform where the pager cannot listen (no kqueue): a TEMPLATE,
+#: A platform where the pager cannot listen (`can_listen()` False; none
+#: since the poll fallback): a TEMPLATE,
 #: formatted with {platform} by `cannot_listen_line`. It takes the place of
 #: every not-listening and DEAF line there, and names no arm instruction.
 CANNOT_LISTEN = _HOOK_TEXTS["cannot_listen"]
@@ -2546,7 +2549,8 @@ def _listen(box: str | None, timeout: float | None, quiet: bool,
             return
 
     if not _detect.can_watch():
-        # No kqueue on this platform: no wait can be made, so refuse ONCE,
+        # The watch cannot be made on this platform (no platform since the
+        # poll fallback): no wait can be made, so refuse ONCE,
         # here, before anything is born, stamped or mailed - a refused
         # listen leaves no `listening` or `monitor-armed` stamp claiming it
         # listens. A monitor says it on stdout, the one channel the seat

@@ -438,3 +438,104 @@ def test_dies_with_its_caller(tmp_path):
         time.sleep(0.05)
     os.kill(pid, 9)
     pytest.fail(f"detector {pid} outlived its caller by 2 s")
+
+
+# --- the poll kind: a platform with no event API (Windows) -------------------
+#
+# sessionplatform.watch is the watch; where the OS offers no event API it
+# polls new/'s listing every 0.5 s. Forced here with SESSIONPLATFORM_WATCH,
+# and simulated wholesale (no kqueue, no inotify) as Windows has neither.
+# LONG_POLL still holds: a wake under 1 s came from the scan, not the
+# detector's own 5 s safety poll.
+
+@pytest.fixture
+def polled(monkeypatch):
+    monkeypatch.setenv("SESSIONPLATFORM_WATCH", "poll")
+
+
+@pytest.fixture
+def no_event_api(monkeypatch):
+    """This host as Windows sees it: no `select.kqueue`, no inotify."""
+    import select
+
+    from sessionplatform import watch
+    monkeypatch.delenv("SESSIONPLATFORM_WATCH", raising=False)
+    monkeypatch.delattr(select, "kqueue", raising=False)
+    monkeypatch.setattr(watch, "_INOTIFY", False)
+
+
+def test_the_watch_is_sessionplatforms(polled):
+    assert _detect.watch_kind() == "poll"
+
+
+def test_no_event_api_still_watches_by_polling(no_event_api):
+    assert _detect.watch_kind() == "poll"
+    assert _detect.can_watch() is True
+
+
+def test_one_arrival_wakes_the_poll_kind_too(tmp_path, polled):
+    box = maildir(tmp_path)
+    t = later(0.2, deliver, box, "polled@example")
+    t0 = time.monotonic()
+    got = _detect.detect(box, poll=LONG_POLL, timeout=3.0)
+    took = time.monotonic() - t0
+    t.join()
+    assert ids(got) == ["polled@example"]
+    assert took < 1.0, f"woke after {took:.3f}s: that was the safety poll, not the scan"
+
+
+def test_one_arrival_wakes_where_there_is_no_event_api(tmp_path, no_event_api):
+    box = maildir(tmp_path)
+    t = later(0.2, deliver, box, "windows@example")
+    t0 = time.monotonic()
+    got = _detect.detect(box, poll=LONG_POLL, timeout=3.0)
+    t.join()
+    assert ids(got) == ["windows@example"]
+    assert time.monotonic() - t0 < 1.0
+
+
+def test_the_poll_kind_still_times_out(tmp_path, polled):
+    box = maildir(tmp_path)
+    t0 = time.monotonic()
+    with pytest.raises(_detect.Timeout):
+        _detect.detect(box, poll=LONG_POLL, timeout=0.6)
+    assert 0.55 <= time.monotonic() - t0 < 2.0
+
+
+def test_older_than_wakes_at_the_crossing_under_poll(tmp_path, polled):
+    box = maildir(tmp_path)
+    deliver(box, "young-polled@example")
+    t0 = time.monotonic()
+    got = _detect.detect(box, poll=LONG_POLL, timeout=3.0, older_than=0.5)
+    took = time.monotonic() - t0
+    assert ids(got) == ["young-polled@example"]
+    assert 0.45 <= took < 1.0, f"woke after {took:.2f}s"
+
+
+def test_follow_under_poll_reports_each_file_once(tmp_path, polled):
+    box = maildir(tmp_path)
+    seen: list[list[str]] = []
+
+    def on_wake(arrivals):
+        seen.append(ids(arrivals))
+        if len(seen) == 2:
+            raise StopIteration
+
+    later(0.2, deliver, box, "first@example")
+    later(0.9, deliver, box, "second@example")
+    with pytest.raises(StopIteration):
+        _detect.follow(box, on_wake, poll=LONG_POLL)
+    assert seen == [["first@example"], ["second@example"]]
+
+
+def test_the_program_wakes_under_poll(tmp_path):
+    box = maildir(tmp_path)
+    env = dict(os.environ, SESSIONPLATFORM_WATCH="poll")
+    proc = run_detect(str(box), "--timeout", "5", "--poll", str(LONG_POLL), env=env)
+    time.sleep(0.3)
+    t0 = time.monotonic()
+    deliver(box, "cli-polled@example")
+    out, err = proc.communicate(timeout=10)
+    assert proc.returncode == 0, err
+    assert out.splitlines() == ["<cli-polled@example>"]
+    assert time.monotonic() - t0 < 1.5

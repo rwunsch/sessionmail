@@ -1,9 +1,14 @@
-"""The pager on a platform with no `select.kqueue`.
+"""The pager on a platform where the watch cannot be made.
 
-The watch under `pager listen` is a kqueue on `new/`, which only BSD and
-macOS have. Elsewhere the pager must refuse ONCE, plainly - one line naming
-the platform and what is missing, a documented exit code, no traceback -
-and the hooks must not tell the agent to run a command that cannot work:
+There is no such platform any more: the watch under `pager listen` is
+sessionplatform.watch, which is kqueue on macOS, inotify on Linux, and a
+scan of `new/` every 0.5 s everywhere else (Windows), so `_detect.can_watch()`
+is True everywhere - pinned first below. The refusal is kept for a platform
+that could not even scan, and pinned here by making `can_watch()` False;
+these tests no longer describe a host anyone runs. Where it is refused, the
+pager must refuse ONCE, plainly - one line naming the platform and what is
+missing, a documented exit code, no traceback - and the hooks must not tell
+the agent to run a command that cannot work:
 
 - `pager listen` (bare) says the line on stderr and exits 5, with no stamp
   left behind; `--monitor` says it once on stdout, the channel the seat
@@ -16,9 +21,9 @@ and the hooks must not tell the agent to run a command that cannot work:
 
 Hermetic, as tests/test_pager_listen.py and tests/test_pager_required.py
 are: a maildir root under tmp_path, a seat under SESSIONMAIL_HOME, `ps` and
-claude's age injected. The platform is simulated by hiding `select.kqueue`
-for the test, so this runs on any host; the control cases (kqueue present)
-run only where the host has it.
+claude's age injected. The platform is simulated by making
+`_detect.can_watch()` False, so this runs on any host; the control cases
+(the watch can be made) run where the host can watch, which is every host.
 """
 
 from __future__ import annotations
@@ -41,15 +46,24 @@ HOOKS_ON = '{"version": 1, "hooks": true}\n'
 HOOKS_OFF = '{"version": 1, "hooks": false}\n'
 
 has_kqueue = pytest.mark.skipif(not _detect.can_watch(),
-                                reason="the control case needs a host with a watch (kqueue or inotify)")
+                                reason="the control case needs a host where the watch can be made")
 
 
 @pytest.fixture
 def no_kqueue(monkeypatch):
-    """This host, as one with no watch at all: no `select.kqueue`, and no
-    inotify either (Linux), so `_detect.watch_kind()` is None."""
+    """This host, as one where the watch cannot be made at all:
+    `_detect.can_watch()` is False. Hiding `select.kqueue` and inotify no
+    longer does that - the watch polls then (see the first test below)."""
+    monkeypatch.setattr(_detect, "can_watch", lambda: False)
+
+
+@pytest.fixture
+def no_event_api(monkeypatch):
+    """This host as Windows sees it: no `select.kqueue`, no inotify."""
+    from sessionplatform import watch
+    monkeypatch.delenv("SESSIONPLATFORM_WATCH", raising=False)
     monkeypatch.delattr(select, "kqueue", raising=False)
-    monkeypatch.setattr(_detect, "_INOTIFY", False)
+    monkeypatch.setattr(watch, "_INOTIFY", False)
 
 
 def write(path: Path, text: str) -> Path:
@@ -136,7 +150,14 @@ def no_traceback(result) -> None:
 
 # -- the one capability check ------------------------------------------------
 
-def test_can_watch_is_false_without_kqueue(no_kqueue):
+def test_can_watch_is_true_without_kqueue_or_inotify(no_event_api):
+    """Windows' case: the watch polls, so the pager can listen."""
+    assert _detect.watch_kind() == "poll"
+    assert _detect.can_watch() is True
+    assert pager.can_listen() is True
+
+
+def test_can_listen_asks_can_watch(no_kqueue):
     assert _detect.can_watch() is False
     assert pager.can_listen() is False
 
@@ -148,12 +169,11 @@ def test_can_watch_is_true_with_kqueue():
 
 
 def test_nothing_else_spells_the_check_out():
-    """`_detect.can_watch` is the one home of the test; nobody else asks
-    `select` for kqueue by name."""
+    """`_detect.can_watch` is the one home of the check, and the watch is
+    sessionplatform's: nothing in sessionmail asks `select` for kqueue by
+    name, `_detect` included."""
     src = Path(pager.__file__).resolve().parent
     for path in src.rglob("*.py"):
-        if path.name == "_detect.py":
-            continue
         text = path.read_text(encoding="utf-8")
         assert 'hasattr(select, "kqueue")' not in text, path
         assert "select.kqueue(" not in text, path
@@ -388,17 +408,15 @@ def test_control_mute_and_unmute_name_the_ways_out_where_there_is_kqueue(rig):
 # -- the MCP tool rides the same command ---------------------------------------
 
 #: The tool's verb runs in a CHILD, a fresh interpreter, where the rig's
-#: `_seat` patches never land (tests/tool_call.py). So this program hides
-#: `select.kqueue` there, sets the rig's seams to what the rig sets, and the
+#: `_seat` patches never land (tests/tool_call.py). So this program makes
+#: `_detect.can_watch()` False there, sets the rig's seams to what the rig sets, and the
 #: test names each seam in `tool_child.covered`. It runs `pager.cli` itself,
 #: not as `__main__`, so the patches land on the modules the verb runs in.
 #: The test process keeps its kqueue (no `no_kqueue` here): the event loop
 #: that awaits the tool picks its selector by it.
 CHILD_NO_KQUEUE = f"""
-import select
 from sessionmail import _seat, pager
-vars(select).pop("kqueue", None)
-from sessionmail import _detect as _dt; _dt._INOTIFY = False
+from sessionmail import _detect as _dt; _dt.can_watch = lambda: False
 _seat._ps_table = lambda: ({{{CLAUDE}: 1}}, {{{CLAUDE}: "claude"}})
 _seat._ps_one = lambda pid: ({{}}, {{}})
 _seat.claude_for = lambda session, ps=None, me=None, live=None: {CLAUDE}
