@@ -157,7 +157,7 @@ message setup --pull
   the `magicdns_suffix` key, when none is found.
 - **The mail puller**, with `--pull` only (`pull-agent`, the last step). It
   installs the LaunchAgent that pulls a mail host's boxes down into this
-  host's postfix (macOS only). With the pull config incomplete, the plan is
+  host's postfix (macOS; on Linux, a systemd user unit, see [the pull][pull]). With the pull config incomplete, the plan is
   refused (exit 2) before any step is read, naming each missing key and its
   variable. The step writes the plist, lints it with `plutil -lint`, boots
   out the old job and bootstraps the new one. Then it writes the puller's

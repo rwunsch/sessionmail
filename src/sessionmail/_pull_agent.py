@@ -27,6 +27,18 @@ Seams, each the same shape as `_launchd`'s: `launchctl` is
 `_launchd.launchctl` (`$SESSIONMAIL_LAUNCHCTL`), `plutil` is
 `$SESSIONMAIL_PLUTIL` (else /usr/bin/plutil). `on_macos`, `uid`,
 `interpreter` and `listening` are module functions a test patches.
+
+On Linux the job is a systemd user unit instead, through sessionplatform's
+SystemdUser (`_launchd.Systemd`, `$SESSIONMAIL_SYSTEMCTL`):
+~/.config/systemd/user/<label>.service, `systemctl --user daemon-reload`,
+then `enable --now`; a changed unit of ours is `disable --now` first. The
+PATH-and-HOME rule holds there too, and more strictly than an Environment=
+line could keep it: systemd's user manager hands a unit whatever environment
+was imported into it, so the unit runs the puller under `/usr/bin/env -i
+HOME=<home> PATH=<JOB_PATH>`, exactly the environment `resolve` compared.
+There is no plutil there: the unit is rendered by sessionplatform and not
+linted. A unit at the target that does not run the puller is never
+overwritten, and one loaded with no file at the target is never stopped.
 """
 
 from __future__ import annotations
@@ -42,6 +54,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from sessionplatform.services import JobSpec, render_unit
+from sessionplatform.services.systemd import parse_unit, unit_name
+
 from . import _launchd, _service_file, _settings
 
 #: The job's PATH: generic install prefixes, so `postmap`, notmuch, the
@@ -56,6 +71,9 @@ THROTTLE_SECONDS = 30
 #: `<pull.state_dir>/log/puller.log` until `message setup --pull` renders its
 #: plist again; that old file is left where it is.
 LOG_NAME = "puller.log"
+#: On Linux the unit runs the puller under this, with `-i`: no variable
+#: reaches it but the two `job_env` names.
+ENV_PROGRAM = "/usr/bin/env"
 
 #: The seam for plutil, as `_launchd.LAUNCHCTL_VAR` is for launchctl.
 PLUTIL_VAR = "SESSIONMAIL_PLUTIL"
@@ -95,14 +113,25 @@ class Job:
     config: object          # _puller.Config, resolved with the job's environment
     label: str
     home: Path
-    plist: Path             # <home>/Library/LaunchAgents/<label>.plist
+    plist: Path             # <home>/Library/LaunchAgents/<label>.plist; Linux: the unit file
     log: Path               # <log_dir>/puller.log, whatever pull.state_dir is
-    domain: str             # gui/<uid>
-    body: bytes             # the rendered plist
+    domain: str             # gui/<uid>; Linux: "systemd --user"
+    body: bytes             # the rendered plist (Linux: unit)
+    manager: str = "launchd"   # or "systemd"
 
     @property
     def target(self) -> str:
+        if self.manager == "systemd":
+            return unit_name(self.label)
         return f"{self.domain}/{self.label}"
+
+    @property
+    def file_word(self) -> str:
+        return "unit file" if self.manager == "systemd" else "plist"
+
+    @property
+    def job_word(self) -> str:
+        return "systemd unit" if self.manager == "systemd" else "LaunchAgent"
 
 
 @dataclass(frozen=True)
@@ -138,6 +167,15 @@ def listening(host: str, port: int) -> bool:
         return False
 
 
+def manager_problem() -> str:
+    """"" when this system can run the job (launchd on macOS, systemd --user
+    on Linux), else why not, in one line."""
+    if on_macos():
+        return ""
+    why = _launchd.systemd_here()
+    return f"{_launchd.NO_MANAGER}: {why}" if why else ""
+
+
 def plutil_path(env: Mapping[str, str]) -> str:
     return env.get(PLUTIL_VAR) or DEFAULT_PLUTIL
 
@@ -164,30 +202,34 @@ def resolve(env: Mapping[str, str]) -> Job:
     required key unset, a key set only in this environment, a value that a
     variable here moves, or nothing to pull."""
     from . import _puller
+    systemd = not on_macos()
+    agent = "systemd unit" if systemd else "LaunchAgent"
     mine = _puller.config(env)
     if isinstance(mine, _puller.Missing):
         raise Refused(mine.why().removeprefix("REFUSED - "))
     home = (env.get("HOME") or "").strip()
     if not home:
-        raise Refused("HOME is not set: the LaunchAgent is written under "
+        raise Refused(f"HOME is not set: the systemd unit is written under "
+                      f"$HOME/.config/systemd/user" if systemd else
+                      "HOME is not set: the LaunchAgent is written under "
                       "$HOME/Library/LaunchAgents")
     theirs = _puller.config(job_env(home))
     reasons: list[str] = []
     if isinstance(theirs, _puller.Missing):
         for key in theirs.keys:
             reasons.append(f"{key} ({_settings.KEYS[key].var}) is set only in the environment; "
-                           f"the LaunchAgent reads {_settings.SHOWN}: write {key} there")
+                           f"the {agent} reads {_settings.SHOWN}: write {key} there")
         for key, why in theirs.invalid:
             reasons.append(f"{key} in {_settings.SHOWN} is not usable ({why}); this shell's "
                            f"{_settings.KEYS[key].var} hides it from you, not from the "
-                           "LaunchAgent")
+                           f"{agent}")
         if theirs.unreadable:
-            reasons.append(f"the LaunchAgent could not read {_settings.SHOWN}: "
+            reasons.append(f"the {agent} could not read {_settings.SHOWN}: "
                            f"{theirs.unreadable}")
         raise Refused("; ".join(reasons))
     for d in mine.differences(theirs):
         names = " or ".join(d.variables)
-        reasons.append(f"{d.key} ({names}): the LaunchAgent would use {_shown(d.theirs)}, "
+        reasons.append(f"{d.key} ({names}): the {agent} would use {_shown(d.theirs)}, "
                        f"this shell {_shown(d.mine)}: unset {names} or write {d.key} into "
                        f"{_settings.SHOWN}")
     if reasons:
@@ -196,8 +238,13 @@ def resolve(env: Mapping[str, str]) -> Job:
         raise Refused(f"nothing to pull: {theirs.boxes_file} names no box and pull.unsorted_box "
                       f"is unset. Write one box per line there (pull.boxes_file), or set "
                       f"pull.unsorted_box")
-    plist = Path(home) / "Library" / "LaunchAgents" / f"{theirs.label}.plist"
     log = _settings.log_dir(job_env(home)) / LOG_NAME
+    if systemd:
+        unit = _launchd.Systemd({}).job_path(theirs.label, Path(home))
+        body = render_unit_body(theirs.label, interpreter(), home, log)
+        return Job(config=theirs, label=theirs.label, home=Path(home), plist=unit, log=log,
+                   domain="systemd --user", body=body, manager="systemd")
+    plist = Path(home) / "Library" / "LaunchAgents" / f"{theirs.label}.plist"
     body = render(theirs.label, interpreter(), home, log)
     return Job(config=theirs, label=theirs.label, home=Path(home), plist=plist, log=log,
                domain=f"gui/{uid()}", body=body)
@@ -216,6 +263,29 @@ def render(label: str, python: str, home: str, log: Path) -> bytes:
         "StandardOutPath": str(log),
         "StandardErrorPath": str(log),
     }, sort_keys=True)
+
+
+def render_unit_body(label: str, python: str, home: str, log: Path) -> bytes:
+    """The systemd unit's bytes, the plist's job in systemd's words: run at
+    login, restarted always, 30 s apart, logged to LOG, under `env -i` with
+    PATH and HOME alone (`job_env`)."""
+    pinned = tuple(f"{k}={v}" for k, v in sorted(job_env(home).items()))
+    return render_unit(JobSpec(
+        label=label, argv=(ENV_PROGRAM, "-i", *pinned, python, *MODULE_ARGS),
+        keepalive=True, throttle=THROTTLE_SECONDS, stdout=str(log), stderr=str(log),
+        run_at_load=True)).encode("utf-8")
+
+
+def ours_unit(data: bytes) -> bool:
+    """Whether DATA is a unit that runs the sessionmail puller (any
+    interpreter) as `render_unit_body` does: under `env -i`, PATH and HOME."""
+    try:
+        args = parse_unit(data.decode("utf-8")).get("ProgramArguments") or []
+    except (UnicodeDecodeError, ValueError):
+        return False
+    n = len(MODULE_ARGS)
+    return (len(args) == 5 + n and args[0] == ENV_PROGRAM and args[1] == "-i"
+            and all("=" in a for a in args[2:4]) and tuple(args[-n:]) == MODULE_ARGS)
 
 
 def ours(data: bytes) -> bool:
@@ -243,17 +313,32 @@ def _launchctl(env: Mapping[str, str], *args: str) -> subprocess.CompletedProces
 
 
 def loaded(job: Job, env: Mapping[str, str]) -> bool:
-    """`launchctl print gui/<uid>/<label>`: rc 0 means loaded."""
+    """`launchctl print gui/<uid>/<label>`: rc 0 means loaded. On Linux, the
+    unit runs, has failed, or is enabled (`_launchd.systemd_loaded`)."""
+    if job.manager == "systemd":
+        try:
+            return _launchd.systemd_loaded(_launchd.Systemd(env), job.label)
+        except _launchd.Failed as exc:
+            raise Failed(str(exc)) from exc
     return _launchctl(env, "print", job.target).returncode == 0
+
+
+def _systemctl(env: Mapping[str, str], *args: str):
+    """`systemctl --user ARGS` through `_launchd`'s seam, its could-not-run as Failed."""
+    try:
+        return _launchd._systemctl(_launchd.Systemd(env), *args)
+    except _launchd.Failed as exc:
+        raise Failed(str(exc)) from exc
 
 
 def see(job: Job, env: Mapping[str, str]) -> Seen:
     """What is at the target, read only. Raises Failed when launchctl
     cannot run."""
     is_loaded = loaded(job, env)
-    path = job.plist
+    path, word = job.plist, job.file_word
+    is_ours = ours_unit if job.manager == "systemd" else ours
     if os.path.islink(path):
-        return Seen(f"{path} is a link, not a sessionmail puller's plist", None, is_loaded)
+        return Seen(f"{path} is a link, not a sessionmail puller's {word}", None, is_loaded)
     if os.path.lexists(path):
         if not path.is_file():
             return Seen(f"{path} is not a file", None, is_loaded)
@@ -261,12 +346,12 @@ def see(job: Job, env: Mapping[str, str]) -> Seen:
             data = path.read_bytes()
         except OSError as exc:
             return Seen(f"{path} cannot be read ({exc.strerror or exc})", None, is_loaded)
-        if not ours(data):
-            return Seen(f"a plist that is not a sessionmail puller is at {path}", data,
+        if not is_ours(data):
+            return Seen(f"a {word} that is not a sessionmail puller is at {path}", data,
                         is_loaded)
         return Seen("", data, is_loaded)
     if is_loaded:
-        return Seen(f"a job is loaded as {job.target} with no plist at {path}", None, True)
+        return Seen(f"a job is loaded as {job.target} with no {word} at {path}", None, True)
     return Seen("", None, False)
 
 
@@ -303,6 +388,8 @@ def _gone(job: Job, env: Mapping[str, str], seconds: float) -> bool:
 def install(job: Job, env: Mapping[str, str]) -> str:
     """Write, lint, put in place, reload. Returns what it did; raises Failed
     naming what is left where."""
+    if job.manager == "systemd":
+        return _install_systemd(job, env)
     _settings.make_log_dir(job_env(str(job.home)))   # 0700 when made: a log names boxes
     job.plist.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=f".{job.label}.", suffix=".plist",
@@ -336,6 +423,47 @@ def install(job: Job, env: Mapping[str, str]) -> str:
         raise Failed(f"launchctl bootstrap {job.domain} {job.plist} returned 0, but "
                      f"{job.target} is not loaded; the plist is left in place")
     did.append(f"bootstrapped {job.target}")
+    return ", ".join(did)
+
+
+def _install_systemd(job: Job, env: Mapping[str, str]) -> str:
+    """`install` in systemd's words: write, put in place, `disable --now` our
+    loaded unit, reload, `enable --now`. No lint: there is no plutil."""
+    unit, path = job.target, job.plist
+    _settings.make_log_dir(job_env(str(job.home)))   # 0700 when made: a log names boxes
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Not *.service: a reload in between never reads the half-written file.
+    fd, tmp = tempfile.mkstemp(prefix=f".{job.label}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(job.body)
+        os.chmod(tmp, 0o644)
+        seen = see(job, env)               # again: nothing foreign arrived meanwhile
+        if seen.foreign:
+            raise Failed(f"{seen.foreign}: it is never overwritten")
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.lexists(tmp):
+            os.unlink(tmp)
+        raise
+    did = [f"wrote {path}"]
+    if seen.loaded:
+        off = _systemctl(env, "disable", "--now", unit)
+        if not _gone(job, env, GONE_SECONDS):
+            raise Failed(f"{unit} is still loaded {GONE_SECONDS:g} s after systemctl --user "
+                         f"disable --now ({_launchd._ran_words(off)}); no start was attempted. "
+                         f"The new unit file is at {path}")
+        did.append(f"stopped {unit}")
+    _systemctl(env, "daemon-reload")
+    on = _systemctl(env, "enable", "--now", unit)
+    if on.rc != 0:
+        raise Failed(f"systemctl --user enable --now {unit} failed "
+                     f"({_launchd._ran_words(on)}); the unit file is left in place at {path} "
+                     f"(journalctl --user -u {unit})")
+    if not loaded(job, env):
+        raise Failed(f"systemctl --user enable --now {unit} returned 0, but {unit} is not "
+                     "loaded; the unit file is left in place")
+    did.append(f"enabled and started {unit}")
     return ", ".join(did)
 
 

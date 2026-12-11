@@ -526,12 +526,19 @@ def test_listening_connects_to_a_real_scratch_socket():
     assert not _pull_agent.listening("127.0.0.1", port)
 
 
-def test_off_macos_the_step_is_blocked(host, monkeypatch):
+def test_off_macos_with_no_systemd_the_step_is_blocked(host, monkeypatch, tmp_path):
+    """Off macOS the job is a systemd unit (test_setup_pull_systemd.py); with
+    no systemd running either, the step is BLOCKED and nothing is written."""
+    from sessionplatform import services
     monkeypatch.setattr(_pull_agent, "on_macos", lambda: False)
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.delenv("SESSIONPLATFORM_SERVICE_MANAGER", raising=False)
+    monkeypatch.delenv("SESSIONKIT_SERVICE_MANAGER", raising=False)
+    monkeypatch.setattr(services, "SYSTEMD_RUNNING", tmp_path / "no-systemd-here")
     rc, out, _err = setup(host.env, "--pull")
     state, detail = step(out)
-    assert state == _setup.BLOCKED and "macOS only" in detail
-    assert host.launchctl.calls() == []
+    assert state == _setup.BLOCKED and "launchd (macOS) or systemd --user (Linux)" in detail
+    assert host.launchctl.calls() == [] and host.launchctl.systemctl.calls() == []
     assert not host.plist.exists()
 
 

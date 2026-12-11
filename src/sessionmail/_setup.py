@@ -106,6 +106,9 @@ The steps, in this order:
   lints (`plutil -lint`), boots out our loaded job and bootstraps it.
   A service file that cannot be written leaves the job loaded: the step is
   FAILED, the run goes on, and setup exits 3 (a re-run writes the file).
+  On Linux the job is a systemd user unit (same rules, systemd's words:
+  write, `disable --now` our loaded unit, daemon-reload, `enable --now`; no
+  lint). With neither launchd nor systemd --user, the step is BLOCKED.
 
 When steps are left, the run ends with ONE next-steps block: every step not
 DONE, numbered, in plan order, with its detail, then the line to re-run.
@@ -1533,9 +1536,12 @@ def pull_step(job: "_pull_agent.Job", env: Mapping[str, str]) -> Step:
     host, port = cfg.listener
     only_file = [False]         # check's word to apply: the job runs; write the file alone
 
+    systemd = job.manager == "systemd"
+
     def check() -> tuple[str, str]:
-        if not _pull_agent.on_macos():
-            return BLOCKED, (f"a LaunchAgent is macOS only (this is {sys.platform}): run "
+        why = _pull_agent.manager_problem()
+        if why:
+            return BLOCKED, (f"{why} (this is {sys.platform}): run "
                              "`python -m sessionmail._puller` under your own service manager")
         try:
             seen = _pull_agent.see(job, env)
@@ -1543,7 +1549,8 @@ def pull_step(job: "_pull_agent.Job", env: Mapping[str, str]) -> Step:
             return BLOCKED, str(exc)
         if seen.foreign:
             return BLOCKED, (f"{seen.foreign}: pick another pull.label, or remove it by hand. "
-                             "Setup never overwrites it or boots it out")
+                             "Setup never overwrites it or "
+                             + ("stops it" if systemd else "boots it out"))
         if seen.current == job.body and seen.loaded:
             only_file[0] = not _pull_agent.service_current(job)
             if only_file[0]:
@@ -1554,6 +1561,15 @@ def pull_step(job: "_pull_agent.Job", env: Mapping[str, str]) -> Step:
         if not _pull_agent.listening(host, port):
             return BLOCKED, (f"nothing listens on {host}:{port}: the puller hands mail to a "
                              "local-only smtpd (pull.listener); see docs/pull.md")
+        if systemd:
+            enable = f"systemctl --user enable --now {job.target}"
+            if seen.current is None:
+                return TODO, f"write {job.plist}, {enable}"
+            if seen.current != job.body:
+                return TODO, (f"replace {job.plist} (it differs from the rendered unit), "
+                              + ("systemctl --user disable --now and " if seen.loaded else "")
+                              + enable)
+            return TODO, f"{enable} ({job.plist} is current; the job is not loaded)"
         if seen.current is None:
             todo = f"write {job.plist}, lint it, bootstrap {job.target}"
         elif seen.current != job.body:
@@ -1576,7 +1592,7 @@ def pull_step(job: "_pull_agent.Job", env: Mapping[str, str]) -> Step:
         except _pull_agent.Failed as exc:
             raise Failed(f"{exc}. Re-run {COMMAND} {PULL} once the cause is fixed") from None
         return "; ".join(did)
-    return Step("pull-agent", f"the puller's LaunchAgent, {job.label}", check=check,
+    return Step("pull-agent", f"the puller's {job.job_word}, {job.label}", check=check,
                 apply=apply)
 
 

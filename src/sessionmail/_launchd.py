@@ -300,20 +300,31 @@ def _key_root(env: Mapping[str, str], home: str) -> str:
     return str(_settings.seat_keys_dir({**env, "HOME": home}))
 
 
+#: The words of a refusal for want of a service manager (`systemd_here`).
+NO_MANAGER = "this needs launchd (macOS) or systemd --user (Linux)"
+
+
+def systemd_here() -> str:
+    """Off macOS: "" when systemd --user is this system's service manager
+    (sessionplatform's `current()`), else why not, in one line."""
+    try:
+        backend = services.current()
+    except services.NoManager as exc:
+        return str(exc)
+    if isinstance(backend, SystemdUser):
+        return ""
+    return f"{backend.name} is not usable here ({sys.platform})"
+
+
 def _check_platform() -> str:
     """"launchd" on macOS, "systemd" where systemd --user runs; else Refused."""
     if sys.platform == "darwin":
         return "launchd"
-    try:
-        backend = services.current()
-    except services.NoManager as exc:
-        backend, why = None, str(exc)
-    else:
-        why = f"{backend.name} is not usable here ({sys.platform})"
-    if isinstance(backend, SystemdUser):
+    why = systemd_here()
+    if not why:
         return "systemd"
-    raise Refused(f"this needs launchd (macOS) or systemd --user (Linux): {why}; run "
-                  f"`{PROG} ADDRESS [SOCKET]` under your own service manager")
+    raise Refused(f"{NO_MANAGER}: {why}; run `{PROG} ADDRESS [SOCKET]` under your own "
+                  "service manager")
 
 
 def _check_address(address: str) -> None:

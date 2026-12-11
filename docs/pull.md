@@ -184,7 +184,7 @@ step and does not read the pull config at all.
   (below) is current. A second run on an unchanged host writes nothing and
   calls no `launchctl` write.
 - **`BLOCKED`, with nothing written,** when:
-  - this is not macOS;
+  - this is neither macOS nor Linux with systemd running;
   - a file at the plist's path is not a sessionmail puller's plist (it runs
     something else, or it cannot be parsed), or a job is loaded under the
     label with no plist there. Pick another `pull.label`, or remove the
@@ -204,6 +204,32 @@ step and does not read the pull config at all.
   `pull.state_dir`, is not in the plist, so the step stays `DONE` and the
   job reads the new value when it next starts. Restart it with
   `launchctl kickstart -k gui/$(id -u)/<pull.label>`.
+
+### On Linux: a systemd user unit
+
+On Linux, where systemd runs, the step installs the same job as a systemd
+user unit, through sessionplatform, and everything above holds with these
+words changed:
+
+- **The unit** is `~/.config/systemd/user/<pull.label>.service`. It runs
+  `/usr/bin/env -i HOME=<home> PATH=<the job's PATH> <python> -u -m
+  sessionmail._puller`, `Restart=always`, `RestartSec=30`, its output
+  appended to the same `puller.log`, and `WantedBy=default.target`. The
+  `env -i` is the rule above made strict: systemd's user manager hands every
+  unit whatever environment was imported into it, so without it a
+  `SESSIONMAIL_*` variable there could reach the job unchecked. With it the
+  job sees `PATH` and `HOME` and nothing else.
+- **Loaded** means the unit runs, has failed, or is enabled.
+- **Applying:** the unit is written through a temporary file beside it and
+  moved into place (there is no `plutil` lint). Our own loaded unit is
+  stopped first (`systemctl --user disable --now`), then `systemctl --user
+  daemon-reload` and `enable --now`. A failure names the systemctl call, the
+  unit left in place, and `journalctl --user -u <pull.label>.service`.
+- A unit at the path that does not run the puller this way is never
+  overwritten, and a unit loaded with no file there is never stopped.
+- To restart it by hand: `systemctl --user restart <pull.label>.service`.
+  To remove it: `systemctl --user disable --now <pull.label>.service`, then
+  delete the unit file and run `systemctl --user daemon-reload`.
 
 ### The service file
 
