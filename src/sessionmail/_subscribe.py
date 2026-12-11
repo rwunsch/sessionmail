@@ -313,6 +313,11 @@ def _seat_owned(box: str, found: Path, env: dict[str, str] | None) -> str:
         flat = found.resolve().parent == root.resolve()
     except OSError:
         flat = found.parent == root
+    if flat and found.name == KEEPER:
+        # the keeper's box, born FLAT on a mail-drop host (`message setup --box heard`):
+        # never a seat's, so open to every session as its NESTED twin is on a postfix
+        # host (V125; ears.md: a seat subscribes to heard+room itself)
+        return ""
     if flat and not (found / _boxes.STORE_MARKER).exists():
         return found.name                   # a seat's box, or a session's
     return ""
