@@ -187,3 +187,16 @@ def test_a_unit_from_another_interpreter_is_ours():
     assert _pull_agent.ours_unit(unit)
     assert not _pull_agent.ours_unit(b"[Service]\nExecStart=/x -m sessionmail._puller\n")
     assert not _pull_agent.ours_unit(b"\x00garbage")
+
+
+@pytest.mark.parametrize("label", ["dev.sessionkit.mail.pull+er", "dev.sessionkit.mail.a b",
+                                   "dev/sessionkit"])
+def test_a_label_no_unit_name_can_hold_is_refused_never_a_traceback(host, label):
+    """The pull config's own label grammar ([A-Za-z0-9][A-Za-z0-9._-]*) is a
+    subset of what a unit name may hold, so it refuses these before any unit."""
+    host.pull["label"] = label
+    host.write()
+    rc, out, err = setup(host.env, "--pull", "--dry-run")
+    assert rc == _setup.EX_USAGE, out + err
+    assert "REFUSED" in err and "pull.label" in err and "Traceback" not in err
+    assert host.sd.calls() == []
