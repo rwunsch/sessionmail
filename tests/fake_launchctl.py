@@ -118,11 +118,17 @@ class FakeLaunchctl:
         self.path.chmod(self.path.stat().st_mode | stat.S_IEXEC)
         self.state = directory / "fake-launchctl.d"
         self.state.mkdir(exist_ok=True)
+        #: The Linux twin (tests/fake_systemctl.py), when the conftest gives one:
+        #: its variable rides in `env`, so an env built from nothing carries both.
+        self.systemctl = None
 
     @property
     def env(self) -> dict[str, str]:
         """What a test that builds its environment from nothing adds to it."""
-        return {"SESSIONMAIL_LAUNCHCTL": str(self.path)}
+        env = {"SESSIONMAIL_LAUNCHCTL": str(self.path)}
+        if self.systemctl is not None:
+            env.update(self.systemctl.env)
+        return env
 
     def calls(self) -> list[list[str]]:
         log = self.state / "calls"

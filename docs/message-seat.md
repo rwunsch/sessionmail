@@ -17,6 +17,8 @@ message seat agent --template
 - `init` mints the seat's key and birth certificate into `DIR`.
 - `agent` is the seat's ssh-agent, for launchd. `--install` loads it as a
   LaunchAgent (macOS), and `--uninstall` unloads it and removes its plist.
+  On Linux they install and remove a systemd user unit instead (see "On
+  Linux", below).
   `agent` and `agent --install` each take an optional socket path after
   `ADDRESS`; without one, the socket is `agent.sock` beside the key.
   `--uninstall` takes `ADDRESS` alone.
@@ -142,7 +144,7 @@ failure is `message seat agent: FAILED - <why>; <what was put back>`.
 | --- | --- |
 | 0 | loaded, and the agent answers on SEAT_SOCKET holding seat.pub's key. A re-run that finds it so is 0 too, and loads nothing. |
 | 1 | `launchctl` failed, the plist could not be written, or the agent never answered. A job this run loaded is booted out, and a plist this run wrote is removed. A job that was already loaded and does not answer is reported and left as found. The job's last log lines are quoted. No service file is written. |
-| 2 | usage or refused, nothing written: not macOS; the seat is not minted; the socket is relative, over 103 bytes or has no directory; `message` is not on PATH; another plist or job holds the label; or `--install`, `--uninstall` and `--template` combined. |
+| 2 | usage or refused, nothing written: neither macOS nor Linux with systemd; the seat is not minted; the socket is relative, over 103 bytes or has no directory; `message` is not on PATH; another plist or job holds the label; or `--install`, `--uninstall` and `--template` combined. |
 | 3 | the job is installed and its agent answers, but its service file could not be written. stdout carries the five lines, whole, exactly as on 0, and stderr says FAILED for the file. The job is up: use it, and run the same `--install` again to write the file. |
 
 ### `message seat agent --uninstall ADDRESS`
@@ -245,5 +247,33 @@ no `seat` noun exits 2.
 It runs `$SESSIONMAIL_LAUNCHCTL` when that is set and not empty, else
 `/bin/launchctl`. The test suite points the variable at a fake that simulates
 launchd, so no test loads a job on the real launchd.
+
+### On Linux: `systemd --user`
+
+On Linux, where systemd runs, `--install` and `--uninstall` keep the same
+contract with a systemd user unit in place of the LaunchAgent. The template
+is rendered and checked exactly as above, then read into a unit:
+`ExecStart=<message> seat agent ADDRESS SOCKET` (the same wrapper, which
+keeps `ssh-agent -D -a SOCKET` in the foreground), `Restart=always`,
+`RestartSec=10`, the same environment and the same log, and
+`WantedBy=default.target`.
+
+- `--install` writes `$HOME/.config/systemd/user/<label>.service` (0644),
+  runs `systemctl --user daemon-reload` and `systemctl --user enable --now
+  <label>.service`, and waits for the agent to answer, as on macOS.
+  "Loaded" means the unit runs, has failed, or is enabled. stdout carries
+  the same five lines; `SEAT_PLIST` names the unit file. stderr says
+  `installed and started <label>.service`. A failure names the systemctl
+  call and `journalctl --user -u <label>.service`.
+- `--uninstall` runs `systemctl --user disable --now <label>.service`,
+  removes the unit file (only one whose `Description=` is the label), and
+  reloads. stderr says `stopped and disabled <label>.service; removed <unit>`.
+- A plus address (`heard+airpods`) is refused: a unit name cannot hold a
+  `+`. Run `message seat agent ADDRESS` under your own supervisor instead.
+- Linux with no systemd running, and any other system, is refused with exit 2.
+
+It runs `$SESSIONMAIL_SYSTEMCTL` when that is set and not empty, else
+`systemctl` (sessionplatform's `SESSIONPLATFORM_SYSTEMCTL` is read too). The
+test suite points the variable at a fake, so no test starts a real unit.
 
 [seat-agent]: ../scripts/seat-agent/README.md

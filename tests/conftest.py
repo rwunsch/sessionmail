@@ -29,6 +29,7 @@ import pytest
 import _leaves
 import tool_call
 from fake_launchctl import FakeLaunchctl
+from fake_systemctl import FakeSystemctl
 from fakes import claude_interactive, fake_scutil_only, write_fake  # fake_scutil_only: re-exported (test_host_rule)
 from sessionmail import _launchd, _magicdns, _maildir, _mhs, _notmuch, _operator, _seat, _sig, _voice, pager, rules
 from sessionmail import _host, _settings
@@ -467,13 +468,25 @@ def launchctl_fake(hermetic, tmp_path_factory, monkeypatch):
     and the in-process fallback is pointed at a path that does not exist, so
     an env that lost the variable fails CLOSED instead of loading a job. A
     test that builds an env from nothing adds `launchctl_fake.env` to it.
-    Teardown stops every agent the fake started, by pid."""
+    The same holds for systemd on Linux: `launchctl_fake.systemctl` is the
+    fake systemctl, and `launchctl_fake.env` carries its variable too.
+    Teardown stops every agent either fake started, by pid."""
     fake = FakeLaunchctl(tmp_path_factory.mktemp("launchctl"))
     monkeypatch.setenv(_launchd.LAUNCHCTL_VAR, str(fake.path))
     monkeypatch.setattr(_launchd, "DEFAULT_LAUNCHCTL",
                         str(fake.path.parent / "no-launchctl-here"))
+    # Linux: the same fence for systemd --user. `$SESSIONMAIL_SYSTEMCTL` is the
+    # fake (tests/fake_systemctl.py), sessionplatform's own variables are
+    # dropped, and the in-process fallback is a path that does not exist.
+    fake.systemctl = FakeSystemctl(tmp_path_factory.mktemp("systemctl"))
+    monkeypatch.setenv(_launchd.SYSTEMCTL_VAR, str(fake.systemctl.path))
+    for var in ("SESSIONPLATFORM_SYSTEMCTL", "SESSIONKIT_SYSTEMCTL"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr(_launchd, "DEFAULT_SYSTEMCTL",
+                        str(fake.systemctl.path.parent / "no-systemctl-here"))
     yield fake
     fake.stop_all()
+    fake.systemctl.stop_all()
 
 
 @contextlib.contextmanager

@@ -2333,7 +2333,10 @@ checks it against seat.pub. SOCKET defaults to agent.sock beside the key.
 the agent answers. stdout is SEAT_LABEL, SEAT_PLIST, SEAT_SOCKET, SEAT_PUB
 and SEAT_LOG, shell-quoted. A re-run checks; another job is refused.
 --uninstall boots it out. --template prints the plist, for a hand render.
-launchctl is $SESSIONMAIL_LAUNCHCTL, else /bin/launchctl.
+launchctl is $SESSIONMAIL_LAUNCHCTL, else /bin/launchctl. On Linux the job
+is a systemd user unit instead (systemctl --user enable --now; --uninstall
+is disable --now), SEAT_PLIST names the unit file, and systemctl is
+$SESSIONMAIL_SYSTEMCTL, else systemctl.
 
 Once the agent answers, --install writes its service file for
 `sessionkit service`, ~/.sessionkit/mail/services/seat-agents/ADDRESS.json,

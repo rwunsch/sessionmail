@@ -32,6 +32,17 @@ Streams and exits follow `seat init`'s convention:
 `launchctl` is `$SESSIONMAIL_LAUNCHCTL` when set and not empty, else
 `/bin/launchctl`: the same seam as `SESSIONMAIL_SENDMAIL`. The test suite
 points it at a fake for every test, so no test reaches the real launchd.
+
+On Linux the job is a systemd user unit instead, through sessionplatform's
+SystemdUser: the same template is rendered, read back and turned into a
+JobSpec (`spec_from_plist`), and its unit is written into
+~/.config/systemd/user, `systemctl --user daemon-reload`, then `enable --now`.
+The unit runs the same wrapper (`message seat agent ADDRESS SOCKET`, which
+keeps `ssh-agent -D -a SOCKET` in the foreground) with Restart=always, and
+the install checks the same effect. `--uninstall` is `disable --now`, the
+unit file removed, and a reload. `systemctl` is `$SESSIONMAIL_SYSTEMCTL`,
+else sessionplatform's own variables, else `systemctl`. A plus address is
+refused there: a unit name cannot hold a '+'. macOS is exactly as it was.
 """
 
 from __future__ import annotations
@@ -49,6 +60,13 @@ from dataclasses import dataclass
 from typing import IO, Mapping
 from xml.sax.saxutils import escape
 
+from pathlib import Path
+
+from sessionplatform import services
+from sessionplatform.services import JobSpec, render_unit
+from sessionplatform.services.systemd import (SYSTEMCTL_VARS, SystemdUser, parse_show,
+                                              to_listed, unit_name)
+
 from . import _service_file, _settings
 
 PROG = "message seat agent"
@@ -63,6 +81,9 @@ EX_UNDECLARED = 3
 #: The seam: a launchctl of the caller's choosing (a test's fake).
 LAUNCHCTL_VAR = "SESSIONMAIL_LAUNCHCTL"
 DEFAULT_LAUNCHCTL = "/bin/launchctl"
+#: Linux's seam, the same shape: a systemctl of the caller's choosing.
+SYSTEMCTL_VAR = "SESSIONMAIL_SYSTEMCTL"
+DEFAULT_SYSTEMCTL = "systemctl"
 
 #: The kit's launchd family for mail, as the template's Label has it.
 LABEL_PREFIX = "dev.sessionkit.mail.seat-agent."
@@ -119,10 +140,13 @@ class Job:
     old_log: str        # the pre-0.3.2 log, a READ fallback only (until 0.3.3)
     sessionmail_home: str | None   # the caller's own $SESSIONMAIL_HOME, absolute; None: unset
     message: str        # `command -v message`, not resolved
-    domain: str         # gui/<uid>
+    domain: str         # gui/<uid>; "systemd --user" on Linux
+    manager: str = "launchd"   # or "systemd": `plist` is then the unit file
 
     @property
     def target(self) -> str:
+        if self.manager == "systemd":
+            return unit_name(self.label)
         return f"{self.domain}/{self.label}"
 
 
@@ -180,6 +204,82 @@ def _words(done: subprocess.CompletedProcess) -> str:
     return f"rc {done.returncode}" + (f": {said}" if said else "")
 
 
+# -- systemd --user (Linux) ----------------------------------------------------
+
+class Systemd(SystemdUser):
+    """sessionplatform's SystemdUser, its systemctl read from ENV as
+    launchctl's is: `$SESSIONMAIL_SYSTEMCTL`, else sessionplatform's own
+    variables, else DEFAULT_SYSTEMCTL (which the test suite points at a path
+    that does not exist, so an env that lost the variable fails closed)."""
+
+    def __init__(self, env: Mapping[str, str]):
+        super().__init__()
+        self._env = env
+
+    def program(self) -> str:
+        for var in (SYSTEMCTL_VAR, *SYSTEMCTL_VARS):
+            if self._env.get(var):
+                return self._env[var]
+        return DEFAULT_SYSTEMCTL
+
+
+_SHOW = "LoadState,ActiveState,SubState,MainPID,ExecMainCode,ExecMainStatus,UnitFileState"
+
+
+def systemd_loaded(sd: SystemdUser, label: str) -> bool:
+    """launchd's "loaded", in systemd's words: the unit runs, has failed, or
+    is enabled (sessionplatform's `to_listed`). Any label, not only the kit's
+    prefix. Raises Failed when systemctl cannot run or answer."""
+    ran = _systemctl(sd, "show", "-p", _SHOW, "--", unit_name(label))
+    if ran.rc != 0:
+        raise Failed(f"systemctl --user show {unit_name(label)} failed ({_ran_words(ran)})")
+    blocks = parse_show(ran.out)
+    return bool(blocks) and to_listed(blocks[0]) is not None
+
+
+def _systemctl(sd: SystemdUser, *args: str):
+    """`sd.systemctl(ARGS)`, its could-not-run and no-bus as this module's Failed."""
+    try:
+        return sd.systemctl(*args)
+    except (services.Unreachable, services.Failed) as exc:
+        raise Failed(f"systemctl --user {' '.join(args)} could not run ({exc})") from exc
+
+
+def _ran_words(ran) -> str:
+    said = " ".join(ran.out.split())
+    return f"rc {ran.rc}" + (f": {said}" if said else "")
+
+
+def spec_from_plist(data: dict) -> JobSpec:
+    """A launchd job's plist (as plistlib reads it) as a JobSpec: KeepAlive is
+    keepalive, ThrottleInterval throttle, RunAtLoad run_at_load, the two log
+    paths stdout and stderr, EnvironmentVariables env, WorkingDirectory
+    workdir. ProcessType has no systemd twin and is dropped."""
+    keep = data.get("KeepAlive", False)
+    if isinstance(keep, dict):
+        keep = "on-failure" if keep.get("SuccessfulExit") is False else bool(keep)
+    return JobSpec(label=data["Label"], argv=tuple(data["ProgramArguments"]),
+                   env=dict(data.get("EnvironmentVariables", {})),
+                   workdir=data.get("WorkingDirectory"), keepalive=keep,
+                   throttle=data.get("ThrottleInterval"),
+                   stdout=data.get("StandardOutPath"), stderr=data.get("StandardErrorPath"),
+                   run_at_load=bool(data.get("RunAtLoad", False)))
+
+
+def render_unit_for(job: Job, template: bytes | None = None) -> bytes:
+    """The seat agent's systemd unit: the packaged template rendered for JOB
+    (`render`, every check it makes), read back, and written as a unit."""
+    if template is None:
+        with open(TEMPLATE, "rb") as f:
+            template = f.read()
+    return render_unit(spec_from_plist(plistlib.loads(render(template, job)))).encode("utf-8")
+
+
+def _ours_unit(data: bytes, label: str) -> bool:
+    """Whether DATA is a unit this tool rendered for LABEL (its Description)."""
+    return f"\nDescription={label}\n" in "\n" + data.decode("utf-8", "replace")
+
+
 def _sessionmail_home(env: Mapping[str, str], home: str) -> str | None:
     """The caller's own $SESSIONMAIL_HOME, a leading ~ expanded, absolute, as
     the plist pins it; None when it is unset or empty. Unset, nothing is
@@ -200,10 +300,20 @@ def _key_root(env: Mapping[str, str], home: str) -> str:
     return str(_settings.seat_keys_dir({**env, "HOME": home}))
 
 
-def _check_platform() -> None:
-    if sys.platform != "darwin":
-        raise Refused(f"launchd only: this is {sys.platform}, not macOS; run "
-                      f"`{PROG} ADDRESS [SOCKET]` under your own service manager")
+def _check_platform() -> str:
+    """"launchd" on macOS, "systemd" where systemd --user runs; else Refused."""
+    if sys.platform == "darwin":
+        return "launchd"
+    try:
+        backend = services.current()
+    except services.NoManager as exc:
+        backend, why = None, str(exc)
+    else:
+        why = f"{backend.name} is not usable here ({sys.platform})"
+    if isinstance(backend, SystemdUser):
+        return "systemd"
+    raise Refused(f"this needs launchd (macOS) or systemd --user (Linux): {why}; run "
+                  f"`{PROG} ADDRESS [SOCKET]` under your own service manager")
 
 
 def _check_address(address: str) -> None:
@@ -211,9 +321,12 @@ def _check_address(address: str) -> None:
         raise Refused(f"'{address}' is not a seat address")
 
 
-def _home(env: Mapping[str, str]) -> str:
+def _home(env: Mapping[str, str], manager: str = "launchd") -> str:
     home = env.get("HOME", "")
     if not os.path.isabs(home):
+        if manager == "systemd":
+            raise Refused("HOME is unset or not absolute: the unit lives under "
+                          "$HOME/.config/systemd/user")
         raise Refused("HOME is unset or not absolute: the LaunchAgent lives under "
                       "$HOME/Library/LaunchAgents")
     return home
@@ -221,9 +334,13 @@ def _home(env: Mapping[str, str]) -> str:
 
 def plan(address: str, socket: str | None, env: Mapping[str, str]) -> Job:
     """The job for ADDRESS, every install check made; nothing is written."""
-    _check_platform()
+    manager = _check_platform()
     _check_address(address)
-    home = _home(env)
+    if manager == "systemd" and "+" in address:
+        raise Refused(f"'{address}' holds a '+', and a systemd unit name cannot: run "
+                      f"`{PROG} {address} [SOCKET]` under your own supervisor")
+    home = _home(env, manager)
+    runs = "systemd" if manager == "systemd" else "launchd"
     sm_home = _sessionmail_home(env, home)
     key_home = os.path.join(_key_root(env, home), address)
     key = os.path.join(key_home, "id_ed25519")
@@ -238,8 +355,9 @@ def plan(address: str, socket: str | None, env: Mapping[str, str]) -> Job:
     if socket is None:
         socket = os.path.join(key_home, "agent.sock")
     elif not os.path.isabs(socket):
-        raise Refused(f"SOCKET {socket!r} is not an absolute path: launchd starts the "
-                      "job in /, so name it in full")
+        where = "in your home folder" if manager == "systemd" else "in /"
+        raise Refused(f"SOCKET {socket!r} is not an absolute path: {runs} starts the "
+                      f"job {where}, so name it in full")
     size = len(socket.encode())
     if size > SOCK_MAX:
         raise Refused(f"socket path is {size} bytes; macOS binds {SOCK_MAX} at most "
@@ -248,18 +366,23 @@ def plan(address: str, socket: str | None, env: Mapping[str, str]) -> Job:
         raise Refused(f"no directory {os.path.dirname(socket)} for the socket")
     message = shutil.which("message", path=env["PATH"]) if env.get("PATH") else None
     if message is None:
-        raise Refused("`message` is not on PATH: launchd runs `message seat agent`, "
+        raise Refused(f"`message` is not on PATH: {runs} runs `message seat agent`, "
                       "by the path `command -v message` prints")
     label = label_for(address)
     log_dir = str(_settings.log_dir({"HOME": home}))
     log_name = f"seat-agent.{address}.log"
-    return Job(address=address, label=label,
-               plist=os.path.join(home, "Library", "LaunchAgents", f"{label}.plist"),
+    if manager == "systemd":
+        path = str(Systemd(env).job_path(label, Path(home)))
+        domain = "systemd --user"
+    else:
+        path = os.path.join(home, "Library", "LaunchAgents", f"{label}.plist")
+        domain = f"gui/{os.getuid()}"
+    return Job(address=address, label=label, plist=path,
                socket=socket, pub=pub, key=key,
                log=os.path.join(log_dir, log_name), log_dir=log_dir,
                old_log=str(_settings.old_log_dir({"HOME": home}) / log_name),
                sessionmail_home=sm_home, message=os.path.abspath(message),
-               domain=f"gui/{os.getuid()}")
+               domain=domain, manager=manager)
 
 
 def render(template: bytes, job: Job) -> bytes:
@@ -404,6 +527,8 @@ def install(address: str, socket: str | None = None, *, env: Mapping[str, str] |
 def _install(address: str, socket: str | None, env: Mapping[str, str],
              out: IO[str], err: IO[str]) -> int:
     job = plan(address, socket, env)
+    if job.manager == "systemd":
+        return _install_systemd(job, env, out, err)
     with open(TEMPLATE, "rb") as f:
         rendered = render(f.read(), job)
     existing = _read(job.plist)
@@ -463,6 +588,74 @@ def _installed(job: Job, env: Mapping[str, str], out: IO[str], err: IO[str]) -> 
     return EX_OK if _declare(job.address, _home(env), enabled=True, err=err) else EX_UNDECLARED
 
 
+def _install_systemd(job: Job, env: Mapping[str, str], out: IO[str], err: IO[str]) -> int:
+    """`_install`'s steps, as systemd --user takes them: the unit written,
+    reloaded, `enable --now`; the same answer check, the same roll-back."""
+    sd = Systemd(env)
+    unit = job.target
+    rendered = render_unit_for(job)
+    existing = _read(job.plist)
+    is_loaded = systemd_loaded(sd, job.label)
+    address = job.address
+    if is_loaded and existing == rendered:
+        if not _wait(lambda: answers(job, env), ANSWER_SECONDS):
+            raise Failed(f"{unit} is active but its agent does not answer on {job.socket} "
+                         f"with seat.pub's key; the job was left as found (this run did not "
+                         f"start it). {_log_tail(job)} (and journalctl --user -u {unit})")
+        err.write(f"{PROG}: {unit} already installed; the agent answers on {job.socket}\n")
+        return _installed(job, env, out, err)
+    if is_loaded:
+        why = ("with a different unit file" if existing is not None
+               else f"with no unit file at {job.plist}")
+        raise Refused(f"a job already holds {unit} ({why}): run "
+                      f"`{PROG} --uninstall {address}` first")
+    if existing is not None and existing != rendered:
+        raise Refused(f"a different unit file is at {job.plist}: run `{PROG} --uninstall "
+                      f"{address}` first; a job's unit file is never overwritten")
+    wrote = existing is None
+    path = job.log_dir
+    try:
+        _settings.make_log_dir({"HOME": _home(env, "systemd")})   # 0700 when made
+        path = job.plist
+        if wrote:
+            _write(job.plist, rendered)
+    except OSError as exc:
+        kept = ("no unit file was left" if wrote
+                else f"the unit file at {job.plist} was there before this run and is kept")
+        raise Failed(f"could not write {path} ({exc.strerror or exc}); nothing was "
+                     f"started and {kept}") from exc
+    _systemctl(sd, "daemon-reload")
+    done = _systemctl(sd, "enable", "--now", unit)
+    if done.rc != 0:
+        put_back = _remove_ours_unit(sd, job, wrote)
+        raise Failed(f"systemctl --user enable --now {unit} failed ({_ran_words(done)}); "
+                     f"{put_back}")
+    if not _wait(lambda: answers(job, env), ANSWER_SECONDS):
+        off = _systemctl(sd, "disable", "--now", unit)
+        stopped = ("stopped and disabled it" if off.rc == 0
+                   else f"its disable --now failed too ({_ran_words(off)})")
+        put_back = _remove_ours_unit(sd, job, wrote)
+        raise Failed(f"started {unit}, but its agent did not answer on {job.socket} with "
+                     f"seat.pub's key within {ANSWER_SECONDS:g} s; {stopped}; {put_back}. "
+                     f"{_log_tail(job)} (and journalctl --user -u {unit})")
+    err.write(f"{PROG}: installed and started {unit}; the agent answers on {job.socket}\n")
+    return _installed(job, env, out, err)
+
+
+def _remove_ours_unit(sd: SystemdUser, job: Job, wrote: bool) -> str:
+    """`_remove_ours` for a unit file, then a reload so systemd forgets it."""
+    if not wrote:
+        return f"the unit file at {job.plist} was there before this run and is kept"
+    try:
+        os.unlink(job.plist)
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        return f"the unit file this run wrote could NOT be removed ({job.plist}: {exc.strerror})"
+    _systemctl(sd, "daemon-reload")
+    return f"the unit file this run wrote is removed ({job.plist})"
+
+
 def _remove_ours(job: Job, wrote: bool) -> str:
     if not wrote:
         return f"the plist at {job.plist} was there before this run and is kept"
@@ -490,7 +683,8 @@ def uninstall(address: str, *, env: Mapping[str, str] | None = None,
 
 
 def _uninstall(address: str, env: Mapping[str, str], err: IO[str]) -> int:
-    _check_platform()
+    if _check_platform() == "systemd":
+        return _uninstall_systemd(address, env, err)
     _check_address(address)
     home = _home(env)
     label = label_for(address)
@@ -532,6 +726,50 @@ def _uninstall(address: str, env: Mapping[str, str], err: IO[str]) -> int:
     # The service file is kept, switched off. One is written for a job this
     # run took away, and rewritten where one is already there; an address
     # with neither gets none, so a typo leaves nothing behind.
+    target = _service_file.path(address, group=SERVICE_GROUP, env={"HOME": home})
+    if not said and not os.path.lexists(target):
+        return EX_OK
+    return EX_OK if _declare(address, home, enabled=False, err=err) else EX_UNDECLARED
+
+
+def _uninstall_systemd(address: str, env: Mapping[str, str], err: IO[str]) -> int:
+    """`_uninstall`, as systemd --user takes it: `disable --now`, the unit
+    file removed, a reload. The service file as on macOS."""
+    _check_address(address)
+    home = _home(env, "systemd")
+    label = label_for(address)
+    sd = Systemd(env)
+    unit = unit_name(label)
+    path = str(sd.job_path(label, Path(home)))
+    existing = _read(path)
+    if existing is not None and not _ours_unit(existing, label):
+        raise Refused(f"the unit file at {path} is not described as {label!r}: "
+                      "not this tool's to remove")
+    said = []
+    kept = "the unit file is kept" + (f" at {path}" if existing is not None else "")
+    if "+" not in address and systemd_loaded(sd, label):
+        off = _systemctl(sd, "disable", "--now", unit)
+        if off.rc != 0:
+            raise Failed(f"systemctl --user disable --now {unit} failed ({_ran_words(off)}); "
+                         f"{kept}")
+        if not _wait(lambda: not systemd_loaded(sd, label), GONE_SECONDS):
+            raise Failed(f"{unit} is still active {GONE_SECONDS:g} s after disable --now; {kept}")
+        said.append(f"stopped and disabled {unit}")
+    if existing is not None:
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            done = f"{'; '.join(said)}; but " if said else ""
+            raise Failed(f"{done}could not remove {path} ({exc.strerror or exc}); "
+                         "the unit file is kept") from exc
+        _systemctl(sd, "daemon-reload")
+        said.append(f"removed {path}")
+    if not said:
+        err.write(f"{PROG}: nothing installed for {address}\n")
+    else:
+        err.write(f"{PROG}: {'; '.join(said)}\n")
     target = _service_file.path(address, group=SERVICE_GROUP, env={"HOME": home})
     if not said and not os.path.lexists(target):
         return EX_OK

@@ -364,13 +364,21 @@ def test_no_message_on_path_is_refused(seat, launchctl_fake):
     nothing_written(seat, launchctl_fake)
 
 
-def test_not_macos_is_refused_for_both(monkeypatch, tmp_path, launchctl_fake):
+def test_neither_launchd_nor_systemd_is_refused_for_both(monkeypatch, tmp_path, launchctl_fake):
+    """Off macOS the job is a systemd user unit (test_seat_install_systemd.py);
+    with no systemd running either, both verbs refuse in one line."""
+    from sessionplatform import services
     monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.delenv("SESSIONPLATFORM_SERVICE_MANAGER", raising=False)
+    monkeypatch.delenv("SESSIONKIT_SERVICE_MANAGER", raising=False)
+    monkeypatch.setattr(services, "SYSTEMD_RUNNING", tmp_path / "no-systemd-here")
     env = {"HOME": str(tmp_path), "PATH": VENV_BIN, **launchctl_fake.env}
     for verb in ("install", "uninstall"):
         rc, out, err = in_process(verb, ADDRESS, env=env)
-        assert rc == 2 and out == "" and "launchd only" in err
-    assert launchctl_fake.calls() == []
+        assert rc == 2 and out == "", err
+        assert len(err.splitlines()) == 1 and "REFUSED" in err
+        assert "launchd (macOS) or systemd --user (Linux)" in err
+    assert launchctl_fake.calls() == [] and launchctl_fake.systemctl.calls() == []
 
 
 @darwin
