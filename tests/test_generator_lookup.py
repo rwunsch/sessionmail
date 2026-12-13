@@ -20,6 +20,7 @@ Every env here is an explicit dict, so the runner's own PATH and the live
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -158,6 +159,77 @@ def test_a_file_without_its_execute_bit_runs_through_bash(tmp_path):
     gen = fake(tmp_path / "vmailbox-gen", "noexec", executable=False)
     cmd = _generator.argv(str(gen), ["--print"], {"PATH": os.environ.get("PATH", "")})
     assert Path(cmd[0]).name == "bash" and cmd[1:] == [str(gen), "--print"]
+
+
+# ── argv: where bash cannot run, a bash generator runs as the Python port ──
+#
+# Native Windows cannot exec a bash script (WinError 193, V135), and a POSIX
+# host may have no bash at all. There the generator found runs as
+# `python -m sessionmail._vmailbox_gen`, its one-to-one port. A host WITH
+# bash keeps running the bash, and a generator that is not a bash script
+# (a test fake, an operator's own program) is run as before.
+
+PORT = [sys.executable, "-m", "sessionmail._vmailbox_gen"]
+
+
+def _bash_script(path: Path, executable: bool = True) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("#!/usr/bin/env bash\necho bash\n")
+    path.chmod(0o755 if executable else 0o644)
+    return path
+
+
+@pytest.mark.parametrize("executable", [True, False])
+def test_a_bash_generator_on_a_host_without_bash_runs_as_the_port(tmp_path, monkeypatch,
+                                                                  executable):
+    monkeypatch.setattr(_generator, "BASH_FALLBACK", str(tmp_path / "no-bash"))
+    gen = _bash_script(tmp_path / "vmailbox-gen", executable)
+    nobash = tmp_path / "bin"
+    nobash.mkdir()
+    assert _generator.argv(str(gen), ["--print"], {"PATH": str(nobash)}) == [*PORT, "--print"]
+
+
+def test_a_bash_generator_whose_named_bash_is_missing_runs_as_the_port(tmp_path):
+    gen = tmp_path / "vmailbox-gen"
+    gen.write_text(f"#!{tmp_path}/no/bash\necho bash\n")
+    gen.chmod(0o755)
+    env = {"PATH": os.environ.get("PATH", "")}
+    assert _generator.argv(str(gen), ["--print"], env) == [*PORT, "--print"]
+
+
+def test_the_packaged_copy_without_bash_runs_as_the_port(tmp_path):
+    env = {"PATH": str(tmp_path)}
+    assert _generator.argv(str(_generator.PACKAGED), ["--capabilities"], env) == \
+        [*PORT, "--capabilities"]
+
+
+def test_on_windows_a_bash_generator_always_runs_as_the_port(tmp_path, monkeypatch):
+    """Even with a bash on PATH: Windows' bash.exe is WSL's, another machine."""
+    monkeypatch.setattr(_generator, "WINDOWS", True)
+    gen = _bash_script(tmp_path / "vmailbox-gen")
+    env = {"PATH": os.environ.get("PATH", "")}
+    assert _generator.argv(str(gen), ["--print"], env) == [*PORT, "--print"]
+
+
+def test_a_generator_that_is_not_bash_keeps_its_own_way(tmp_path):
+    gen = tmp_path / "vmailbox-gen"
+    gen.write_text("#!/bin/sh\nexit 0\n")
+    gen.chmod(0o755)
+    assert _generator.argv(str(gen), ["--print"], {"PATH": str(tmp_path)}) == [str(gen), "--print"]
+
+
+def test_with_bash_on_path_the_bash_generator_runs_as_itself():
+    env = {"PATH": os.environ.get("PATH", "")}
+    assert _generator.argv(str(_generator.PACKAGED), ["--print"], env) == \
+        [str(_generator.PACKAGED), "--print"]
+
+
+def test_the_port_answers_the_capabilities_the_bash_does(tmp_path):
+    """The argv it builds runs: the port lists the same tokens."""
+    import subprocess
+    cmd = _generator.argv(str(_generator.PACKAGED), ["--capabilities"], {"PATH": str(tmp_path)})
+    done = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    assert (done.returncode, done.stdout) == (0, "nested-v1\nvalias-v1\nstore-box-v1\nplus-v1\nno-fqdn-v1\n")
 
 
 # ── the callers ────────────────────────────────────────────────────────────

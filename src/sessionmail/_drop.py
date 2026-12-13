@@ -226,7 +226,8 @@ def generator(env: Mapping[str, str], root: Path) -> str:
 
 def _run_gen(gen: str, args: list[str], env: Mapping[str, str]) -> subprocess.CompletedProcess:
     # By its own shebang; a copy that lost its execute bit in an install
-    # still runs, through bash (`_generator.argv`).
+    # still runs, through bash; where bash cannot run (Windows, no bash on
+    # PATH) a bash generator runs as its Python port (`_generator.argv`).
     cmd = _generator.argv(gen, args, env)
     try:
         return subprocess.run(cmd, capture_output=True, text=True,

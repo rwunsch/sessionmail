@@ -23,6 +23,10 @@ The order:
 4. The copy shipped inside this package, LAST, and only when the caller
    asks for it (``packaged=True``).
 
+Which file is found and how it is RUN are separate: `argv` runs a bash
+generator as its Python port (`_vmailbox_gen`) where bash cannot run it
+(Windows, or no bash on PATH), so the order above is the same everywhere.
+
 Step 4 is for READ-ONLY callers only. Today that is the mail drop, which
 runs the generator's print modes on every send and writes no postfix map.
 The callers that WRITE a live map (`_seat._run_generator`, and `_archive`,
@@ -35,6 +39,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -120,10 +125,64 @@ def spawn_env(env: Mapping[str, str]) -> dict[str, str] | None:
     return {**env, _magicdns.SUFFIX_VAR: filed}
 
 
+#: True on native Windows, where no bash script can be run (a module
+#: constant so a test can play Windows).
+WINDOWS = os.name == "nt"
+
+#: The generator's Python port, run by the interpreter running this package.
+PORT = [sys.executable, "-m", "sessionmail._vmailbox_gen"]
+
+
+#: The bash a copy without its execute bit is run through when none is on PATH.
+BASH_FALLBACK = "/bin/bash"
+
+
 def argv(path: str, args: Sequence[str], env: Mapping[str, str]) -> list[str]:
-    """The command that runs the generator at PATH: by its own shebang when
-    it is executable, else through bash, so a copy that lost its execute bit
-    in an install still runs."""
-    if os.access(path, os.X_OK):
+    """The command that runs the generator at PATH.
+
+    A BASH generator (its first line a `#!` naming bash, as the shipped
+    script's is) runs as the Python port, `_vmailbox_gen`, wherever bash
+    cannot run it: always on Windows (exec of a script fails there,
+    WinError 193; and its `bash.exe` is WSL's, another machine), and on a
+    host where the bash it would be run by is not there (`#!/usr/bin/env
+    bash` with no bash on ENV's PATH; a missing `#!/bin/bash`). Everywhere
+    else it runs as itself: by its own shebang when it is executable, else
+    through bash, so a copy that lost its execute bit in an install still
+    runs. Any other generator (an operator's own program) is run as it
+    always was."""
+    shebang = _shebang(path)
+    is_bash = shebang is not None and "bash" in shebang
+    executable = os.access(path, os.X_OK) and not WINDOWS
+    bash = shutil.which("bash", path=env.get("PATH"))
+    if is_bash and (WINDOWS or not _runnable(shebang, executable, bash)):
+        return [*PORT, *args]
+    if executable or WINDOWS:
         return [path, *args]
-    return [shutil.which("bash", path=env.get("PATH")) or "/bin/bash", path, *args]
+    return [bash or BASH_FALLBACK, path, *args]
+
+
+def _shebang(path: str) -> str | None:
+    """PATH's `#!` line without the `#!`, or None when it has none."""
+    try:
+        with open(path, "rb") as f:
+            first = f.readline(256)
+    except OSError:
+        return None
+    if not first.startswith(b"#!"):
+        return None
+    return first[2:].decode("utf-8", "replace").strip()
+
+
+def _runnable(shebang: str, executable: bool, bash: str | None) -> bool:
+    """Whether the bash that would run the script is there: the shebang's
+    (an `env bash` asks PATH), or, for a copy without its execute bit, the
+    one on PATH else BASH_FALLBACK."""
+    if not executable:
+        return bash is not None or os.access(BASH_FALLBACK, os.X_OK)
+    words = shebang.split()
+    if not words:
+        return False
+    if os.path.basename(words[0]) == "env":
+        return len(words) > 1 and (bash is not None if words[1] == "bash"
+                                   else shutil.which(words[1]) is not None)
+    return os.access(words[0], os.X_OK)
