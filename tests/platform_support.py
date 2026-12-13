@@ -24,6 +24,9 @@ interpreter. Nothing here acts on a POSIX host.
 - `user_name()`: the account's login name, the same way.
 - `posix_modes`: marker for a test that asserts file modes or owners, which
   Windows has not (`stat` there knows the read-only bit alone).
+- `say_command(text)` and `cat_command(path)`: a shell line that prints TEXT, or the
+  file, on any host (a `secret_command`).
+- `newer_than(roots, marker, ...)`: `find -newer`, in Python.
 - `mkfifo(path)` and `utime_nofollow(path, times)`: `os.mkfifo` (a skip where there
   is none) and `os.utime(..., follow_symlinks=False)` (without the flag where the
   host cannot take it).
@@ -36,6 +39,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -183,6 +187,47 @@ def executable_script_reason(path: object, mode: int, *, windows: bool = os.name
         return None
     return f"makes a #! script executable ({os.fsdecode(path)}), which Windows cannot run" \
         if _shebang(os.fsdecode(path)) else None
+
+
+def say_command(text: str) -> str:
+    """A shell command line that prints TEXT with no newline, on any host
+    (`printf TEXT` is POSIX's; Windows' `cmd.exe` has no printf). For a config's
+    `secret_command`, which the product runs with `shell=True`."""
+    code = f"import sys; sys.stdout.write({text!r})"
+    return f'"{sys.executable}" -c "{code}"'
+
+
+def cat_command(path: str | os.PathLike[str]) -> str:
+    """A shell command line that prints the file at PATH, or nothing when there is none."""
+    code = (f"import os, sys; p = {os.fspath(path)!r}; "
+            "sys.stdout.write(open(p, encoding='utf-8').read() if os.path.exists(p) else '')")
+    return f'"{sys.executable}" -c "{code}"'
+
+
+def newer_than(roots, marker, *, maxdepth: int | None = None, name: str | None = None) -> list[str]:
+    """`find ROOTS -newer MARKER [-maxdepth N] [-name GLOB]`, in Python: the paths under
+    ROOTS (the roots themselves included) modified after MARKER. Windows has no `find`
+    that means this."""
+    import fnmatch
+    since = os.stat(marker).st_mtime_ns
+    found: list[str] = []
+    for root in ([roots] if isinstance(roots, (str, os.PathLike)) else roots):
+        root = os.fspath(root)
+        for here, dirs, files in os.walk(root):
+            depth = 0 if here == root else os.path.relpath(here, root).count(os.sep) + 1
+            if maxdepth is not None and depth >= maxdepth:
+                dirs[:] = []
+            for entry in ([here] if depth == 0 else []) + [os.path.join(here, n) for n in dirs + files]:
+                if maxdepth is not None and entry != here and depth + 1 > maxdepth:
+                    continue
+                if name is not None and not fnmatch.fnmatch(os.path.basename(entry), name):
+                    continue
+                try:
+                    if os.lstat(entry).st_mtime_ns > since:
+                        found.append(entry)
+                except OSError:
+                    pass
+    return found
 
 
 def mkfifo(path: str | os.PathLike[str], mode: int = 0o666) -> None:

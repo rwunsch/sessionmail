@@ -24,6 +24,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from platform_support import needs_bash
 
 from sessionmail import _archive, _drop, _generator, _seat
 
@@ -218,6 +219,7 @@ def test_a_generator_that_is_not_bash_keeps_its_own_way(tmp_path):
     assert _generator.argv(str(gen), ["--print"], {"PATH": str(tmp_path)}) == [str(gen), "--print"]
 
 
+@needs_bash
 def test_with_bash_on_path_the_bash_generator_runs_as_itself():
     env = {"PATH": os.environ.get("PATH", "")}
     assert _generator.argv(str(_generator.PACKAGED), ["--print"], env) == \

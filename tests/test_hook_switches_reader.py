@@ -18,11 +18,10 @@ the end of the module asserts that nothing was written there.
 
 from __future__ import annotations
 
-from platform_support import MODES_NOT_ENFORCED, home_of_user
+from platform_support import MODES_NOT_ENFORCED, home_of_user, newer_than
 import errno
 import json
 import os
-import subprocess
 import time
 from pathlib import Path
 
@@ -429,6 +428,5 @@ def real_home_untouched(tmp_path_factory):
     yield
     kit = _real_home() / _settings.DIR.parent
     if kit.is_dir():
-        found = subprocess.run(["find", str(kit), "-newer", str(marker)],
-                               capture_output=True, text=True).stdout.split()
+        found = newer_than(kit, marker)
         assert found == [], f"the run wrote under the real {kit}: {found}"

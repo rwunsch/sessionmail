@@ -45,7 +45,7 @@ asserts that nothing this run could write there was written.
 
 from __future__ import annotations
 
-from platform_support import MODES_NOT_ENFORCED, SEP, home_of_user
+from platform_support import MODES_NOT_ENFORCED, SEP, home_of_user, newer_than
 import errno
 import hashlib
 import json
@@ -713,12 +713,10 @@ def real_home_untouched(tmp_path_factory):
     real = _real_home()
     kit = real / _settings.DIR.parent
     if kit.is_dir():
-        found = subprocess.run(["find", str(kit), "-newer", str(marker)],
-                               capture_output=True, text=True).stdout.split()
+        found = newer_than(kit, marker)
         assert found == [], f"the run wrote under the real {kit}: {found}"
     real_sessions = _seat._settings().sessions_root({"HOME": str(real)})
     live = [str(p) for p in (real / ".mail", real / ".session", real_sessions) if p.is_dir()]
     if live:
-        found = subprocess.run(["find", *live, "-maxdepth", "3", "-newer", str(marker),
-                                "-name", f"*{SID}*"], capture_output=True, text=True).stdout.split()
+        found = newer_than(live, marker, maxdepth=3, name=f"*{SID}*")
         assert found == [], f"the run wrote under the real home: {found}"

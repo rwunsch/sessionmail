@@ -21,6 +21,7 @@ creates the state folder.
 from __future__ import annotations
 
 import platform_support as fcntl   # flock on any host
+from platform_support import say_command
 import os
 from pathlib import Path
 
@@ -74,7 +75,7 @@ def penv(tmp_path) -> dict[str, str]:
         "SESSIONMAIL_ROOT": str(tmp_path / "mail" / "agents"),
         "SESSIONMAIL_PULL_IMAP_HOST": "imap.example.org",
         "SESSIONMAIL_PULL_LOGIN": "{box}*master",
-        "SESSIONMAIL_PULL_SECRET_COMMAND": "printf s3cret",
+        "SESSIONMAIL_PULL_SECRET_COMMAND": say_command("s3cret"),
         "SESSIONMAIL_PULL_RELAY_DOMAIN": "relay.example",
         "SESSIONMAIL_PULL_LISTENER": "127.0.0.1:2525",
         "SESSIONMAIL_PULL_VMAILBOX": "hash:/nonexistent/vmailbox",

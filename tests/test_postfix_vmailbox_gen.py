@@ -41,7 +41,7 @@ What the expected text pins, line by line:
 
 from __future__ import annotations
 
-from platform_support import MODES_NOT_ENFORCED
+from platform_support import MODES_NOT_ENFORCED, posix_accounts
 import json
 import os
 import subprocess
@@ -222,6 +222,7 @@ def test_print_writes_no_files(
     assert after == before
 
 
+@posix_accounts
 @pytest.mark.skipif(MODES_NOT_ENFORCED, reason="root can make the dir, so the error never fires")
 def test_a_map_dir_it_cannot_make_names_the_setup_step_and_its_command_runs(
     generator: Path, tmp_path: Path, mail_root: Path
@@ -1423,7 +1424,8 @@ def _path_without_jq(tmp_path: Path) -> Path:
             if os.path.isfile(src) and os.access(src, os.X_OK):
                 (bin_dir / name).symlink_to(src)
     assert not (bin_dir / "jq").exists()
-    assert (bin_dir / "bash").exists(), "the generator needs bash on PATH"
+    if not (bin_dir / "bash").exists():
+        pytest.skip("the generator needs bash on PATH, and this host has none")
     return bin_dir
 
 

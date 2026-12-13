@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import dataclasses
 import platform_support as fcntl   # flock on any host
+from platform_support import cat_command, say_command
 import imaplib
 import json
 import os
@@ -60,7 +61,7 @@ def env(tmp_path) -> dict[str, str]:
         "SESSIONMAIL_ROOT": str(tmp_path / "mail"),
         "SESSIONMAIL_PULL_IMAP_HOST": "imap.example.org",
         "SESSIONMAIL_PULL_LOGIN": "{box}*master",
-        "SESSIONMAIL_PULL_SECRET_COMMAND": "printf s3cret",
+        "SESSIONMAIL_PULL_SECRET_COMMAND": say_command("s3cret"),
         "SESSIONMAIL_PULL_RELAY_DOMAIN": "relay.example",
         "SESSIONMAIL_PULL_LISTENER": "127.0.0.1:2525",
         "SESSIONMAIL_PULL_VMAILBOX": "hash:/nonexistent/vmailbox",
@@ -121,7 +122,7 @@ def test_a_full_config_resolves(cfg, tmp_path):
 def test_the_settings_file_alone_is_a_config(env, tmp_path):
     """The LaunchAgent's case: no variable at all, every key from the file."""
     host_file({"pull": {"imap_host": "imap.example.org", "login": "{box}@host-a",
-                        "secret_command": "printf s3cret", "relay_domain": "relay.example",
+                        "secret_command": say_command("s3cret"), "relay_domain": "relay.example",
                         "listener": "[::1]:2525", "vmailbox": "hash:/x/vmailbox",
                         "own_ips": ["192.0.2.1", "192.0.2.1", "2001:db8::1"],
                         "audit_box": "_audit", "audit_to": ["alpha@example.org"],
@@ -946,7 +947,7 @@ def test_no_own_ip_known_refuses_with_2(env, monkeypatch):
 def test_the_secret_waits_and_says_so_once(cfg, capsys):
     import dataclasses
     flag = cfg.state_dir / "secret"
-    c = dataclasses.replace(cfg, secret_command=f"cat {flag} 2>/dev/null")
+    c = dataclasses.replace(cfg, secret_command=cat_command(flag))
     sleeps = []
 
     def sleep(s):
@@ -962,5 +963,5 @@ def test_the_secret_waits_and_says_so_once(cfg, capsys):
 def test_the_secret_command_failing_is_none(cfg):
     import dataclasses
     assert _puller.read_secret(dataclasses.replace(cfg, secret_command="exit 1")) is None
-    assert _puller.read_secret(dataclasses.replace(cfg, secret_command="printf ''")) is None
+    assert _puller.read_secret(dataclasses.replace(cfg, secret_command=say_command(""))) is None
     assert _puller.read_secret(cfg) == "s3cret"

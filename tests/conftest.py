@@ -201,16 +201,20 @@ def _posix_programs_skip_on_windows():
 
 
 @pytest.fixture(autouse=True)
-def _posix_stubs_skip_on_windows(request, monkeypatch):
+def _posix_stubs_skip_on_windows(request):
     """On Windows, a test that makes a `#!` stub executable is skipped, naming it:
     Windows has no exec bit and no `#!`, so nothing could start it."""
     if os.name != "nt":
+        yield
         return
     # The fixtures that write their own `#!` stubs (the hermetic notmuch, the
     # launchctl and systemctl doubles) write them for EVERY test: they are no
     # reason to skip one, and are remembered (`FIXTURE_STUBS`) so that a test that
     # starts one is not skipped either. Only what the TEST itself makes
     # executable decides.
+    # Its own MonkeyPatch, not the test's: a patch of the test's fixture is a patch
+    # `tool_call` must carry to a child (SM-926), and a guard is no seam to carry.
+    patch = pytest.MonkeyPatch()
     real_chmod = os.chmod
     platform_support.FIXTURE_STUBS.clear()
 
@@ -219,7 +223,7 @@ def _posix_stubs_skip_on_windows(request, monkeypatch):
             platform_support.FIXTURE_STUBS.add(os.fsdecode(path))
         real_chmod(path, mode, *args, **kwargs)
 
-    monkeypatch.setattr(os, "chmod", remember)
+    patch.setattr(os, "chmod", remember)
     for name in ("hermetic", "tool_child", "launchctl_fake", "sigint_at_its_default"):
         request.getfixturevalue(name)
 
@@ -229,7 +233,11 @@ def _posix_stubs_skip_on_windows(request, monkeypatch):
             pytest.skip(why)
         real_chmod(path, mode, *args, **kwargs)
 
-    monkeypatch.setattr(os, "chmod", chmod)
+    patch.setattr(os, "chmod", chmod)
+    try:
+        yield
+    finally:
+        patch.undo()
 
 
 @pytest.fixture(autouse=True)
