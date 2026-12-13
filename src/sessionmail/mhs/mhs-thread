@@ -297,8 +297,31 @@ VERIFY_TIMEOUT = float(os.environ.get("SESSION_MAIL_VERIFY_TIMEOUT") or 10)
 # $SESSION_MAIL_VERIFY (a command, shlex-split, the file appended) replaces
 # it; the test suites point it at their stub.
 _HERE = os.path.dirname(os.path.realpath(__file__))
+# Where bash cannot run that script (native Windows, no bash on PATH, or the
+# test seam SESSIONMAIL_BASH_PORTS=1) the verifier is its Python port instead:
+# bashless.py's `verify`, loaded BY PATH like _sig below, which runs the same
+# heredoc under the same `-I` (`_BASHLESS_VERIFY`; `_BASH_VERIFY` is the script).
+_BASH_VERIFY = [os.path.join(_HERE, "session-mail-verify")]
+
+
+def _bashless():
+    """mhs/bashless.py, loaded by path: the ports of the bash glue."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "sessionmail_bashless", os.path.join(_HERE, "bashless.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _default_verify():
+    bl = _bashless()
+    return bl.verify_argv(sys.executable) if bl.ports_wanted() else list(_BASH_VERIFY)
+
+
+_BASHLESS_VERIFY = [sys.executable, "-I", os.path.join(_HERE, "bashless.py"), "verify"]
 VERIFY = (shlex.split(os.environ.get("SESSION_MAIL_VERIFY") or "")
-          or [os.path.join(_HERE, "session-mail-verify")])
+          or _default_verify())
 
 # ── the same verify, in-process, for _sig_ok ONLY ────────────────────────────
 # A PORT OF A TRUST CHECK. `memory tree /ASKS --depth 1` on one measured root forked
@@ -401,16 +424,19 @@ def _port_load():
     import ast, base64, email, hashlib, io, shutil, struct, textwrap, types
     if os.environ.get("SESSION_MAIL_VERIFY"):
         return None   # a named verifier is the verifier: never second-guess it
-    ref = VERIFY[0]
-    if len(VERIFY) != 1 or ref != os.path.join(_HERE, "session-mail-verify"):
+    ref = _BASH_VERIFY[0]
+    if VERIFY != _BASH_VERIFY and VERIFY != _BASHLESS_VERIFY:
         return None
     # The wrapper's own rule, `exec "${SESSIONMAIL_PYTHON:-python3}"`: ONE
     # rule in two places, which the port's equivalence rests on. `which`
     # finds a bare name on PATH and takes a path as given, as bash's exec
     # does; a value that is not executable is None, and the port is off.
-    py3 = shutil.which(os.environ.get("SESSIONMAIL_PYTHON") or "python3")
-    if not py3 or os.path.realpath(py3) != os.path.realpath(sys.executable):
-        return None   # the reference parses mail with ANOTHER python's email
+    # (The Python port of the wrapper, `_BASHLESS_VERIFY`, runs THIS
+    # interpreter by construction, so there is no other python to differ.)
+    if VERIFY == _BASH_VERIFY:
+        py3 = shutil.which(os.environ.get("SESSIONMAIL_PYTHON") or "python3")
+        if not py3 or os.path.realpath(py3) != os.path.realpath(sys.executable):
+            return None   # the reference parses mail with ANOTHER python's email
     if not shutil.which("ssh-keygen"):
         return None   # the reference cannot pass anything without it
     import locale

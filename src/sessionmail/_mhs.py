@@ -34,6 +34,13 @@ bash scripts (the three shims and the verifier's wrapper), which have no
 inherited value is overwritten, every time. The shebangs stay, for a person
 running a script by hand.
 
+WHERE BASH CANNOT RUN a script (native Windows, a host with no bash on PATH),
+`oracle` hands back its Python stand-in instead, from `mhs/bashless.py`: the
+ls/tree/cat shims are `mhs-thread VERB` (all each ever ran), and the verifier's
+wrapper is its own heredoc run under `-I`. The bash files stay the reference;
+`tests/mhs/test_bashless_differential.py` holds the two to one answer.
+$SESSIONMAIL_BASH_PORTS=1 forces the stand-ins on a host that has bash.
+
 Which index the oracle reads is `_index`'s to say. The
 oracles call bare `notmuch`, so `run` is their one injection point: the
 child gets `NOTMUCH_CONFIG=<the resolved profile>`, with NOTMUCH_DATABASE
@@ -73,6 +80,10 @@ ORIGIN_VAR, ORIGIN_KEY = "SESSIONMAIL_ORIGIN", "postfix.origin"
 #: as `[sys.executable, script]`. The rest are bash. A test checks this set
 #: against the scripts' own shebangs.
 PYTHON_VERBS = frozenset({"run", "wake"})
+
+#: The verbs whose bundled script is bash, and which have a Python stand-in
+#: (`mhs/bashless.py`) for a host that cannot run it. All of the rest.
+BASH_VERBS = frozenset({"ls", "tree", "cat", "verify"})
 
 #: The NOTMUCH_CONFIG a refused `wake` runs under. It can never exist,
 #: because `/dev/null` is not a directory, so every notmuch call inside the
@@ -211,9 +222,21 @@ def child_env(env: dict[str, str] | None = None) -> dict[str, str]:
     return out
 
 
+def bashless():
+    """`mhs/bashless.py`, loaded by path (it is package data, like the scripts
+    it stands in for, and never imports the package)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "sessionmail_bashless", os.path.join(MHS_DIR, "bashless.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def oracle(verb: str, env: dict[str, str] | None = None) -> list[str]:
     """$SESSIONMAIL_MHS_ORACLE VERB, else the bundled mhs/session-mail-VERB,
-    behind `sys.executable` when that script is Python (PYTHON_VERBS)."""
+    behind `sys.executable` when that script is Python (PYTHON_VERBS); where
+    bash cannot run a bash script, its Python stand-in (BASH_VERBS)."""
     env = os.environ if env is None else env
     named = env.get(ORACLE_VAR)
     if named:
@@ -222,7 +245,13 @@ def oracle(verb: str, env: dict[str, str] | None = None) -> list[str]:
     if not os.access(script, os.X_OK):
         raise FileNotFoundError(f"no memory oracle: {script} is missing or not executable "
                                 f"(a broken sessionmail install)")
-    return [sys.executable, script] if verb in PYTHON_VERBS else [script]
+    if verb in PYTHON_VERBS:
+        return [sys.executable, script]
+    if verb in BASH_VERBS:
+        bl = bashless()
+        if bl.ports_wanted(env):
+            return bl.verify_argv() if verb == "verify" else bl.shim_argv(verb)
+    return [script]
 
 
 def run(argv: list[str], env: dict[str, str] | None = None) -> int:
@@ -285,18 +314,29 @@ def verb_of(argv: list[str], env: dict[str, str] | None = None) -> str:
     named = env.get(ORACLE_VAR)
     if named and argv and argv[0] == named:
         return argv[1] if len(argv) > 1 else ""
-    script = argv[1] if len(argv) > 1 and argv[0] == sys.executable else \
-        argv[0] if argv else ""
+    script = _script_of(argv)
     name = os.path.basename(script)
+    if name in ("mhs-thread", "bashless.py"):         # a bash script's Python stand-in:
+        after = argv[argv.index(script) + 1:]         # `mhs-thread VERB`, `bashless.py verify`
+        verb = after[0] if after else ""
+        return verb if name == "mhs-thread" or verb == "verify" else ""
     return name[len("session-mail-"):] if name.startswith("session-mail-") else ""
+
+
+def _script_of(argv: list[str]) -> str:
+    """The script ARGV runs: its first word, or, behind this interpreter (and
+    its `-I`), the word after. "" when ARGV is empty."""
+    if argv and argv[0] == sys.executable:
+        rest = [a for a in argv[1:] if a != "-I"]
+        return rest[0] if rest else ""
+    return argv[0] if argv else ""
 
 
 def _bundled(argv: list[str]) -> bool:
     """True when ARGV runs one of the bundled scripts in MHS_DIR, read the way
     `oracle` built it. A named $SESSIONMAIL_MHS_ORACLE is a substitute that
     need not call notmuch at all, so it is never checked for it."""
-    script = argv[1] if len(argv) > 1 and argv[0] == sys.executable else \
-        argv[0] if argv else ""
+    script = _script_of(argv)
     return os.path.dirname(os.path.realpath(script)) == MHS_DIR if script else False
 
 
