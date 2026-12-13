@@ -39,6 +39,7 @@ from email.policy import default as default_policy
 from pathlib import Path
 
 from sessionplatform import maildir as _md
+from sessionplatform.paths import native
 
 from . import _outside
 from ._headers import UNREADABLE, Unreadable, as_written, read_header, safe_header
@@ -376,7 +377,7 @@ def make_private_dirs(path: Path) -> list[Path]:
     directories made here, outermost first."""
     missing: list[Path] = []
     p = path
-    while not os.path.lexists(p):
+    while not os.path.lexists(native(p)):
         missing.append(p)
         if p.parent == p:
             break
@@ -384,12 +385,12 @@ def make_private_dirs(path: Path) -> list[Path]:
     made: list[Path] = []
     for d in reversed(missing):
         try:
-            os.mkdir(d, DIR_MODE)
+            os.mkdir(native(d), DIR_MODE)
         except FileExistsError:
             continue                     # a racing maker's: not ours to chmod
-        os.chmod(d, DIR_MODE)            # mode= was umask-masked
+        os.chmod(native(d), DIR_MODE)    # mode= was umask-masked
         made.append(d)
-    if not path.is_dir():                # an existing non-directory in the way
+    if not os.path.isdir(native(path)):  # an existing non-directory in the way
         raise NotADirectoryError(f"{path} is not a directory")
     return made
 
@@ -406,7 +407,7 @@ def write_private(path: Path, data: bytes, *, fsync: bool = True) -> None:
     """DATA into a NEW file at PATH, mode 0600 whatever the umask. O_EXCL:
     it never truncates or follows what is already there (a name collision or
     a planted symlink is an OSError, not an overwrite)."""
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, FILE_MODE)
+    fd = os.open(native(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, FILE_MODE)
     with os.fdopen(fd, "wb") as f:
         os.fchmod(fd, FILE_MODE)         # the umask may have masked 0600
         f.write(data)
@@ -421,7 +422,7 @@ PUBLISH_ATTEMPTS = 3
 
 def _unlink_ours(path: Path) -> None:
     try:
-        os.unlink(path)
+        os.unlink(native(path))
     except OSError:
         pass
 
@@ -460,7 +461,7 @@ def deliver_private(box: Path, data: bytes, name_for) -> Path:
             continue                 # not ours: never touch the file in the way
         dest = box / "new" / name
         try:
-            os.link(tmp, dest)
+            os.link(native(tmp), native(dest))
         except FileExistsError:
             _unlink_ours(tmp)
             if last:

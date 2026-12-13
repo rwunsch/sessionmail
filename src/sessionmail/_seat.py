@@ -39,6 +39,7 @@ from __future__ import annotations
 
 from sessionplatform import locks as fcntl
 from sessionplatform import procs
+from sessionplatform.paths import native
 import json
 import os
 import stat
@@ -550,7 +551,7 @@ def make_dir(d: Path, session: str, env: dict[str, str] | None = None) -> Path:
     root = session_root(session, env)
     if root is not None and (d == root or root in d.parents):
         ensure_root(session, env)
-    d.mkdir(parents=True, exist_ok=True)
+    os.makedirs(native(d), exist_ok=True)
     return d
 
 

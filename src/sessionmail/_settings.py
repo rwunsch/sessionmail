@@ -1232,11 +1232,13 @@ def file_path(key: str, env: Mapping[str, str] | None = None) -> str | None:
 
 def carrier_why(value: object) -> str:
     """"" when VALUE is a carrier (exactly `drop`, or a string that starts
-    with `/`), else why not, naming VALUE as JSON. Judged exactly as given:
+    with `/`, or is an absolute path on this host: `C:\\...` on Windows), else
+    why not, naming VALUE as JSON. Judged exactly as given:
     the caller strips a variable first (`setting` does), never a file's
     value. Whether an absolute path is an executable MTA is the sender's
     check, not this one."""
-    if value == CARRIER_DROP or (isinstance(value, str) and value.startswith("/")):
+    if value == CARRIER_DROP or (isinstance(value, str)
+                                 and (value.startswith("/") or os.path.isabs(value))):
         return ""
     return f"{json.dumps(value)} is not a carrier: {CARRIER_RULE}"
 

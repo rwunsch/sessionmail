@@ -151,6 +151,11 @@ def test_the_schema_accepts_a_carrier(value):
     jsonschema.validate({"sendmail": value}, json.loads(_settings.schema()))
 
 
+def test_carrier_why_accepts_an_absolute_path_of_this_host(tmp_path):
+    """`C:\\...\\sendmail.exe` on Windows, `/...` everywhere: `os.path.isabs`'s answer."""
+    assert _settings.carrier_why(str(tmp_path / "sendmail")) == ""
+
+
 @pytest.mark.parametrize("value", ["sendmail", "./sendmail", "bin/sendmail", "~/bin/sendmail",
                                    "Drop", "DROP", "", 1, True, None])
 def test_the_schema_refuses_what_is_not_a_carrier(value):

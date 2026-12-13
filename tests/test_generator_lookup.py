@@ -305,3 +305,29 @@ def test_the_writing_caller_names_a_missing_pin(layout, tmp_path):
     ok, line = _seat._run_generator(layout["root"] / "agents", env, ("--valias-only",))
     assert not ok and f"generator not found ({tmp_path / 'no-such-gen'})" in line
     assert not list(layout["root"].glob("ran-*"))
+
+
+# ── Windows: no `#!` is exec'd, so a Python generator runs by its interpreter ──
+
+@pytest.mark.parametrize("shebang", [sys.executable, "/usr/bin/env python3", "/opt/py/bin/python3.14"])
+def test_on_windows_a_python_generator_runs_by_the_interpreter(tmp_path, monkeypatch, shebang):
+    monkeypatch.setattr(_generator, "WINDOWS", True)
+    gen = tmp_path / "vmailbox-gen"
+    gen.write_text(f"#!{shebang}\nimport sys\n", encoding="utf-8")
+    own = shebang if os.path.isfile(shebang) else sys.executable
+    assert _generator.argv(str(gen), ["--print"], {"PATH": ""}) == [own, str(gen), "--print"]
+
+
+def test_on_windows_a_generator_that_is_neither_bash_nor_python_runs_as_itself(tmp_path, monkeypatch):
+    monkeypatch.setattr(_generator, "WINDOWS", True)
+    gen = tmp_path / "vmailbox-gen"
+    gen.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    assert _generator.argv(str(gen), ["--print"], {"PATH": ""}) == [str(gen), "--print"]
+
+
+def test_off_windows_a_python_generator_still_runs_by_its_own_shebang(tmp_path, monkeypatch):
+    monkeypatch.setattr(_generator, "WINDOWS", False)
+    gen = tmp_path / "vmailbox-gen"
+    gen.write_text(f"#!{sys.executable}\nimport sys\n", encoding="utf-8")
+    gen.chmod(0o755)
+    assert _generator.argv(str(gen), ["--print"], {"PATH": ""}) == [str(gen), "--print"]

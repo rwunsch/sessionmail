@@ -152,16 +152,36 @@ def argv(path: str, args: Sequence[str], env: Mapping[str, str],
     else it runs as itself: by its own shebang when it is executable, else
     through bash, so a copy that lost its execute bit in an install still
     runs. Any other generator (an operator's own program) is run as it
-    always was."""
+    always was, except on Windows, which cannot exec a `#!` script at all: one
+    whose shebang names Python (an operator's own generator in Python) is run
+    by that interpreter.
+    """
     shebang = _shebang(path)
     is_bash = shebang is not None and "bash" in shebang
     executable = os.access(path, os.X_OK) and not WINDOWS
     bash = shutil.which("bash", path=env.get("PATH"))
     if is_bash and (WINDOWS or not _runnable(shebang, executable, bash)):
         return [*(PORT if port is None else port), *args]
+    if WINDOWS and shebang is not None:
+        python = _python_of(shebang)
+        if python is not None:
+            return [python, path, *args]
     if executable or WINDOWS:
         return [path, *args]
     return [bash or BASH_FALLBACK, path, *args]
+
+
+def _python_of(shebang: str) -> str | None:
+    """The interpreter that runs a `#!` script written for Python, or None for
+    any other script: the shebang's own program when that file exists (`#!C:\\...\\
+    python.exe`), else the one running this package (`#!/usr/bin/env python3`)."""
+    words = shebang.split()
+    if not words:
+        return None
+    named = words[1] if os.path.basename(words[0]) == "env" and len(words) > 1 else words[0]
+    if not os.path.basename(named).lower().startswith("python"):
+        return None
+    return named if named == words[0] and os.path.isfile(named) else sys.executable
 
 
 def _shebang(path: str) -> str | None:

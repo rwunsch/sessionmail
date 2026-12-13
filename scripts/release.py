@@ -56,7 +56,7 @@ SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 
 
 def current_version():
-    project = tomllib.loads(PYPROJECT.read_text()).get("project", {})
+    project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8")).get("project", {})
     if "version" not in project:
         raise SystemExit("pyproject.toml has no static [project] version - nothing to read")
     return project["version"]
@@ -64,7 +64,7 @@ def current_version():
 
 def set_json_version(path, version):
     """Rewrite the first version field TEXTUALLY so formatting survives."""
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     new, n = re.subn(r'("version"\s*:\s*")[^"]+(")', r"\g<1>" + version + r"\g<2>", text, count=1)
     if n != 1:
         raise SystemExit("could not find a version field in %s" % path)
@@ -75,7 +75,7 @@ def set_json_version(path, version):
 def stamp_changelog(version):
     if not CHANGELOG.exists():
         raise SystemExit("CHANGELOG.md not found - a release without a changelog is refused")
-    text = CHANGELOG.read_text()
+    text = CHANGELOG.read_text(encoding="utf-8")
     if "## [Unreleased]" not in text:
         raise SystemExit("CHANGELOG.md has no '## [Unreleased]' section - nothing to stamp")
     return text.replace(
@@ -120,7 +120,7 @@ def set_lock_root(text, span, version, dry):
     """Write `version` onto the root line found by lock_root(), and nothing else."""
     print("  ~ %s: root version %s -> %s (textual; nothing resolved)" % (LOCK, text[span[0] : span[1]], version))
     if not dry:
-        LOCK.write_text(text[: span[0]] + version + text[span[1] :])
+        LOCK.write_text(text[: span[0]] + version + text[span[1] :], encoding="utf-8")
 
 
 def set_version(version, dry):
@@ -169,8 +169,8 @@ def main():
     print("sessionmail %s -> %s" % (current_version(), version), flush=True)
     # Compute every edit before writing any, so a refusal leaves the tree as it was.
     # The uv.lock root line is found here, BEFORE `uv version` writes pyproject.
-    lock = LOCK.read_text()
-    span = lock_root(lock, tomllib.loads(PYPROJECT.read_text())["project"]["name"])
+    lock = LOCK.read_text(encoding="utf-8")
+    span = lock_root(lock, tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]["name"])
     edits = [(path, set_json_version(path, version)) for path in MIRRORS]
     edits.append((CHANGELOG, stamp_changelog(version)))
 
@@ -184,7 +184,7 @@ def main():
         for path, content in edits:
             print("  updated %s" % path)
             if not dry:
-                path.write_text(content)
+                path.write_text(content, encoding="utf-8")
         run("git", "add", "--", *[str(p) for p in files], dry=dry)
         run("git", "commit", "-m", "chore: release %s" % tag, dry=dry)
         run("git", "tag", "-a", tag, "-m", "sessionmail %s" % tag, dry=dry)

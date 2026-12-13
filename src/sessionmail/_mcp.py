@@ -248,6 +248,9 @@ async def run_child(argv: list[str], limit: float | None = None) -> tuple[int | 
             if process is not None:
                 if process.returncode is None:
                     try:
+                        # no process groups on Windows: the one child is all there is
+                        if not hasattr(os, "killpg"):
+                            raise ProcessLookupError
                         os.killpg(process.pid, signal.SIGKILL)
                     except (ProcessLookupError, PermissionError):
                         process.kill()
