@@ -51,6 +51,7 @@ from pathlib import Path
 import pytest
 
 from _seatmap import session_declare, session_subscribe
+from _vgen import IMPLS, bash_only, generator_for, is_python
 from sessionmail import _subscription
 
 HOST = "testhost"
@@ -79,11 +80,12 @@ worker.sm-74@{FQDN}\tagents/worker.sm-74/
 EXPECTED_CAPABILITIES = "nested-v1\nvalias-v1\nstore-box-v1\nplus-v1\nno-fqdn-v1\n"
 
 
-@pytest.fixture(scope="module")
-def generator() -> Path:
-    """The generator as the package ships it — proves it is package data."""
-    with as_file(files("sessionmail").joinpath("postfix/vmailbox-gen")) as path:
-        yield Path(path)
+@pytest.fixture(scope="module", params=IMPLS)
+def generator(request, tmp_path_factory) -> Path:
+    """The generator as the package ships it — proves it is package data —
+    and its Python port (`_vgen`): every pin below holds for both."""
+    with generator_for(request.param, tmp_path_factory.mktemp("pygen")) as path:
+        yield path
 
 
 def _maildir(path: Path) -> None:
@@ -145,6 +147,7 @@ def _run(generator: Path, tmp_path: Path, *args: str) -> subprocess.CompletedPro
 
 
 def test_generator_ships_as_package_data(generator: Path) -> None:
+    bash_only(generator, "the shipped script's shebang and mode")
     assert generator.is_file()
     assert os.access(generator, os.X_OK), "the executable bit is part of the move"
     assert generator.read_text().startswith("#!/usr/bin/env bash\n")
@@ -1466,6 +1469,12 @@ def test_a_print_valias_refusal_writes_no_file_and_no_dir(
         [str(generator), "--print-valias", "--host", HOST, "--root", str(root)],
         capture_output=True, text=True, check=False,
         env=_sm809_env(tmp_path, root, path, sidecars))
+    if cause == "no-jq" and is_python(generator):
+        # The port reads JSON itself: no jq is no reason to refuse (the one
+        # refusal it has no counterpart for; see _vmailbox_gen's docstring).
+        assert (done.returncode, done.stdout, done.stderr) == (0, "", ""), done.stderr
+        assert _tree(tmp_path) == before_all
+        return
     assert done.returncode == 3, done.stderr
     assert done.stdout == ""
     assert REFUSED in done.stderr and reason in done.stderr, done.stderr
@@ -2031,7 +2040,8 @@ def base_generator(tmp_path: Path, generator: Path) -> Path:
     old.write_bytes(show.stdout)
     old.chmod(0o755)
     suffix = gen_dir / "magicdns-suffix"
-    suffix.write_bytes((generator.parent / "magicdns-suffix").read_bytes())
+    with as_file(files("sessionmail").joinpath("postfix/magicdns-suffix")) as helper:
+        suffix.write_bytes(Path(helper).read_bytes())
     suffix.chmod(0o755)
     return old
 
@@ -2065,6 +2075,15 @@ def test_the_regen_request_key_carries_the_resolved_leaves(generator: Path) -> N
     """R7: two runs that read different folders are different requests, so
     one never answers the other. The key is built from the leaves state_leaf
     chose, never from the override alone."""
+    if is_python(generator):
+        from sessionmail import _vmailbox_gen
+        text = Path(_vmailbox_gen.__file__).read_text()
+        key = text[text.index("key_text = "):]
+        key = key[:key.index("_cksum")]
+        assert "self.seats_leaf" in key and "self.sessions_leaf" in key
+        assert "SESSIONMAIL_HOME" not in key and "state_override" not in key
+        assert "self.seats_settings, self.sessions_settings" in key
+        return
     text = generator.read_text()
     key = text[text.index('REQKEY="$({'):]
     key = key[:key.index("cksum")]

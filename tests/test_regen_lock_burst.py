@@ -47,6 +47,8 @@ from pathlib import Path
 
 import pytest
 
+from _vgen import IMPLS, bash_only, generator_for
+
 HOST = "testhost"
 SUFFIX = "example.ts.net"
 
@@ -93,11 +95,11 @@ exec %s "$@"
 """ % FIND
 
 
-@pytest.fixture(scope="module")
-def generator() -> Path:
-    """The generator as the package ships it."""
-    with as_file(files("sessionmail").joinpath("postfix/vmailbox-gen")) as path:
-        yield Path(path)
+@pytest.fixture(scope="module", params=IMPLS)
+def generator(request, tmp_path_factory) -> Path:
+    """The generator as the package ships it, and its Python port (`_vgen`)."""
+    with generator_for(request.param, tmp_path_factory.mktemp("pygen")) as path:
+        yield path
 
 
 def _maildir(path: Path) -> None:
@@ -154,7 +156,12 @@ class Fleet:
               gated: bool = False, sid: str | None = None, root: Path | None = None,
               path: str | None = None, new_session: bool = False) -> subprocess.Popen:
         """One writing run. `hold` holds it in `ps` (after its listing),
-        `gated` holds it in `find` until `open_gate` (before its listing)."""
+        `gated` holds it in `find` until `open_gate` (before its listing).
+        The gate is a seam of the bash (its housekeeping forks `find`); the
+        port prunes in-process, and its holder and waiter halves are held
+        to the bash's in test_vmailbox_gen_differential.py instead."""
+        if gated:
+            bash_only(self.generator, "the `find` gate holds a bash run before its listing")
         env = {
             "PATH": path or f"{self.bin}:{os.environ.get('PATH', '/usr/bin:/bin')}",
             "HOME": str(self.tmp / "home"),

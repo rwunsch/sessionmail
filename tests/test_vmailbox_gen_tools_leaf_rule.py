@@ -54,6 +54,8 @@ from pathlib import Path
 
 import pytest
 
+from _vgen import IMPLS, bash_only, generator_for
+
 from test_regen_lock_burst import FAKE_PS, HOST, STARTED, SUFFIX, TRUE, _exe, _maildir
 
 LEAVES = ("seats", "sessions")
@@ -71,11 +73,11 @@ def NEW(leaf: str) -> Path:
     return STATE / leaf
 
 
-@pytest.fixture(scope="module")
-def generator() -> Path:
-    """The generator as the package ships it."""
-    with as_file(files("sessionmail").joinpath("postfix/vmailbox-gen")) as path:
-        yield Path(path)
+@pytest.fixture(scope="module", params=IMPLS)
+def generator(request, tmp_path_factory) -> Path:
+    """The generator as the package ships it, and its Python port (`_vgen`)."""
+    with generator_for(request.param, tmp_path_factory.mktemp("pygen")) as path:
+        yield path
 
 
 def make(layout: str, leaf: str, home: Path) -> None:
@@ -241,6 +243,7 @@ def test_an_empty_sessions_dir_is_unset(generator, tmp_path):
 def test_the_copy_names_its_source(generator):
     """The fallback says where the rule comes from, and no longer claims the
     script never spells tools' root."""
+    bash_only(generator, "the comment in the bash text")
     text = generator.read_text()
     assert "hooks/busy-sound at\n# sessiontools e7f1118" in text
     assert "never spells tools'" not in text

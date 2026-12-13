@@ -27,6 +27,8 @@ from pathlib import Path
 
 import pytest
 
+from _vgen import IMPLS, python_shim
+
 from sessionmail import _seat
 
 HOST = "testhost"
@@ -68,8 +70,9 @@ class Rig:
     stand-in for the pinned map dir, a dir the fake postconf names as the
     maps postfix reads, the patched generator and the fakes."""
 
-    def __init__(self, tmp: Path) -> None:
+    def __init__(self, tmp: Path, impl: str = "bash") -> None:
         self.tmp = tmp
+        self.impl = impl
         self.sandbox = tmp / "sandbox" / "mail"
         _maildir(self.sandbox / "agents" / "sandbox-box")
         self.live = tmp / "live" / "mail"
@@ -90,6 +93,8 @@ class Rig:
     def _patched_gen(self) -> Path:
         gdir = self.tmp / "gen"
         gdir.mkdir()
+        if self.impl == "python":
+            return python_shim(gdir, default_map=f"{self.default_dir}/vmailbox")
         with as_file(files("sessionmail").joinpath("postfix")) as src:
             text = (Path(src) / "vmailbox-gen").read_text()
             shutil.copy2(Path(src) / "magicdns-suffix", gdir / "magicdns-suffix")
@@ -135,9 +140,9 @@ class Rig:
         return line
 
 
-@pytest.fixture
-def rig(tmp_path: Path) -> Rig:
-    return Rig(tmp_path)
+@pytest.fixture(params=IMPLS)
+def rig(tmp_path: Path, request) -> Rig:
+    return Rig(tmp_path, request.param)
 
 
 # --- refused -------------------------------------------------------------
