@@ -135,6 +135,30 @@ def system_bash():
 
 BASH = system_bash()
 
+def _load_bashless():
+    """mhs/bashless.py, loaded BY PATH (this script never imports the
+    package): the Python ports of the bash libraries, and the rule for when
+    they run."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "sessionmail_bashless", os.path.join(SCRIPT_DIR, "bashless.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+def lib_command(lib, *args):
+    """The command that runs the bash library LIB (`mail-box` or `mail-ext`,
+    the file `LIB.lib.sh` beside this script) with ARGS: through bash, as ever,
+    or, where bash cannot run it (native Windows, no bash, or the test seam
+    SESSIONMAIL_BASH_PORTS=1), as its Python port in bashless.py, which
+    answers the same words. Returns (argv, what_runs_it, library_file)."""
+    lib_file = os.path.join(SCRIPT_DIR, lib + ".lib.sh")
+    bl = _load_bashless()
+    if bl.ports_wanted(os.environ, bash=BASH):
+        return (bl.lib_argv(lib, sys.executable) + list(args), "the Python port",
+                os.path.join(SCRIPT_DIR, "bashless.py"))
+    return [BASH, lib_file, *args], f"the bash interpreter '{BASH}'", lib_file
+
 def child_env():
     env = dict(os.environ)
     if not env.get("PATH"):
@@ -225,12 +249,12 @@ def ext_cache_version():
     if not os.path.isfile(lib):
         sys.exit(f"memory wake: the stamp-cache library is missing at "
                  f"{lib} — broken checkout?")
+    argv, how, _ = lib_command("mail-ext", "version")
     try:
-        p = subprocess.run([BASH, lib, "version"], capture_output=True,
+        p = subprocess.run(argv, capture_output=True,
                            text=True, env=CHILD_ENV)
     except OSError as e:
-        sys.exit(f"memory wake: cannot run the bash interpreter "
-                 f"'{BASH}' ({e}) — the stamp-cache library needs bash. The "
+        sys.exit(f"memory wake: cannot run {how} ({e}) — the stamp-cache library needs bash. The "
                  f"library itself is present at {lib}; this is the "
                  f"environment, not the checkout.")
     if p.returncode != 0 or not p.stdout.strip():
@@ -275,12 +299,12 @@ def classify_exts(exts):
     if not os.path.isfile(lib):
         sys.exit(f"memory wake: the classification library is missing at "
                  f"{lib} — broken checkout?")
+    argv, how, _ = lib_command("mail-ext", "classify")
     try:
-        p = subprocess.run([BASH, lib, "classify"], input="\n".join(exts) + "\n",
+        p = subprocess.run(argv, input="\n".join(exts) + "\n",
                            capture_output=True, text=True, env=CHILD_ENV)
     except OSError as e:
-        sys.exit(f"memory wake: cannot run the bash interpreter "
-                 f"'{BASH}' ({e}) — the classification library needs bash. The "
+        sys.exit(f"memory wake: cannot run {how} ({e}) — the classification library needs bash. The "
                  f"library itself is present at {lib}; this is the "
                  f"environment, not the checkout.")
     if p.returncode != 0:
@@ -344,8 +368,9 @@ def require_box(box, root):
     if not os.path.isfile(lib):
         sys.exit(f"memory wake: the box-resolution library is missing at "
                  f"{lib} — broken checkout?")
+    argv, how, _ = lib_command("mail-box", base, root)
     try:
-        p = subprocess.run([BASH, lib, base, root], capture_output=True,
+        p = subprocess.run(argv, capture_output=True,
                            text=True, env=CHILD_ENV)
     except OSError as e:
         # Only the INTERPRETER can fail here: the library was just confirmed
@@ -353,8 +378,7 @@ def require_box(box, root):
         # 127 on stderr), never an exec failure of ours. So name bash, name
         # where we looked, and do not send the caller to inspect a tree that
         # this very function just found intact.
-        sys.exit(f"memory wake: cannot run the bash interpreter "
-                 f"'{BASH}' ({e}) — the box-resolution library needs bash, "
+        sys.exit(f"memory wake: cannot run {how} ({e}) — the box-resolution library needs bash, "
                  f"and none was found on PATH or at /bin/bash. The library "
                  f"itself is present at {lib}; this is the environment, not "
                  f"the checkout.")
@@ -691,7 +715,10 @@ def shelf_verdict(path, box):
     # env=CHILD_ENV: the verifier is an absolute path, but its `#!/usr/bin/
     # env bash` shebang is not — under a caller with no PATH it would exit
     # 127 and every shelf letter would be refused.
-    rc = subprocess.run([verify, path], capture_output=True,
+    bl = _load_bashless()
+    cmd = (bl.verify_argv(sys.executable) if bl.ports_wanted(CHILD_ENV)
+           else [verify])
+    rc = subprocess.run([*cmd, path], capture_output=True,
                         env=CHILD_ENV).returncode
     if rc == 2:
         return "unsigned (no X-Session-Signature), so nothing vouches for it", None, None

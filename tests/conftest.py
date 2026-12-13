@@ -684,8 +684,45 @@ def pytest_collect_file(file_path, parent):
 # `rail_bash` runs a test once per DISTINCT bash: `/bin/bash` and the bash on
 # the runner's PATH. A param is skipped only when that bash is absent, or is
 # the same binary as `/bin/bash` (a Linux /usr/bin/bash beside a merged /bin).
+#
+# A THIRD rail, `python-port`: the Python port of the two libraries
+# (`mhs/bashless.py`), which a host without bash runs in their place. Its
+# "bash" is a shim that answers `mail-box.lib.sh ARGS` and `mail-ext.lib.sh
+# ARGS` with the port and hands every other command to the real bash, so every
+# rail test below is also a test of the port, and `session-mail-wake` (which
+# runs the first `bash` on PATH) reaches it the way it reaches bash.
 
 SYSTEM_BASH = "/bin/bash"
+PORT_RAIL = "python-port"
+
+PORT_RAIL_SHIM = """#!{python}
+# sessionmail test shim: bash, with the box and ext libraries run as their Python port
+import os, subprocess, sys
+BASHLESS = {bashless!r}
+args = sys.argv[1:]
+if args and os.path.basename(args[0]) in ("mail-box.lib.sh", "mail-ext.lib.sh"):
+    sub = "mail-box" if os.path.basename(args[0]).startswith("mail-box") else "mail-ext"
+    sys.exit(subprocess.call([sys.executable, "-I", BASHLESS, sub, *args[1:]]))
+os.execv({bash!r}, [{bash!r}, *args])
+"""
+
+
+def _port_rail(tmp_path_factory) -> str:
+    """The shim's path, written once per session."""
+    import shutil
+    global _PORT_RAIL_PATH
+    if _PORT_RAIL_PATH is None:
+        bash = SYSTEM_BASH if Path(SYSTEM_BASH).is_file() else shutil.which("bash")
+        here = Path(__file__).resolve().parent.parent / "src" / "sessionmail" / "mhs"
+        shim = tmp_path_factory.mktemp("port-rail") / "bash"
+        shim.write_text(PORT_RAIL_SHIM.format(python=sys.executable, bash=bash,
+                                              bashless=str(here / "bashless.py")))
+        shim.chmod(0o755)
+        _PORT_RAIL_PATH = str(shim)
+    return _PORT_RAIL_PATH
+
+
+_PORT_RAIL_PATH = None
 
 
 def _rail_bashes() -> list:
@@ -700,10 +737,15 @@ def _rail_bashes() -> list:
             on_path is None or same,
             reason="no bash on PATH" if on_path is None
             else f"the PATH bash ({on_path}) is {SYSTEM_BASH}")),
+        pytest.param(PORT_RAIL, id=PORT_RAIL, marks=pytest.mark.skipif(
+            system is None and on_path is None, reason="no bash to hand the rest to")),
     ]
 
 
 @pytest.fixture(params=_rail_bashes())
-def rail_bash(request) -> str:
-    """An ABSOLUTE bash for a shell-rail test: `/bin/bash`, then the PATH bash."""
+def rail_bash(request, tmp_path_factory) -> str:
+    """An ABSOLUTE bash for a shell-rail test: `/bin/bash`, then the PATH bash,
+    then the shim that runs the libraries as their Python port."""
+    if request.param == PORT_RAIL:
+        return _port_rail(tmp_path_factory)
     return request.param
