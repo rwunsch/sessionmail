@@ -48,6 +48,11 @@ from typing import Mapping
 #: The one definition, executed by path (package data, like `mhs/`).
 HELPER = Path(__file__).parent / "postfix" / "magicdns-suffix"
 
+#: The helper's Python port (`_magicdns_suffix`), which runs in its place where
+#: bash cannot run the script: always on native Windows, and on a host with no
+#: bash on PATH (`_generator.argv`). Where bash is there, the script runs.
+PORT = [sys.executable, "-m", "sessionmail._magicdns_suffix"]
+
 #: The operator's word, step 1.
 SUFFIX_VAR = "MAGICDNS_SUFFIX"
 #: The settings file's key for it, read after the variable and before tailscale.
@@ -134,8 +139,10 @@ def _ask_helper(env: Mapping[str, str]) -> str:
     run_env = None if env is os.environ else {k: v for k, v in env.items()}
     if run_env is not None:
         run_env.pop(SUFFIX_VAR, None)      # blank here, so blank there
+    from . import _generator             # here, not at import: it reads this module
+    cmd = _generator.argv(str(HELPER), [], os.environ if run_env is None else run_env, PORT)
     try:
-        proc = subprocess.run([str(HELPER)], capture_output=True, text=True,
+        proc = subprocess.run(cmd, capture_output=True, text=True,
                               env=run_env, timeout=HELPER_TIMEOUT, check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise SuffixUnknown(f"no MagicDNS suffix: {HELPER} could not answer ({exc}) - "
@@ -204,7 +211,10 @@ def warn_unknown(consequence: str, env: Mapping[str, str] | None = None) -> None
     _said = True
     if drop_without_tailnet(env):
         return
-    print(f"sessionmail: {UNKNOWN} - {consequence} (`{HELPER} --trace` shows where it looked)",
+    from . import _generator             # here, not at import: it reads this module
+    trace = " ".join(_generator.argv(str(HELPER), ["--trace"],
+                                     os.environ if env is None else env, PORT))
+    print(f"sessionmail: {UNKNOWN} - {consequence} (`{trace}` shows where it looked)",
           file=sys.stderr)
 
 
@@ -222,6 +232,6 @@ def forget() -> None:
     _said = False
 
 
-__all__ = ["BUNDLE_DEFAULT", "FIX", "HELPER", "NO_TAILNET", "SUFFIX_VAR", "UNKNOWN",
+__all__ = ["BUNDLE_DEFAULT", "FIX", "HELPER", "NO_TAILNET", "PORT", "SUFFIX_VAR", "UNKNOWN",
            "SuffixUnknown", "drop_without_tailnet", "forget", "lookup", "normalise", "said",
            "suffix", "tailscale_present", "warn_unknown"]

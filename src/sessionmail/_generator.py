@@ -137,8 +137,11 @@ PORT = [sys.executable, "-m", "sessionmail._vmailbox_gen"]
 BASH_FALLBACK = "/bin/bash"
 
 
-def argv(path: str, args: Sequence[str], env: Mapping[str, str]) -> list[str]:
-    """The command that runs the generator at PATH.
+def argv(path: str, args: Sequence[str], env: Mapping[str, str],
+         port: Sequence[str] | None = None) -> list[str]:
+    """The command that runs the generator at PATH. PORT is the command that
+    stands in for a bash script where bash cannot run it (default: the map
+    generator's, `PORT`); `_magicdns` names its helper's.
 
     A BASH generator (its first line a `#!` naming bash, as the shipped
     script's is) runs as the Python port, `_vmailbox_gen`, wherever bash
@@ -155,7 +158,7 @@ def argv(path: str, args: Sequence[str], env: Mapping[str, str]) -> list[str]:
     executable = os.access(path, os.X_OK) and not WINDOWS
     bash = shutil.which("bash", path=env.get("PATH"))
     if is_bash and (WINDOWS or not _runnable(shebang, executable, bash)):
-        return [*PORT, *args]
+        return [*(PORT if port is None else port), *args]
     if executable or WINDOWS:
         return [path, *args]
     return [bash or BASH_FALLBACK, path, *args]

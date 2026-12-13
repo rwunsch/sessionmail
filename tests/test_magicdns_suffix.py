@@ -18,6 +18,7 @@ import os
 import re
 import stat
 import subprocess
+import sys
 import time
 from importlib.resources import as_file, files
 from pathlib import Path
@@ -34,10 +35,36 @@ TAILSCALE_FIX = "install/start tailscale"
 
 
 @pytest.fixture(scope="module")
-def helper() -> Path:
+def bash_helper() -> Path:
     """The helper as the package ships it: package data, executable."""
     with as_file(files("sessionmail").joinpath("postfix/magicdns-suffix")) as path:
         yield Path(path)
+
+
+SHIM = """#!{python}
+# sessionmail test shim: the Python magicdns-suffix
+import sys
+from sessionmail import _magicdns_suffix
+sys.exit(_magicdns_suffix.main())
+"""
+
+
+@pytest.fixture(scope="module", params=["bash", "python"])
+def helper(request, bash_helper, tmp_path_factory) -> Path:
+    """The helper under test, by path: the bash script, and its Python port
+    behind an executable shim (so `[str(helper), *args]` runs either)."""
+    if request.param == "bash":
+        return bash_helper
+    shim = tmp_path_factory.mktemp("magicdns-shim") / "magicdns-suffix"
+    shim.write_text(SHIM.format(python=sys.executable))
+    shim.chmod(0o755)
+    return shim
+
+
+def bash_only(helper: Path, why: str) -> None:
+    """Skip the running test for the Python port: WHY says what it reads."""
+    if "sessionmail test shim" in helper.read_text(errors="replace")[:200]:
+        pytest.skip(f"bash only: {why}")
 
 
 @pytest.fixture(scope="module")
@@ -104,9 +131,9 @@ def test_the_system_dirs_carry_no_tailscale():
 
 # -- the helper: the one definition ------------------------------------------
 
-def test_helper_ships_as_executable_package_data(helper):
-    assert helper.is_file()
-    assert os.access(helper, os.X_OK)
+def test_helper_ships_as_executable_package_data(bash_helper):
+    assert bash_helper.is_file()
+    assert os.access(bash_helper, os.X_OK)
 
 
 def test_helper_env_wins_over_the_runtime(helper, tmp_path):
@@ -209,6 +236,7 @@ def test_helper_an_empty_bundle_seam_disables_the_bundle(helper, tmp_path):
 
 def test_helper_runs_under_macos_system_bash(helper, tmp_path):
     """A thin PATH (launchd, hooks) finds /bin/bash, 3.2 on macOS."""
+    bash_only(helper, "runs the script under /bin/bash")
     if not Path("/bin/bash").exists():
         pytest.skip("no /bin/bash")
     bins = tmp_path / "bin"
@@ -333,6 +361,65 @@ def test_python_asks_the_runtime_and_memoises_it(tmp_path):
     assert _voice.host_forms(env) == ("hq", "hq.runtime.example")
     assert _voice.host_forms(env) == ("hq", "hq.runtime.example")
     assert calls.read_text().splitlines() == ["status --json"], "asked more than once"
+
+
+def _ran(monkeypatch) -> list[list[str]]:
+    """Every command `_magicdns` starts, recorded and still run."""
+    seen: list[list[str]] = []
+    real = subprocess.run
+
+    def spy(cmd, *a, **k):
+        seen.append(list(cmd))
+        return real(cmd, *a, **k)
+    monkeypatch.setattr(_magicdns.subprocess, "run", spy)
+    return seen
+
+
+def test_python_runs_the_port_not_the_script_on_windows(tmp_path, monkeypatch):
+    """Native Windows cannot exec the bash script: the answer comes from its
+    Python port, and is the answer the script gives."""
+    from sessionmail import _generator
+    bins = tmp_path / "bin"
+    fake_tailscale(bins / "tailscale", "Runtime.Example")
+    env = env_of(tmp_path, path_dir=bins)
+    monkeypatch.setattr(_generator, "WINDOWS", True)
+    seen = _ran(monkeypatch)
+    assert _magicdns.suffix(env) == "runtime.example"
+    assert seen == [[*_magicdns.PORT]]
+
+
+def test_python_runs_the_port_where_bash_is_not_on_the_path(tmp_path, monkeypatch):
+    """The script's own `#!/usr/bin/env bash` finds no bash: the port runs."""
+    bins = tmp_path / "bin"
+    bins.mkdir()
+    fake = bins / "tailscale"
+    fake.write_text("#!/bin/sh\nprintf '%s\\n' '{\"MagicDNSSuffix\":\"nobash.example\"}'\n")
+    fake.chmod(0o755)
+    env = {**env_of(tmp_path), "PATH": str(bins)}
+    seen = _ran(monkeypatch)
+    assert _magicdns.suffix(env) == "nobash.example"
+    assert seen == [[*_magicdns.PORT]]
+
+
+def test_python_with_bash_runs_the_script_itself(tmp_path, monkeypatch):
+    bins = tmp_path / "bin"
+    fake_tailscale(bins / "tailscale", "runtime.example")
+    seen = _ran(monkeypatch)
+    assert _magicdns.suffix(env_of(tmp_path, path_dir=bins)) == "runtime.example"
+    assert seen == [[str(_magicdns.HELPER)]]
+
+
+def test_python_port_with_neither_says_what_the_script_says(tmp_path, monkeypatch, helper):
+    """The loud failure, word for word, from the port as from the script."""
+    from sessionmail import _generator
+    env = env_of(tmp_path)
+    with pytest.raises(_magicdns.SuffixUnknown) as via_script:
+        _magicdns.suffix(env)
+    _magicdns.forget()
+    monkeypatch.setattr(_generator, "WINDOWS", True)
+    with pytest.raises(_magicdns.SuffixUnknown) as via_port:
+        _magicdns.suffix(env)
+    assert str(via_port.value) == str(via_script.value)
 
 
 def test_python_asks_the_app_bundle(tmp_path):
@@ -489,10 +576,14 @@ def test_drop_without_tailnet_reads_the_settings_files_suffix(tmp_path):
     assert _magicdns.drop_without_tailnet(drop) is False
 
 
-def test_the_bundle_default_is_the_helpers_own(helper):
-    """The presence check looks where the helper looks: one default path."""
-    line = next(l for l in helper.read_text().splitlines() if l.startswith("BUNDLE_DEFAULT="))
+def test_the_bundle_default_is_the_helpers_own(bash_helper):
+    """The presence check looks where the helper looks: one default path, in
+    the script and in its Python port."""
+    line = next(l for l in bash_helper.read_text().splitlines()
+                if l.startswith("BUNDLE_DEFAULT="))
     assert line == f'BUNDLE_DEFAULT="{_magicdns.BUNDLE_DEFAULT}"'
+    from sessionmail import _vmailbox_gen
+    assert _vmailbox_gen.BUNDLE_DEFAULT == _magicdns.BUNDLE_DEFAULT
 
 
 @pytest.mark.parametrize("where", ["none", "path", "bundle", "bundle-off"])

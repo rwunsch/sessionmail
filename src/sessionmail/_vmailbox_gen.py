@@ -53,6 +53,7 @@ locale) has no counterpart, as there is no child bash.
 from __future__ import annotations
 
 import json
+import errno
 import locale
 import os
 import random
@@ -1967,18 +1968,34 @@ def _suffix_valid(s: str) -> bool:
     return any(re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)*", line) for line in s.split("\n"))
 
 
-def _suffix() -> str | None:
-    """The suffix magicdns-suffix prints (without its newline), or None after
-    its messages on stderr, as when it exits non-zero."""
-    bundle = os.environ.get("MAGICDNS_TAILSCALE_BUNDLE", BUNDLE_DEFAULT)
+def _suffix_timeout() -> str | None:
+    """$MAGICDNS_TAILSCALE_TIMEOUT (default 2) when it is a number of seconds,
+    else None after magicdns-suffix's message on stderr (the script exits 2)."""
     timeout = _env("MAGICDNS_TAILSCALE_TIMEOUT") or "2"
     if not re.fullmatch(r"[0-9.]+", timeout) or timeout.startswith(".") or timeout.count(".") > 1:
         _err(f"magicdns-suffix: error: MAGICDNS_TAILSCALE_TIMEOUT={timeout} is not a number of "
              "seconds\n")
         return None
+    return timeout
+
+
+def _suffix(trace: bool = False) -> str | None:
+    """The suffix magicdns-suffix prints (without its newline), or None after
+    its messages on stderr, as when it exits non-zero. TRACE is its `--trace`:
+    the source that answered is named on stderr (the generator never asks)."""
+
+    def say(text: str) -> None:
+        if trace:
+            _err(f"magicdns-suffix: {text}\n")
+
+    bundle = os.environ.get("MAGICDNS_TAILSCALE_BUNDLE", BUNDLE_DEFAULT)
+    timeout = _suffix_timeout()
+    if timeout is None:
+        return None
     given = _suffix_normalise(_env("MAGICDNS_SUFFIX"))
     if given:
         if _suffix_valid(given):
+            say("answered by MAGICDNS_SUFFIX")
             return _strip_nl(given)
         _err(f"magicdns-suffix: error: MAGICDNS_SUFFIX={_env('MAGICDNS_SUFFIX')} is not a DNS "
              "suffix (labels of a-z, 0-9 and -, joined by dots) - fix MAGICDNS_SUFFIX, or "
@@ -1987,16 +2004,22 @@ def _suffix() -> str | None:
     looked: list[str] = []
 
     def ask(how: str, cli: str) -> str | None:
-        try:
-            done = subprocess.run([cli, "status", "--json"], stdin=subprocess.DEVNULL,
-                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                  timeout=float(timeout), check=False)
-        except subprocess.TimeoutExpired:
-            looked.append(f"{how} {cli}: no answer in {timeout}s")
-            return None
-        except OSError:
-            looked.append(f"{how} {cli}: exit 126")
-            return None
+        argv = [cli, "status", "--json"]
+        for attempt in (0, 1):
+            try:
+                done = subprocess.run(argv, stdin=subprocess.DEVNULL,
+                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                      timeout=float(timeout), check=False)
+            except subprocess.TimeoutExpired:
+                looked.append(f"{how} {cli}: no answer in {timeout}s")
+                return None
+            except OSError as exc:
+                if attempt == 0 and exc.errno == errno.ENOEXEC and os.path.isfile(cli):
+                    argv = ["/bin/sh", *argv]      # a shell runs a file with no `#!` as a script
+                    continue
+                looked.append(f"{how} {cli}: exit 126")
+                return None
+            break
         if done.returncode != 0:
             looked.append(f"{how} {cli}: exit {_rc(done.returncode)}")
             return None
@@ -2014,6 +2037,7 @@ def _suffix() -> str | None:
         if not _suffix_valid(got):
             looked.append(f"{how} {cli}: MagicDNSSuffix '{got}' is not a DNS suffix")
             return None
+        say(f"answered by {how} {cli}")
         return _strip_nl(got)
 
     on_path = _which("tailscale") or ""
