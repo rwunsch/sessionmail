@@ -14,12 +14,15 @@ files equal; the generator suites run against both.
 
 What the port replaces, and how:
 
-- `jq` -> `json`, with jq's semantics where they shape a result: a file is
+- `jq` -> `json`, with jq 1.8's semantics where they shape a result (an
+  older jq prints numbers differently, so the reference is jq 1.8): a file is
   a STREAM of values (`{}{}` is two), a BOM is skipped, invalid UTF-8 reads
   as U+FFFD, a lone surrogate escape is a parse error, numbers keep their
   literal (`1e3` prints `1E+3`), `*` merges objects recursively, `//`
   treats null and false alike, `[[:cntrl:]]` is category Cc and `\\s` is
-  Unicode White_Space. Because nothing here needs jq, the bash refusal
+  Unicode White_Space. Where the script's live-session jq stops on a
+  procStart that is not a string, the port prints jq's own error line.
+  Because nothing here needs jq, the bash refusal
   "no 'jq' on PATH" has no counterpart, and `session path --json` is asked
   whenever `session` is on PATH (bash also needs jq for it).
 - `awk`/`sort`/`tr` -> string code with the same rules: `LC_ALL=C sort`
@@ -41,10 +44,11 @@ What the port replaces, and how:
   (`locale.strxfrm`), as bash's does; it decides the fold order of
   `mail.d/*.json` and the order of stderr lists.
 
-Known gaps, each recorded in the differential test module: a POSIX run with
-HOME unset exits 1 as bash does but with its own wording; pathname
-expansion of postconf's map list is not done; a `-mmin +2` age is read as
-"older than 120 s".
+Known gaps: a POSIX run with HOME unset exits 1 as bash does but with its
+own wording; pathname expansion of postconf's map list is not done; a
+`-mmin +2` age is read as "older than 120 s"; a warning a child bash prints
+(the script's `magicdns-suffix`, say, when it cannot set the caller's
+locale) has no counterpart, as there is no child bash.
 """
 from __future__ import annotations
 
@@ -619,17 +623,55 @@ class _LiveError(Exception):
     """The live-session reader could not LOOK (the script's non-zero return)."""
 
 
+class _JqError(_LiveError):
+    """The live-session jq program stopped with an error; its message is jq's
+    (the script lets that jq's stderr through)."""
+
+
+def _jq_trunc(text: str) -> str:
+    """A value's dump as jq 1.8.2 cuts it in an error message (measured): a
+    dump of at most 29 bytes is whole; a longer number keeps 26 bytes, then
+    "..."; a longer array or object keeps the bytes before the character
+    holding byte 25, then "..." and its closing bracket."""
+    b = text.encode("utf-8", "surrogateescape")
+    if len(b) <= 29:
+        return text
+    if text[0] not in "[{":
+        return b[:26].decode("utf-8", "surrogateescape") + "..."
+    cut = 25
+    while cut > 0 and (b[cut] & 0xC0) == 0x80:
+        cut -= 1
+    return b[:cut].decode("utf-8", "surrogateescape") + "..." + text[-1]
+
+
+def _jq_kind(v) -> str:
+    if v is None:
+        return "null"
+    if isinstance(v, bool):
+        return "boolean"
+    if isinstance(v, str):
+        return "string"
+    if isinstance(v, dict):
+        return "object"
+    if isinstance(v, list):
+        return "array"
+    return "number"
+
+
 _TICKS = re.compile(r"^[0-9]{1,20}$")
 
 
 def _claimed(start, btime: str, hz: str):
-    """The script's jq `claimed`: a procStart as epoch seconds, or None."""
+    """The script's jq `claimed`: a procStart as epoch seconds, or None.
+    Raises _JqError with jq's own words where that jq stops."""
     if not isinstance(start, str):
-        raise _LiveError("test on a non-string")       # jq: "cannot be matched"
+        raise _JqError(f"{_jq_kind(start)} ({_jq_trunc(_jq_dump(start))}) cannot be "
+                       "matched, as it is not a string")
     if _TICKS.search(start):
         if btime and hz:
             if not start.isdigit():
-                raise _LiveError("tonumber")            # jq: "cannot be parsed as a number"
+                raise _JqError(f"string ({_jq_trunc(_jq_dump(start))}) cannot be parsed "
+                               "as a number")
             return float(btime) + float(int(float(start) / float(hz) // 1))
         return None
     return _epoch(start)
@@ -1348,7 +1390,13 @@ class _Gen:
                     (isinstance(c["start"], str) and c["start"] == ""):
                 continue
             t = started.get(c["pid"])
-            s = _claimed(c["start"], btime, hz)
+            try:
+                s = _claimed(c["start"], btime, hz)
+            except _JqError as e:
+                # The script pipes one line per car into `jq -s`; jq names the
+                # line it stopped at, which is the last one.
+                _err(f"jq: error (at <stdin>:{len(cars)}): {e}\n")
+                raise
             if t is not None and s is not None and abs(t - s) <= 2:
                 live.append({"session_id": c["sid"], "agent": c["agent"]})
         return live
