@@ -12,6 +12,7 @@ age turned down to fractions of a second. No notmuch anywhere.
 
 from __future__ import annotations
 
+from sessionplatform.procs import probe as procs_probe  # never os.kill(pid, 0): CTRL_C_EVENT on Windows
 import ast
 import os
 import re
@@ -1210,7 +1211,7 @@ def test_the_caller_going_ends_the_wait(rig, sid, tmp_path):
     watched = waiting.read_text(encoding="utf-8")
     for _ in range(60):
         try:
-            os.kill(pid, 0)
+            procs_probe(pid)
         except ProcessLookupError:
             break
         time.sleep(0.05)
@@ -1240,7 +1241,7 @@ def test_a_caller_that_goes_at_once_never_leaves_an_orphan(rig, sid, tmp_path):
     pid = int(pidfile.read_text(encoding="utf-8"))
     for _ in range(200):
         try:
-            os.kill(pid, 0)
+            procs_probe(pid)
         except ProcessLookupError:
             break
         time.sleep(0.05)

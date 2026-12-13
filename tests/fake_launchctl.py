@@ -27,6 +27,7 @@ The verbs it knows, as `message seat agent` uses them:
 
 from __future__ import annotations
 
+from sessionplatform.procs import probe as procs_probe  # never os.kill(pid, 0): CTRL_C_EVENT on Windows
 import json
 import os
 import signal
@@ -95,7 +96,7 @@ if verb == "bootout" and len(args) == 2:
             pass
         for _ in range(100):
             try:
-                os.kill(pid, 0)
+                procs_probe(pid)
             except ProcessLookupError:
                 break
             time.sleep(0.05)
@@ -165,7 +166,7 @@ class FakeLaunchctl:
                     break
                 for _ in range(40):
                     try:
-                        os.kill(pid, 0)
+                        procs_probe(pid)
                     except ProcessLookupError:
                         break
                     time.sleep(0.05)

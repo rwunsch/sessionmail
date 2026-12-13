@@ -20,6 +20,7 @@ underlying model, both doors). These gates hold it:
 
 from __future__ import annotations
 
+from sessionplatform.procs import probe as procs_probe  # never os.kill(pid, 0): CTRL_C_EVENT on Windows
 import importlib.util
 import json
 import os
@@ -242,7 +243,7 @@ def test_the_child_reads_no_wire_runs_in_its_own_session_and_inherits_the_env(pr
 
 def _alive(pid: int) -> bool:
     try:
-        os.kill(pid, 0)
+        procs_probe(pid)
     except ProcessLookupError:
         return False
     return True

@@ -17,6 +17,7 @@ before anything works, and this module measures them:
 
 from __future__ import annotations
 
+from sessionplatform.procs import probe as procs_probe  # never os.kill(pid, 0): CTRL_C_EVENT on Windows
 import importlib
 import os
 import re
@@ -586,7 +587,7 @@ def _no_skill(tmp_path: Path, monkeypatch) -> None:
 
 def _alive(pid: int) -> bool:
     try:
-        os.kill(pid, 0)
+        procs_probe(pid)
     except ProcessLookupError:
         return False
     return subprocess.run(["ps", "-o", "stat=", "-p", str(pid)],

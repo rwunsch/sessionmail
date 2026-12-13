@@ -13,6 +13,7 @@ real `pager listen` ever starts and no live box is touched.
 
 from __future__ import annotations
 
+from sessionplatform.procs import probe as procs_probe  # never os.kill(pid, 0): CTRL_C_EVENT on Windows
 import os
 import subprocess
 import sys
@@ -92,7 +93,7 @@ def test_the_first_is_still_listening_after_the_refusal(rig, first, monkeypatch)
     _stamp_as(first)
     _ps(monkeypatch, {first: CLAUDE}, {first: LISTEN_CMD})
     assert run("--timeout", "5").exit_code == 3
-    os.kill(first, 0)                                        # still alive: not signalled
+    procs_probe(first)                                        # still alive: not signalled
     assert _seat.is_listening(rig.seat, SESSION) == first    # and still THE listener
 
 
@@ -209,7 +210,7 @@ def test_a_second_arm_beside_the_monitor_is_calm_and_never_says_stop(
     assert "pager stop" not in result.output and "refused" not in result.output
     assert stamp.read_text(encoding="utf-8") == f"{first}\n"
     assert _tree(tmp_path / "sessionmail", tmp_path / "mail") == before
-    os.kill(first, 0)                                        # not signalled
+    procs_probe(first)                                        # not signalled
 
 
 def test_the_calm_exit_is_one_named_constant(monkeypatch, rig, first):
@@ -362,7 +363,7 @@ def test_sm758_listen_on_an_unheard_named_box_beside_the_monitor_is_not_calm(
     assert stamp.read_text(encoding="utf-8") == f"{first}\n"                 # the monitor's stamp stands
     assert _tree(tmp_path / "sessionmail", tmp_path / "mail") == before
     assert rig.marks() == ""
-    os.kill(first, 0)                                        # not signalled
+    procs_probe(first)                                        # not signalled
 
 
 REFUSAL = ("pager listen: refused: the pager monitor (pid {pid}) hears this session's "

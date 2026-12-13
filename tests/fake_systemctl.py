@@ -31,6 +31,7 @@ The verbs it knows, as sessionmail uses them:
 
 from __future__ import annotations
 
+from sessionplatform.procs import probe as procs_probe  # never os.kill(pid, 0): CTRL_C_EVENT on Windows
 import json
 import os
 import signal
@@ -76,7 +77,7 @@ def stop(unit):
             pass
         for _ in range(100):
             try:
-                os.kill(pid, 0)
+                procs_probe(pid)
             except ProcessLookupError:
                 break
             time.sleep(0.05)
@@ -221,7 +222,7 @@ class FakeSystemctl:
                     break
                 for _ in range(40):
                     try:
-                        os.kill(pid, 0)
+                        procs_probe(pid)
                     except ProcessLookupError:
                         break
                     time.sleep(0.05)

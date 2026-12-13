@@ -11,6 +11,7 @@ an environment built from nothing, as in test_wake_two_boxes.py.
 """
 from __future__ import annotations
 
+from sessionplatform.procs import probe as procs_probe  # never os.kill(pid, 0): CTRL_C_EVENT on Windows
 import importlib.machinery
 import importlib.util
 import os
@@ -173,7 +174,7 @@ def _alive(pid: int) -> bool:
     deadline = time.monotonic() + 1.0
     while True:
         try:
-            os.kill(pid, 0)
+            procs_probe(pid)
         except ProcessLookupError:
             return False
         except PermissionError:

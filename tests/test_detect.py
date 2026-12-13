@@ -10,6 +10,7 @@ Each gate here was watched red before the module existed (SM-70 F16).
 
 from __future__ import annotations
 
+from sessionplatform.procs import probe as procs_probe  # never os.kill(pid, 0): CTRL_C_EVENT on Windows
 from platform_support import needs_sh
 import os
 import subprocess
@@ -435,7 +436,7 @@ def test_dies_with_its_caller(tmp_path):
     pid = int(pidfile.read_text(encoding="utf-8"))
     for _ in range(40):
         try:
-            os.kill(pid, 0)
+            procs_probe(pid)
         except ProcessLookupError:
             return
         time.sleep(0.05)

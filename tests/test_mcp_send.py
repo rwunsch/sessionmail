@@ -20,6 +20,7 @@ Fixtures are `alpha` at `testhost`, never a seat (convention 9).
 
 from __future__ import annotations
 
+from sessionplatform.procs import probe as procs_probe  # never os.kill(pid, 0): CTRL_C_EVENT on Windows
 import json
 import os
 import stat
@@ -125,7 +126,7 @@ def texts(result) -> list[str]:
 
 def alive(pid: int) -> bool:
     try:
-        os.kill(pid, 0)
+        procs_probe(pid)
         return True
     except ProcessLookupError:
         return False
