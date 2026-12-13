@@ -1703,7 +1703,7 @@ def test_sm218_the_written_alias_map_counts_withheld_records(
                    [{"session_id": "w1", "agent": "worker"},
                     {"session_id": "p1", "agent": "eve"}], {}, ["w1", "p1", "eve"])
     printed = done.stdout
-    import os as _os
+    import json, os as _os
     env = {"PATH": f"{tmp_path / 'bin'}:{_os.environ.get('PATH', '/usr/bin:/bin')}",
            "HOME": str(tmp_path / "home"), "TMPDIR": str(tmp_path),
            "MAGICDNS_SUFFIX": SUFFIX, "LC_ALL": "C",

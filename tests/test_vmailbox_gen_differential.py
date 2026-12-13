@@ -916,7 +916,7 @@ def test_a_holder_answers_the_requests_it_listed_alike(gens, tmp_path, own, vali
         for i, (maps, sid) in enumerate([("ma", "s1"), ("a", "s-ghost"), ("m", "-"), ("a", "-"),
                                          ("ma", "s.dotted"), ("m", "s1")]):
             (req / f"{key}.{maps}.{sid}.{900 + i}.{i}").write_text("")
-        (req / f"0-0.ma.-.999.9").write_text("")              # another key: not served
+        (req / "0-0.ma.-.999.9").write_text("")              # another key: not served
         if own != "none":
             env["CLAUDE_CODE_SESSION_ID"] = own
         done = subprocess.run([str(gens[impl]), *args], env=env, capture_output=True, text=True,

@@ -52,7 +52,6 @@ locale) has no counterpart, as there is no child bash.
 """
 from __future__ import annotations
 
-import calendar
 import json
 import locale
 import os

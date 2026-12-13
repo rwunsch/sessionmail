@@ -49,7 +49,6 @@ import shutil
 import subprocess
 import sys
 import time
-from importlib.resources import as_file, files
 from pathlib import Path
 
 import pytest
