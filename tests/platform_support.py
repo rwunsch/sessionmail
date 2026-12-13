@@ -258,3 +258,17 @@ def write_text(path: str | os.PathLike[str], text: str) -> Path:
     with open(native(path), "w", encoding="utf-8", newline="") as handle:
         handle.write(text)
     return Path(path)
+
+
+def signal_self(signum: int) -> None:
+    """Deliver SIGNUM to this process's own handler, as an outside `kill` would.
+
+    POSIX: `os.kill(os.getpid(), SIGNUM)`, exactly as the tests did. Windows: `os.kill`
+    on its own pid is TerminateProcess (exit code SIGNUM), which ends the test run
+    itself with no handler run, so the C runtime's `raise` is used there: it runs
+    the handler the code under test installed, in this process."""
+    import signal
+    if os.name == "nt":
+        signal.raise_signal(signum)
+    else:
+        os.kill(os.getpid(), signum)

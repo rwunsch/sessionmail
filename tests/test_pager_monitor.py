@@ -28,6 +28,7 @@ import time
 from pathlib import Path
 
 import pytest
+from platform_support import signal_self
 from click.testing import CliRunner
 
 from sessionmail import _seat, pager, rules
@@ -111,7 +112,7 @@ def end_monitor() -> None:
     """End a running monitor as claude would: SIGTERM - only to our handler."""
     for _ in range(200):
         if _ours():
-            os.kill(os.getpid(), signal.SIGTERM)
+            signal_self(signal.SIGTERM)
             return
         time.sleep(0.01)
 
@@ -510,7 +511,7 @@ def test_sigint_and_sighup_end_it_like_sigterm(rig, signame):
         assert until(lambda: rig.listening().exists())
         for _ in range(200):
             if _ours():
-                os.kill(os.getpid(), getattr(signal, signame))
+                signal_self(getattr(signal, signame))
                 sent.append(signame)
                 return
             time.sleep(0.01)
@@ -552,7 +553,7 @@ def test_a_signal_the_instant_the_stamp_is_written_still_clears_it(
 
     def write_then_signal(*args, **kwargs):
         out = real(*args, **kwargs)
-        os.kill(os.getpid(), getattr(signal, signame))     # handled at the next check
+        signal_self(getattr(signal, signame))     # handled at the next check
         return out
 
     monkeypatch.setattr(_seat, "write_listening", write_then_signal)
@@ -579,7 +580,7 @@ def test_a_signal_in_the_restore_loop_leaves_the_callers_handlers(
     def restoring(sig, handler):
         if getattr(handler, "__name__", "") != "ended" and not fired:
             fired.append(sig)
-            os.kill(os.getpid(), signal.SIGHUP)            # pending: real() runs it first
+            signal_self(signal.SIGHUP)            # pending: real() runs it first
         return real(sig, handler)
 
     monkeypatch.setattr(signal, "signal", restoring)

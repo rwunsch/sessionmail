@@ -12,7 +12,7 @@ The numbers in the test names follow the design's §9 test plan.
 """
 from __future__ import annotations
 
-from platform_support import SEP
+from platform_support import SEP, signal_self
 import hashlib
 import json
 import os
@@ -442,7 +442,7 @@ def test_6d_a_row_left_in_one_host_form_is_present(fleet):
 
 def test_6e_an_interrupted_run_stops_moving_and_still_verifies_what_it_moved(fleet):
     fleet.monkeypatch.setitem(_archive.HOOKS, "after_move",
-                              lambda rel: os.kill(os.getpid(), signal.SIGINT))
+                              lambda rel: signal_self(signal.SIGINT))
     res = fleet.archive_run("--apply")
     assert res.exit_code == 4, res.output
     assert (fleet.archive / A).is_dir() and fleet.rows(A) == []

@@ -27,6 +27,7 @@ import time
 from pathlib import Path
 
 import pytest
+from platform_support import signal_self
 from click.testing import CliRunner
 
 from sessionmail import _injectlog, _seat, _tokens, pager, rules
@@ -188,7 +189,7 @@ def driven(script) -> threading.Thread:
         finally:
             for _ in range(200):
                 if _ours():
-                    os.kill(os.getpid(), signal.SIGTERM)
+                    signal_self(signal.SIGTERM)
                     return
                 time.sleep(0.01)
     t = threading.Thread(target=body, daemon=True)
