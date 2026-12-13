@@ -41,6 +41,7 @@ What the expected text pins, line by line:
 
 from __future__ import annotations
 
+from platform_support import MODES_NOT_ENFORCED
 import json
 import os
 import subprocess

@@ -82,7 +82,7 @@ def _doc_files() -> list[str]:
         names = []
     if not names:
         names = [
-            str(p.relative_to(ROOT))
+            p.relative_to(ROOT).as_posix()
             for p in ROOT.rglob("*.md")
             if not SKIPPED_DIRS.intersection(p.relative_to(ROOT).parts)
         ]

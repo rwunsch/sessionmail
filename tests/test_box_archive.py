@@ -12,6 +12,7 @@ The numbers in the test names follow the design's §9 test plan.
 """
 from __future__ import annotations
 
+from platform_support import SEP
 import hashlib
 import json
 import os
@@ -100,7 +101,7 @@ class World:
         when = time.time() - age_days * DAY
         for i in range(files):
             leaf = "cur" if i % 2 else "new"
-            info = ":2,S" if leaf == "cur" else ""
+            info = f"{SEP}2,S" if leaf == "cur" else ""
             mail_file(d / leaf, f"{1000 + i}.M{i}P1.{HOST}{info}", f"<{name[:8]}.{i}@test>",
                       f"old mail {i}", when)
         for leaf in _archive.LEAVES:
@@ -600,8 +601,8 @@ def test_9b_a_name_clash_in_the_merge_back_keeps_both(fleet):
     fleet.monkeypatch.setitem(_archive.HOOKS, "after_move", lambda rel: _inject(fleet, clash, "cur"))
     res = fleet.archive_run("--apply", A)
     assert res.exit_code == 4, res.output
-    base = clash.partition(":2,")[0]
-    kept = fleet.agents / A / "cur" / f"{base}-arch1:2,S"
+    base = clash.partition(f"{SEP}2,")[0]
+    kept = fleet.agents / A / "cur" / f"{base}-arch1{SEP}2,S"
     assert kept.read_bytes() == old_bytes
     assert b"<injected@test>" in (fleet.agents / A / "cur" / clash).read_bytes()
     assert f"name clash cur/{clash}: both kept, archived copy at cur/{kept.name}" in res.stderr
@@ -661,9 +662,9 @@ def test_11_unarchive_onto_mail_needs_merge_and_never_overwrites(fleet):
     assert refused.exit_code == 3 and "--merge" in refused.stderr
     res = fleet.unarchive_run(A, "--merge", "--apply")
     assert res.exit_code == 0, res.output
-    base = clash.partition(":2,")[0]
+    base = clash.partition(f"{SEP}2,")[0]
     assert b"<newer@test>" in (fleet.agents / A / "cur" / clash).read_bytes()
-    assert b"<a0000000.1@test>" in (fleet.agents / A / "cur" / f"{base}-arch1:2,S").read_bytes()
+    assert b"<a0000000.1@test>" in (fleet.agents / A / "cur" / f"{base}-arch1{SEP}2,S").read_bytes()
     assert "left in archive/" in res.stdout and "tmp/half.delivery" in res.stdout
     assert (fleet.archive / A / "tmp" / "half.delivery").exists()
 
@@ -924,10 +925,10 @@ def test_h1_arrived_never_raises(tmp_path):
     """arrived() runs before any BACK: a raise there would abandon them all."""
     box = tmp_path / "box"
     mail_file(box / "new", "1.a.h", POISON, "poison", time.time())
-    mail_file(box / "cur", "2.b.h:2,S", "<ok@test>", "fine", time.time())
+    mail_file(box / "cur", f"2.b.h{SEP}2,S", "<ok@test>", "fine", time.time())
     (box / "tmp").mkdir()
     got = _archive.arrived(box)
-    assert len(got) == 2 and got[1] == 'cur/2.b.h:2,S <ok@test> "fine"', got
+    assert len(got) == 2 and got[1] == f'cur/2.b.h{SEP}2,S <ok@test> "fine"', got
     assert got[0].startswith("new/1.a.h "), got
     os.chmod(box / "new", 0)
     try:
@@ -935,7 +936,7 @@ def test_h1_arrived_never_raises(tmp_path):
     finally:
         os.chmod(box / "new", 0o755)
     assert got[0].startswith("new/ <unreadable: "), got
-    assert got[1].startswith("cur/2.b.h:2,S"), got
+    assert got[1].startswith(f"cur/2.b.h{SEP}2,S"), got
 
 
 def test_h1a_a_poison_message_id_in_a_re_created_box_never_abandons_the_backs(fleet):

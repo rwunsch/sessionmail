@@ -12,6 +12,7 @@ The settings home is the suite's sandbox (`_operator.settings_home`).
 
 from __future__ import annotations
 
+from platform_support import SEP
 import io
 import json
 import os
@@ -609,7 +610,7 @@ def archived(tmp_path, no_file, monkeypatch):
     agents.mkdir(parents=True)
     for leaf in ("cur", "new", "tmp"):
         (mail / "archive" / "alpha" / leaf).mkdir(parents=True)
-    (mail / "archive" / "alpha" / "cur" / "1.M1P1.host:2,S").write_text("Subject: kept\n\nx\n", encoding="utf-8")
+    (mail / "archive" / "alpha" / "cur" / f"1.M1P1.host{SEP}2,S").write_text("Subject: kept\n\nx\n", encoding="utf-8")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     env = {"HOME": str(tmp_path), "PATH": f"{bin_dir}{os.pathsep}/usr/bin{os.pathsep}/bin",
@@ -637,7 +638,7 @@ def test_archive_restore_under_drop(archived, monkeypatch):
                        out=out.append, err=err.append)
     code = _archive.unarchive(ctx, "alpha", merge_ok=False, do=True)
     assert code == 0, (out, err)
-    assert (mail / "agents" / "alpha" / "cur" / "1.M1P1.host:2,S").is_file()
+    assert (mail / "agents" / "alpha" / "cur" / f"1.M1P1.host{SEP}2,S").is_file()
     assert any(line.startswith("UNARCHIVED alpha") for line in out), out
     assert not any("UNROUTED" in line for line in err), err
 
@@ -699,7 +700,7 @@ def dead_world(tmp_path, no_file, monkeypatch):
     old = 1_700_000_000.0
     for leaf in ("cur", "new", "tmp"):
         (box / leaf).mkdir(parents=True)
-    mail_file = box / "cur" / "1.M1P1.host:2,S"
+    mail_file = box / "cur" / f"1.M1P1.host{SEP}2,S"
     mail_file.write_text("Message-ID: <old@test>\nSubject: old\n\nx\n", encoding="utf-8")
     for p in (mail_file, *(box / leaf for leaf in ("cur", "new", "tmp"))):
         os.utime(p, (old, old))
@@ -740,7 +741,7 @@ def test_archive_under_drop(dead_world):
     res = archive_cli("--apply", "--days", "7")
     assert res.exit_code == 0, (res.stdout, res.stderr)
     assert "preflight: ✗" not in res.stdout + res.stderr
-    assert (mail / "archive" / DEAD / "cur" / "1.M1P1.host:2,S").is_file()
+    assert (mail / "archive" / DEAD / "cur" / f"1.M1P1.host{SEP}2,S").is_file()
     assert not (mail / "agents" / DEAD).exists()
     assert f"ARCHIVED {DEAD}  (1 files; row verified gone)" in res.stdout
     assert "the carrier is the mail drop" in res.stdout

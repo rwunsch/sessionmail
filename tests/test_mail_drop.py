@@ -19,6 +19,7 @@ Fixtures are `alpha`, `beta` and `gamma` on `testhost` (convention 9).
 
 from __future__ import annotations
 
+from platform_support import MODES_NOT_ENFORCED
 import os
 import re
 import shutil

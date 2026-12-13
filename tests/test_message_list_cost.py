@@ -23,6 +23,7 @@ Hermetic, as tests/test_message_list.py: a maildir under `tmp_path`,
 
 from __future__ import annotations
 
+from platform_support import SEP
 import re
 
 import pytest
@@ -68,7 +69,7 @@ def put(d, n: int, raw: bytes, *, new: bool = True, flags: str = "S") -> str:
     if new:
         (d / "new" / name).write_bytes(raw)
     else:
-        (d / "cur" / f"{name}:2,{flags}").write_bytes(raw)
+        (d / "cur" / f"{name}{SEP}2,{flags}").write_bytes(raw)
     return name
 
 

@@ -18,6 +18,7 @@ Pinned (specs/message):
 
 from __future__ import annotations
 
+from platform_support import SEP
 import os
 
 import pytest
@@ -44,7 +45,7 @@ def deliver(root, box, key, *, sender="beta@example.invalid", subject="hello",
     if supersedes:
         lines.append(f"Supersedes: <{supersedes}>")
     raw = "\r\n".join(lines) + "\r\n\r\n" + body
-    name = f"{key}.M1P1.host" + ("" if new else ":2,S")
+    name = f"{key}.M1P1.host" + ("" if new else f"{SEP}2,S")
     (d / name).write_text(raw, encoding="utf-8")
     return mid
 

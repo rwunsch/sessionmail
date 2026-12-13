@@ -17,6 +17,7 @@ test_voice_recognition.py sets it.
 
 from __future__ import annotations
 
+from platform_support import SEP
 import inspect
 import json
 import os
@@ -304,7 +305,7 @@ def _box(root, name: str, count: int, cur_every: int = 3) -> list[str]:
     names = []
     for i in range(1, count + 1):
         n = f"{1923171200 + i}.M{i}P1.test"
-        where, fname = ("cur", n + ":2,S") if i % cur_every == 0 else ("new", n)
+        where, fname = ("cur", n + f"{SEP}2,S") if i % cur_every == 0 else ("new", n)
         (root / name / where / fname).write_text(
             f"From: beta@example.invalid\nSubject: {i}\nMessage-ID: <{i}@example.invalid>\n\nx\n", encoding="utf-8")
         names.append(n)
@@ -545,7 +546,7 @@ def _arrive(mail, raw: str, *, before: int = 0) -> str:
     box = mail / SESSION
     for _ in range(before):
         _n += 1
-        (box / "cur" / f"{1907238896 + _n}.M{_n}P1.test:2,S").write_text(
+        (box / "cur" / f"{1907238896 + _n}.M{_n}P1.test{SEP}2,S").write_text(
             f"From: beta@example.invalid\nSubject: old\nMessage-ID: <old{_n}@example.invalid>\n\nx\n", encoding="utf-8")
     _n += 1
     name = f"{1923171200 + _n}.M{_n}P1.test"

@@ -25,6 +25,7 @@ through `_frozen.wall_clock`, never by patching the time module.
 
 from __future__ import annotations
 
+from platform_support import MODES_NOT_ENFORCED
 import json
 import os
 import subprocess

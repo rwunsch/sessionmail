@@ -23,6 +23,7 @@ NOTMUCH_PROFILE; NOTMUCH_CONFIG is dropped here too (design §13 hygiene).
 
 from __future__ import annotations
 
+from platform_support import SEP
 import json
 import os
 import shutil
@@ -70,8 +71,8 @@ def mark(*argv: str):
 def draft(root: Path, box: str, key: str, mid: str) -> Path:
     """A draft: a `:2,D` file in cur/, as the keeper writes one."""
     deliver(root, box, key, mid=mid, new=False)
-    path = root / box / "cur" / f"{key}.M1P1.host:2,S"
-    return path.rename(path.with_name(f"{key}.M1P1.host:2,D"))
+    path = root / box / "cur" / f"{key}.M1P1.host{SEP}2,S"
+    return path.rename(path.with_name(f"{key}.M1P1.host{SEP}2,D"))
 
 
 # --- store mode: the fallback ----------------------------------------------

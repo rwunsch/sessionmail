@@ -21,6 +21,7 @@ Run: uv run pytest -q tests/mhs/test_fork_one_definition.py
 """
 from __future__ import annotations
 
+from platform_support import SEP
 import importlib.util
 import os
 import re
@@ -73,7 +74,7 @@ def build(root, six):
             hdr += ["In-Reply-To: <%s@%s>" % (parent, HOST), "References: <%s@%s>" % (parent, HOST)]
         for s in ([sup] if isinstance(sup, str) else sup):
             hdr.append("Supersedes: <%s@%s>" % (s, HOST))
-        (md / "mail" / "cur" / ("%04d.%s:2,S" % (n[0], local))).write_text(
+        (md / "mail" / "cur" / (f"%04d.%s{SEP}2,S" % (n[0], local))).write_text(
             "\n".join(hdr) + "\n\nbody of " + subject + "\n", encoding="utf-8")
 
     mail("root", "[ROOT]")

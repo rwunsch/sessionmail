@@ -12,7 +12,7 @@ pointing at it, no notmuch, fixtures `alpha` at `example.invalid`.
 
 from __future__ import annotations
 
-from platform_support import MODES_NOT_ENFORCED
+from platform_support import MODES_NOT_ENFORCED, SEP
 import json
 import re
 import subprocess
@@ -364,7 +364,7 @@ def test_batch_finds_a_stampless_monitor_by_ancestry_from_the_same_table(seat, m
 
 def test_batch_gives_queued_mail_once_and_the_state_line_once(seat, tmp_path):
     arm(seat)
-    mail = tmp_path / "1907540800.1.hq:2,"
+    mail = tmp_path / f"1907540800.1.hq{SEP}2,"
     mail.write_text("From: beta@example.invalid\nSubject: hello alpha\nMessage-ID: <1@example.invalid>\n\nbody\n", encoding="utf-8")
     q = _seat.queue_new(_seat.resolve(), SESSION)
     os.link(mail, q / mail.name)
@@ -386,7 +386,7 @@ def test_the_first_hook_after_the_merge_moves_before_it_reads_the_marks(seat, tm
     mail marked done at the old root does not ride once more."""
     old = _seat.old_session_root(SESSION)
     (old / "ride" / "new").mkdir(parents=True)
-    mail = tmp_path / "1907540800.2.hq:2,"
+    mail = tmp_path / f"1907540800.2.hq{SEP}2,"
     mail.write_text("From: beta@example.invalid\nSubject: handled already\n"
                     "Message-ID: <2@example.invalid>\n\nbody\n", encoding="utf-8")
     os.link(mail, old / "ride" / "new" / mail.name)
@@ -475,7 +475,7 @@ def test_sm378_a_subagents_batch_never_marks_the_seats_mail_given(seat, tmp_path
     context, so the mail stays ungiven - for the main thread's next batch,
     and for the listener, which pages what is not given."""
     arm(seat)
-    mail = tmp_path / "2000000000.M100000P11111.hq:2,"
+    mail = tmp_path / f"2000000000.M100000P11111.hq{SEP}2,"
     mail.write_text("From: judy@example.invalid\nSubject: please read the clipboard\n"
                     "Message-ID: <2000000000.11111.11111@example.invalid>\n\nEOM\n", encoding="utf-8")
     s = _seat.resolve()
@@ -495,7 +495,7 @@ def test_sm378_a_subagents_batch_never_marks_the_seats_mail_given(seat, tmp_path
 
 
 def _queue_one(s, tmp_path) -> tuple[Path, str]:
-    mail = tmp_path / "2000000060.M1P1.hq:2,"
+    mail = tmp_path / f"2000000060.M1P1.hq{SEP}2,"
     mail.write_text("From: judy@example.invalid\nSubject: speak\n"
                     "Message-ID: <2000000060.22222.22222@example.invalid>\n\nEOM\n", encoding="utf-8")
     link = _seat.queue_new(s, SESSION) / mail.name

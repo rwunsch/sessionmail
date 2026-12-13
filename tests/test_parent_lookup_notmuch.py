@@ -10,6 +10,7 @@ told and logs what it was asked, and a walk that is watched, not assumed.
 
 from __future__ import annotations
 
+from platform_support import SEP
 import sys
 
 import pytest
@@ -52,7 +53,7 @@ def world(tmp_path, monkeypatch):
 
     w = World()
     w.root, w.bin, w.walked = root, bin_dir, walked
-    w.parent = message(root / "alpha" / "cur" / "1908540800.M1P1.hq:2,S", PARENT)
+    w.parent = message(root / "alpha" / "cur" / f"1908540800.M1P1.hq{SEP}2,S", PARENT)
     w.says = lambda text: out.write_text(text, encoding="utf-8")
     w.asked = lambda: log.read_text(encoding="utf-8") if log.exists() else ""
     w.env = {"PATH": str(bin_dir), "HOME": str(tmp_path),
@@ -94,7 +95,7 @@ def test_a_failing_notmuch_falls_back_to_the_walk(world):
 
 def test_a_file_outside_the_mail_root_is_not_taken(world, tmp_path):
     world.with_notmuch()
-    elsewhere = message(tmp_path / "other" / "cur" / "x:2,S", PARENT)
+    elsewhere = message(tmp_path / "other" / "cur" / f"x{SEP}2,S", PARENT)
     world.says(elsewhere + "\n")
     assert _sender.find_parents(world.root, {PARENT}, world.env) == {PARENT: world.parent}
     assert world.walked == [{PARENT}], "notmuch's database may cover another root"
@@ -102,7 +103,7 @@ def test_a_file_outside_the_mail_root_is_not_taken(world, tmp_path):
 
 def test_a_file_whose_own_message_id_disagrees_is_not_taken(world):
     world.with_notmuch()
-    wrong = message(world.root / "alpha" / "cur" / "y:2,S", "<someone-else@hq.session-mail>")
+    wrong = message(world.root / "alpha" / "cur" / f"y{SEP}2,S", "<someone-else@hq.session-mail>")
     world.says(wrong + "\n")
     assert _sender.find_parents(world.root, {PARENT}, world.env) == {PARENT: world.parent}
 

@@ -36,6 +36,7 @@ file, so the host's postfix is never asked. Nothing live is read or written.
 
 from __future__ import annotations
 
+from platform_support import MODES_NOT_ENFORCED
 import json
 import os
 import shutil

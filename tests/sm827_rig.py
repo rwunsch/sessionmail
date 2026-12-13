@@ -23,6 +23,7 @@ Nothing reads ~/.mail and nothing is sent (the wire is written straight into the
 """
 from __future__ import annotations
 
+from platform_support import SEP
 import base64
 import hashlib
 import os
@@ -209,7 +210,7 @@ def make_home(home: Path, mails: dict[str, bytes], extra: dict[str, bytes] | Non
         (box / sub).mkdir(parents=True)
     files = {}
     for k, raw in {**mails, **(extra or {})}.items():
-        f = box / "cur" / f"{k}:2,"
+        f = box / "cur" / f"{k}{SEP}2,"
         f.write_bytes(raw)
         files[k] = f
     (home / "notmuch-config").write_text(

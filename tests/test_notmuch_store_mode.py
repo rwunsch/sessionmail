@@ -24,6 +24,7 @@ databases: E14's planted NOTMUCH_DATABASE must not reach a store-mode read.
 
 from __future__ import annotations
 
+from platform_support import SEP
 import json
 import os
 import shutil
@@ -226,7 +227,7 @@ def box(tmp_path, monkeypatch):
     """A fake `notmuch` on env's PATH, a root holding PARENT, and a watched walk."""
     fake = Fake(tmp_path)
     root = tmp_path / "mail"
-    parent = mail(root / "alpha" / "cur" / "1908540800.M1P1.x:2,S", PARENT)
+    parent = mail(root / "alpha" / "cur" / f"1908540800.M1P1.x{SEP}2,S", PARENT)
     fake.says(parent + "\n")
     walked: list[set[str]] = []
     real_walk = _sender.find_messages
@@ -292,7 +293,7 @@ def _index_of(tmp: Path, name: str, msgid: str) -> tuple[Path, Path]:
     root = tmp / name
     for sub in ("cur", "new", "tmp"):
         (root / sub).mkdir(parents=True)
-    (root / "cur" / f"{name}:2,S").write_text(
+    (root / "cur" / f"{name}{SEP}2,S").write_text(
         f"From: {name}@example.invalid\nTo: b@example.invalid\nSubject: {name}\n"
         f"Message-ID: <{msgid}>\n\nbody\n", encoding="utf-8")
     config = tmp / f".notmuch-config.{name}"

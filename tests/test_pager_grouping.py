@@ -21,6 +21,7 @@ Hermetic: own maildir under `tmp_path`, `SESSIONMAIL_ROOT` pointed at it.
 
 from __future__ import annotations
 
+from platform_support import SEP
 import pytest
 
 from sessionmail import _maildir, pager
@@ -46,7 +47,7 @@ def write(root, box, key, *, to=None, header_to=None, delivered_to=None,
               f"Subject: {subject}",
               f"Message-ID: <{mid}>"]
     raw = "\r\n".join(lines) + "\r\n\r\n" + "a body\n"
-    name = f"{key}.M1P1.host" + ("" if new else ":2,S")
+    name = f"{key}.M1P1.host" + ("" if new else f"{SEP}2,S")
     (d / ("new" if new else "cur") / name).write_text(raw, encoding="utf-8")
     return mid
 

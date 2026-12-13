@@ -29,6 +29,7 @@ import pytest
 
 import _leaves
 import tool_call
+import platform_support
 from platform_support import executable_script_reason, posix_only_reason
 from fake_launchctl import FakeLaunchctl
 from fake_systemctl import FakeSystemctl
@@ -178,12 +179,13 @@ def interpreter_path(shim_dir: Path, path: str) -> str:
     return os.pathsep.join([*first, path]) if path else os.pathsep.join(first)
 
 
-@pytest.fixture(autouse=True)
-def _posix_programs_skip_on_windows(monkeypatch):
-    """On Windows, a test that starts `/bin/sh`, `true`, `sleep` or a `#!` script,
-    or makes a `#!` stub executable, is skipped, naming it, instead of failing with
-    WinError 2 or 193 or "no MTA". Nothing happens on a POSIX host."""
+@pytest.fixture(autouse=True, scope="session")
+def _posix_programs_skip_on_windows():
+    """On Windows, a test (or a module-scoped fixture) that starts `/bin/sh`, `true`,
+    `sleep`, `python3` or a `#!` script is skipped, naming the program, instead of
+    failing with WinError 2 or 193. Nothing happens on a POSIX host."""
     if os.name != "nt":
+        yield
         return
     real = subprocess.Popen.__init__
 
@@ -193,8 +195,33 @@ def _posix_programs_skip_on_windows(monkeypatch):
             pytest.skip(why)
         real(self, *args, **kwargs)
 
-    monkeypatch.setattr(subprocess.Popen, "__init__", guarded)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(subprocess.Popen, "__init__", guarded)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _posix_stubs_skip_on_windows(request, monkeypatch):
+    """On Windows, a test that makes a `#!` stub executable is skipped, naming it:
+    Windows has no exec bit and no `#!`, so nothing could start it."""
+    if os.name != "nt":
+        return
+    # The fixtures that write their own `#!` stubs (the hermetic notmuch, the
+    # launchctl and systemctl doubles) write them for EVERY test: they are no
+    # reason to skip one, and are remembered (`FIXTURE_STUBS`) so that a test that
+    # starts one is not skipped either. Only what the TEST itself makes
+    # executable decides.
     real_chmod = os.chmod
+    platform_support.FIXTURE_STUBS.clear()
+
+    def remember(path, mode, *args, **kwargs):
+        if mode & 0o111 and isinstance(path, (str, bytes, os.PathLike)):
+            platform_support.FIXTURE_STUBS.add(os.fsdecode(path))
+        real_chmod(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(os, "chmod", remember)
+    for name in ("hermetic", "tool_child", "launchctl_fake", "sigint_at_its_default"):
+        request.getfixturevalue(name)
 
     def chmod(path, mode, *args, **kwargs):
         why = executable_script_reason(path, mode)

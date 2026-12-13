@@ -301,7 +301,7 @@ def test_2m_zero_or_two_transcripts_are_not_judged(home, tmp_path):
 
     none = transcript(SID, env)
     assert none.path is None
-    assert none.why == f"no transcript matches {config}/projects/*/{SID}.jsonl"
+    assert none.why == f"no transcript matches {config / 'projects' / '*' / (SID + '.jsonl')}"
 
     one = frozen_turn().write(config, project="a")
     assert transcript(SID, env).path == one
@@ -309,7 +309,7 @@ def test_2m_zero_or_two_transcripts_are_not_judged(home, tmp_path):
     frozen_turn().write(config, project="b")
     two = transcript(SID, env)
     assert two.path is None
-    assert two.why.startswith(f"2 transcripts match {config}/projects/*/{SID}.jsonl")
+    assert two.why.startswith(f"2 transcripts match {config / 'projects' / '*' / (SID + '.jsonl')}")
 
 
 def test_2m_the_config_dir_defaults_to_home_dot_claude(home):

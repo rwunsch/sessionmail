@@ -14,6 +14,7 @@ list, and nothing raises out of the reader. Hosts and names here are neutral
 
 from __future__ import annotations
 
+from platform_support import MODES_NOT_ENFORCED
 import json
 import os
 import re

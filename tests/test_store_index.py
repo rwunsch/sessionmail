@@ -13,6 +13,7 @@ reachable; every notmuch call is on a scratch database under tmp_path
 
 from __future__ import annotations
 
+from platform_support import SEP
 import os
 import re
 import shutil
@@ -153,7 +154,7 @@ def test_the_rendered_profile_is_one_notmuch_reads_and_indexes_by(home):
     assert home.run("profile", "acme").returncode == 0
     (home.root / "proj" / "new" / "1.M1.t").write_text(
         "From: a@example.invalid\nSubject: s\nMessage-ID: <m1@example.invalid>\n\nb\n", encoding="utf-8")
-    (home.root / "cur" / "2.M1.t:2,S").write_text(
+    (home.root / "cur" / f"2.M1.t{SEP}2,S").write_text(
         "From: a@example.invalid\nSubject: s\nMessage-ID: <m2@example.invalid>\n\nb\n", encoding="utf-8")
     env = {**home.env, "XDG_CONFIG_HOME": str(home.home / ".xdg")}
 
@@ -353,14 +354,14 @@ def rename_shapes(root: Path, tag: str = "") -> None:
             (root / box / sub).mkdir(parents=True, exist_ok=True)
     t = tag
     mail(root / "p1" / "new" / f"a{t}", f"a{t}")
-    mail(root / "p1" / "cur" / f"b{t}:2,", f"b{t}")
+    mail(root / "p1" / "cur" / f"b{t}{SEP}2,", f"b{t}")
     mail(root / "p1" / "cur" / f"c{t}", f"c{t}")                      # cur/, no info
-    mail(root / "p1" / "new" / f"g{t}:2,", f"g{t}")                   # new/, with info
-    mail(root / "p1" / "cur" / f"e1{t}:2,S", f"e{t}")                 # seen copy
+    mail(root / "p1" / "new" / f"g{t}{SEP}2,", f"g{t}")                   # new/, with info
+    mail(root / "p1" / "cur" / f"e1{t}{SEP}2,S", f"e{t}")                 # seen copy
     mail(root / "p2" / "new" / f"e2{t}", f"e{t}")                     # unseen copy, other box
     mail(root / "p1" / "new" / f"t{t}", f"t{t}")                      # a target, in new/
     mail(root / "p1" / "cur" / f"s{t}", f"s{t}", f"Supersedes: <t{t}@x>\n")       # carrier
-    mail(root / "p2" / "cur" / f"o{t}:2,", f"o{t}")                   # a target
+    mail(root / "p2" / "cur" / f"o{t}{SEP}2,", f"o{t}")                   # a target
     mail(root / "p2" / "cur" / f"x{t}", f"x{t}", f"X-Supersedes: <o{t}@x>\n")     # old spelling
 
 
@@ -487,7 +488,7 @@ def test_sc5_no_maildir_path_changes_under_build_update_and_rebuild(stores):
     assert stores.tree() == tree, "build renamed a maildir file"
 
     mail(stores.root / "p1" / "cur" / "h", "h")                    # cur/, no info
-    mail(stores.root / "p2" / "new" / "i:2,", "i")                 # new/, with info
+    mail(stores.root / "p2" / "new" / f"i{SEP}2,", "i")                 # new/, with info
     mail(stores.root / "p2" / "new" / "b2", "b")                   # unseen copy of a cur/ id
     mail(stores.root / "p2" / "cur" / "s2", "s2", "Supersedes: <a@x>\n")   # carrier, target in new/
     tree = stores.tree()
@@ -518,8 +519,8 @@ def test_the_fixture_is_not_inert_the_same_pass_under_p_renames(stores):
                                "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"})
     assert hook.returncode == 0, hook.stderr
     renamed = set(tree) ^ set(stores.tree())
-    assert {"p1/cur/c", "p1/cur/c:2,", "p1/new/g:2,", "p1/cur/g:2,",
-            "p2/new/e2", "p2/cur/e2:2,S"} <= renamed, sorted(renamed)
+    assert {"p1/cur/c", f"p1/cur/c{SEP}2,", f"p1/new/g{SEP}2,", f"p1/cur/g{SEP}2,",
+            "p2/new/e2", f"p2/cur/e2{SEP}2,S"} <= renamed, sorted(renamed)
 
 
 @needs_notmuch
@@ -530,12 +531,12 @@ def test_notmuch_new_runs_under_p_so_maildir_flags_become_tags(stores):
     this pins `new` to P in build, in update and in a rebuild (review
     bef71c21: a mutant running `new` under the tag copy passed every other
     test). Nothing is renamed: each file's info already matches its flags."""
-    mail(stores.root / "p1" / "cur" / "f:2,F", "f")
+    mail(stores.root / "p1" / "cur" / f"f{SEP}2,F", "f")
     tree = stores.tree()
     stores.ok("build", "acme")
     assert stores.nm("search", "--output=messages", "tag:flagged") == "id:f@x"
     assert stores.tree() == tree
-    mail(stores.root / "p2" / "cur" / "r:2,RS", "r")
+    mail(stores.root / "p2" / "cur" / f"r{SEP}2,RS", "r")
     tree = stores.tree()
     stores.ok("update", "acme")
     assert stores.nm("search", "--output=messages", "tag:replied") == "id:r@x"
@@ -811,9 +812,9 @@ class Counted(Home):
         self.env["XDG_CONFIG_HOME"] = str(self.home / ".xdg")
         r, p = self.root, self.root / "proj"
         put(p / "new" / "plain", HDR + "Message-ID: <plain@x>\n\nb\n")
-        put(r / "cur" / "dup1:2,S", HDR + "Message-ID: <dup@x>\n\nb\n")         # a duplicate
+        put(r / "cur" / f"dup1{SEP}2,S", HDR + "Message-ID: <dup@x>\n\nb\n")         # a duplicate
         put(p / "new" / "dup2", HDR + "Message-ID: <dup@x>\n\nb\n")             # across boxes
-        put(p / "cur" / "folded:2,", HDR + "Message-ID:\n <folded@x>\n\nb\n")   # folded
+        put(p / "cur" / f"folded{SEP}2,", HDR + "Message-ID:\n <folded@x>\n\nb\n")   # folded
         put(p / "new" / "comment", HDR + "Message-ID: <cmt@x> (comment)\n\nb\n")
         put(p / "new" / "bare", HDR + "Message-ID: bare-id@x\n\nb\n")           # no brackets
         # unbracketed and folded: notmuch drops the line break, keeps the blanks

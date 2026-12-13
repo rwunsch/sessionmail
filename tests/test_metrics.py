@@ -5,6 +5,7 @@ counter that cannot be written is a notice, never a failure."""
 
 from __future__ import annotations
 
+from platform_support import MODES_NOT_ENFORCED
 import os
 import stat
 import threading

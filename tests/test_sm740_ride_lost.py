@@ -41,6 +41,7 @@ index, listener or Claude Code is touched.
 
 from __future__ import annotations
 
+from platform_support import SEP
 import json
 import os
 from pathlib import Path
@@ -85,7 +86,7 @@ def _queue(s, tmp_path: Path, n: int, raw: str) -> str:
     """One mail in the session's ride-along queue, linked as the listener
     links it. Returns its Message-ID."""
     mid = f"sm740-{n}@hq.session-mail"
-    path = tmp_path / f"17918{n:05d}.M{n}P1.hq:2,"
+    path = tmp_path / f"17918{n:05d}.M{n}P1.hq{SEP}2,"
     path.write_text(raw.replace("<MID>", f"<{mid}>"), encoding="utf-8")
     os.link(path, _seat.queue_new(s, SESSION) / path.name)
     return mid

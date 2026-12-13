@@ -17,6 +17,7 @@ test_message_mark's fake, answering from a JSON file.
 
 from __future__ import annotations
 
+from platform_support import SEP
 import json
 import os
 import sys
@@ -41,7 +42,7 @@ def draft(root: Path, key: str, *, mid: str = TURN, words: str = "so far I have 
     """An open turn's draft, as D13 places it: `cur/<name>:2,<flags>`."""
     for leaf in ("new", "cur", "tmp"):
         (root / box / leaf).mkdir(parents=True, exist_ok=True)
-    path = root / box / "cur" / f"{key}.M1P1.host:2,{flags}"
+    path = root / box / "cur" / f"{key}.M1P1.host{SEP}2,{flags}"
     path.write_text("\r\n".join([
         "From: ears+airpods@hq", "To: ears+airpods@hq",
         "Date: Sun, 09 Jun 2030 12:00:00 +1000",
@@ -138,7 +139,7 @@ def test_a_listing_moves_and_flags_no_draft(box):
     ("S", False), ("", False), ("FRS", False),
 ])
 def test_the_d_flag_is_what_makes_a_draft(tmp_path, flags, is_draft):
-    assert _maildir.is_draft(tmp_path / f"1923171201.M1P1.host:2,{flags}") is is_draft
+    assert _maildir.is_draft(tmp_path / f"1923171201.M1P1.host{SEP}2,{flags}") is is_draft
 
 
 def test_a_name_with_no_info_is_not_a_draft(tmp_path):
@@ -244,7 +245,7 @@ def mark(*argv: str):
 
 
 def test_marking_a_draft_is_refused_and_writes_nothing(seat):
-    _answer(seat, "/m/ears/cur/1923171202.M1P1.host:2,D")
+    _answer(seat, f"/m/ears/cur/1923171202.M1P1.host{SEP}2,D")
     r = mark(ID, "done", "--reason", "heard it")
     assert r.exit_code == EX_REFUSED, r.output
     assert "is a draft" in r.output and "no verb of message marks a draft" in r.output
@@ -254,7 +255,7 @@ def test_marking_a_draft_is_refused_and_writes_nothing(seat):
 def test_marking_a_turn_whose_draft_is_still_beside_it_marks_the_turn(seat):
     """The gap again: notmuch holds both files under the one id. Not every
     file is a draft, so the id is mail."""
-    _answer(seat, "/m/ears/cur/1923171202.M1P1.host:2,D", "/m/ears/new/1923171203.M1P1.host")
+    _answer(seat, f"/m/ears/cur/1923171202.M1P1.host{SEP}2,D", "/m/ears/new/1923171203.M1P1.host")
     r = mark(ID, "seen")
     assert r.exit_code == EX_OK, r.output
     assert f"{ID} seen" in seat.marks
@@ -273,7 +274,7 @@ def test_a_draft_refusal_does_not_stop_the_other_ids(seat, monkeypatch, tmp_path
     other = "b@example.invalid"
     ones = [message(ID, 1, "ears+airpods@hq", "a turn"),
             message(other, 2, "beta@example.invalid", "mail")]
-    ones[0]["filename"] = ["/m/ears/cur/1.M1P1.host:2,D"]
+    ones[0]["filename"] = [f"/m/ears/cur/1.M1P1.host{SEP}2,D"]
     ones[1]["filename"] = ["/m/beta/new/2.M1P1.host"]
     by_id = tmp_path / "by-id"
     by_id.mkdir()
@@ -296,8 +297,8 @@ def test_a_draft_refusal_does_not_stop_the_other_ids(seat, monkeypatch, tmp_path
 
 def test_the_search_carries_notmuchs_filenames(seat):
     from sessionmail import _notmuch
-    _answer(seat, "/m/a:2,D", "/m/b")
-    assert _notmuch.search(f"id:{ID}")[0].filenames == ("/m/a:2,D", "/m/b")
+    _answer(seat, f"/m/a{SEP}2,D", "/m/b")
+    assert _notmuch.search(f"id:{ID}")[0].filenames == (f"/m/a{SEP}2,D", "/m/b")
     one = message(ID, 1, "x", "y")
     one["filename"] = "/m/only"
     seat.payload.write_text(json.dumps(forest(one)), encoding="utf-8")

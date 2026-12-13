@@ -11,6 +11,7 @@ host - `slipbox/project-conventions.md` convention 9.
 
 from __future__ import annotations
 
+from platform_support import SEP
 import json
 import os
 import stat
@@ -228,7 +229,7 @@ def test_mail_in_cur_is_still_shown(seat):
     client: only a `done` mark quiets a line."""
     seat.deliver("a@example.invalid", "moved along")
     for p in (seat.mail / SESSION / "new").iterdir():
-        p.rename(seat.mail / SESSION / "cur" / (p.name + ":2,S"))
+        p.rename(seat.mail / SESSION / "cur" / (p.name + f"{SEP}2,S"))
     assert "moved along" in run().output
 
 
@@ -1146,7 +1147,7 @@ def _given(session: str, mid: str, to: str, n: int) -> None:
     X-Original-To, and its `seen ride-along` row long before the interval."""
     done = _seat.ride_dir(None, session) / _seat.QUEUE_DONE
     done.mkdir(parents=True, exist_ok=True)
-    (done / f"{1923171200 + n}.M{n}P1.host:2,").write_text(
+    (done / f"{1923171200 + n}.M{n}P1.host{SEP}2,").write_text(
         f"X-Original-To: {to}\nFrom: beta@example.invalid\nTo: {to}\n"
         f"Subject: given {n}\nMessage-ID: <{mid}>\n\nbody\n", encoding="utf-8")
     with _marks(session).open("a") as f:

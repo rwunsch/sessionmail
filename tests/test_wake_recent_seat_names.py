@@ -25,6 +25,7 @@ on 2030-12-08.
 """
 from __future__ import annotations
 
+from platform_support import SEP
 import shutil
 import subprocess
 import sys
@@ -102,7 +103,7 @@ class Home:
                     "SESSIONMAIL_PYTHON": sys.executable}
 
     def drop(self, box: Path, name: str, text: str) -> None:
-        (box / "cur" / f"{name}:2,").write_text(text, encoding="utf-8")
+        (box / "cur" / f"{name}{SEP}2,").write_text(text, encoding="utf-8")
 
     def index(self) -> None:
         got = subprocess.run([NOTMUCH, "config", "get", "database.path"], env=self.env,

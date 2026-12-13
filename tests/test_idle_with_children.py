@@ -37,6 +37,7 @@ The real `~/.session` and `~/.claude` are never touched.
 
 from __future__ import annotations
 
+from platform_support import mkdirs
 import json
 import os
 import re
@@ -77,7 +78,10 @@ def fresh_verdicts():
 def _proc_start(pid: int) -> str:
     """PID's start as Claude Code writes `procStart`: UTC ctime."""
     from sessiontools import procs
-    started = procs.table()[pid].started
+    try:
+        started = procs.table()[pid].started
+    except KeyError:
+        pytest.skip("the installed sessiontools reads no process table of this host")
     assert started is not None
     return time.strftime(procs.CTIME, time.gmtime(started))
 
@@ -360,8 +364,8 @@ def test_kill_a_live_scoops_taking_dir_is_not_reclaimed(seated, no_idleness):
     base = _seat.ride_dir(seated, SID)
     live = base / f"{_seat.TAKING_PREFIX}{os.getppid()}"
     dead = base / f"{_seat.TAKING_PREFIX}999999"
-    live.mkdir(parents=True)
-    dead.mkdir()
+    mkdirs(live)
+    mkdirs(dead)
     assert _seat.leftovers(seated, SID) == [dead]
 
 

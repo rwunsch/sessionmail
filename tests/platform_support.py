@@ -1,17 +1,21 @@
 """What a test needs from the host that Windows does not have, said once.
 
-A test that drives a POSIX program (`/bin/sh`, `true`, `sleep`) or a `#!` script
-cannot run on Windows: it is SKIPPED there, with the program named. Nothing here
-acts on a POSIX host.
+A test that drives a POSIX program (`/bin/sh`, `true`, `sleep`, `python3`) or a
+`#!` script cannot run on Windows: it is SKIPPED there, with the program named.
+The one `#!` stub Windows can run is a Python `vmailbox-gen` (`RUNNABLE_STUBS`):
+the product starts a generator through `_generator.argv`, which runs it by its
+interpreter. Nothing here acts on a POSIX host.
 
 - `posix_only_reason(args, kwargs)`: why a subprocess call cannot start on
   Windows because it names a POSIX-only program, or None. `conftest.py` calls it
-  for every `Popen` on Windows and skips the test when it answers.
+  for every `Popen` on Windows (any fixture scope) and skips when it answers.
 - `executable_script_reason(path, mode)`: the same for `os.chmod` making a `#!`
   stub executable; `conftest.py` skips the test on Windows when it answers.
+- `SEP`: the Maildir info separator of this host (`:`; `!` on Windows, which forbids
+  `:` in a file name): `f"{name}{SEP}2,S"`.
 - `flock` and `LOCK_*`: `fcntl`'s, from `sessionplatform.locks`.
 - `posix_accounts`: marker for a test that patches the password database.
-- `needs_bash`: marker for a test that runs a real bash.
+- `needs_bash`, `needs_sh`: markers for a test that runs a real bash, or hands a child a `sh -c`.
 - `IS_ROOT`, `MODES_NOT_ENFORCED`: the runner is root; or it is root or the host has
   no POSIX modes at all. A test that makes a file unreadable or a folder
   unwritable by its mode and expects the refusal is skipped when the latter holds.
@@ -36,16 +40,24 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import pytest
+from sessionplatform.maildir import INFO_SEP as SEP
 from sessionplatform.locks import LOCK_EX, LOCK_NB, LOCK_SH, LOCK_UN
 from sessionplatform.locks import flock as _flock
 from sessionplatform.paths import native
 
 #: Programs the suite starts by bare name that Windows has not.
-POSIX_TOOLS = frozenset({"sh", "bash", "true", "false", "sleep", "cat", "env", "kill", "chmod"})
+POSIX_TOOLS = frozenset({"sh", "bash", "true", "false", "sleep", "cat", "env", "kill", "chmod", "python3"})
 
 posix_modes = pytest.mark.skipif(
     not hasattr(os, "getuid"),
     reason="asserts POSIX file modes or owners; Windows has neither")
+
+
+#: The `#!` stubs the conftest's own fixtures write for EVERY test (the hermetic
+#: notmuch, the launchctl and systemctl doubles). A test that starts one is no
+#: POSIX test: the product answers a stub that will not start, and that answer is
+#: what the test sees, so it is not skipped. `conftest.py` fills this per test.
+FIXTURE_STUBS: set[str] = set()
 
 
 def _argv0(args: Sequence[object], kwargs: Mapping[str, object]) -> str | None:
@@ -60,12 +72,28 @@ def _argv0(args: Sequence[object], kwargs: Mapping[str, object]) -> str | None:
     return None
 
 
+#: The stubs the PRODUCT starts through `_generator.argv`, which runs a Python one
+#: by its interpreter on Windows (it cannot exec a `#!` script): a test may write
+#: and run these there. Every other `#!` stub is a POSIX program.
+RUNNABLE_STUBS = frozenset({"vmailbox-gen"})
+
+
+#: Stubs the product only finds by NAME on PATH, which Windows does for a file with a
+#: program extension alone: an extensionless stub is never found, so making one is
+#: harmless, and a test that means "this was never asked" can run there.
+PATH_ONLY_STUBS = frozenset({"postconf", "postmap", "scutil"})
+
+
 def _shebang(path: str) -> bool:
+    """PATH starts with `#!` and is not a Python stub the product runs on Windows."""
     try:
         with open(path, "rb") as handle:
-            return handle.read(2) == b"#!"
+            first = handle.readline(256)
     except OSError:
         return False
+    if not first.startswith(b"#!"):
+        return False
+    return not (b"python" in first.lower() and os.path.basename(path) in RUNNABLE_STUBS)
 
 
 def posix_only_reason(args: Sequence[object], kwargs: Mapping[str, object], *,
@@ -75,7 +103,7 @@ def posix_only_reason(args: Sequence[object], kwargs: Mapping[str, object], *,
     if not windows or kwargs.get("shell"):
         return None
     argv0 = _argv0(args, kwargs)
-    if not argv0:
+    if not argv0 or argv0 in FIXTURE_STUBS:
         return None
     env = kwargs.get("env")
     path = (env if isinstance(env, Mapping) else os.environ).get("PATH", os.defpath)
@@ -108,6 +136,9 @@ posix_accounts = pytest.mark.skipif(
 
 #: A test that runs a real `bash` (a Windows host has none unless Git for Windows is installed).
 needs_bash = pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash, which this host has not")
+
+#: A test that hands a child a `sh -c` command to run (the guard sees the child, not it).
+needs_sh = pytest.mark.skipif(shutil.which("sh") is None, reason="needs sh, which this host has not")
 
 #: The runner is root: root reads a mode-000 file and writes a 0500 folder.
 IS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -147,6 +178,8 @@ def executable_script_reason(path: object, mode: int, *, windows: bool = os.name
     Windows cannot run (it has no exec bit and no `#!`): the stubs the suite puts
     on PATH are such scripts. None on a POSIX host or for any other chmod."""
     if not windows or not mode & 0o111 or not isinstance(path, (str, bytes, os.PathLike)):
+        return None
+    if os.path.basename(os.fsdecode(path)) in PATH_ONLY_STUBS:
         return None
     return f"makes a #! script executable ({os.fsdecode(path)}), which Windows cannot run" \
         if _shebang(os.fsdecode(path)) else None

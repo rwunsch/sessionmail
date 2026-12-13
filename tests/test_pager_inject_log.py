@@ -14,6 +14,7 @@ sessions/<sid>/`) is under tmp; no live file is read or written.
 
 from __future__ import annotations
 
+from platform_support import SEP
 import json
 import os
 import stat
@@ -106,7 +107,7 @@ def queue(tmp_path: Path, n: int, *, subject: str, sender: str = "beta@example.i
         _QUEUED[0] += 1
         tag = f"q{_QUEUED[0]}"
         mid = f"1790000{i:03d}.{i}.{tag}@example.invalid"
-        mail = tmp_path / f"17900000{i:02d}.M{i}P1.{tag}:2,"
+        mail = tmp_path / f"17900000{i:02d}.M{i}P1.{tag}{SEP}2,"
         head = f"From: {sender}\nSubject: {subject} {i}\nMessage-ID: <{mid}>\n"
         if to:
             head += f"X-Original-To: {to}\n"
@@ -406,7 +407,7 @@ def test_a_text_view_cut_at_the_cap_says_text_and_cut(seat, tmp_path):
 
 def test_a_mail_with_no_text_part_is_cut_but_not_capped(seat, tmp_path):
     q = _seat.queue_new(seat, SESSION)
-    mail = tmp_path / "1908540801.M1P1.html:2,"
+    mail = tmp_path / f"1908540801.M1P1.html{SEP}2,"
     mail.write_text("From: b@example.invalid\nSubject: html only\nMessage-ID: <html@example.invalid>\n"
                     "Content-Type: text/html\n\n<p>hi</p>\n", encoding="utf-8")
     os.link(mail, q / mail.name)
@@ -459,9 +460,9 @@ def test_a_burst_is_one_count_line_and_each_mail_an_item(seat, tmp_path, monkeyp
 
 def test_a_superseded_mail_is_counted(seat, tmp_path):
     q = _seat.queue_new(seat, SESSION)
-    old = tmp_path / "1908540801.M1P1.a:2,"
+    old = tmp_path / f"1908540801.M1P1.a{SEP}2,"
     old.write_text("From: b@example.invalid\nSubject: v1\nMessage-ID: <old@example.invalid>\n\nx\n", encoding="utf-8")
-    new = tmp_path / "1908540802.M2P1.a:2,"
+    new = tmp_path / f"1908540802.M2P1.a{SEP}2,"
     new.write_text("From: b@example.invalid\nSubject: v2\nMessage-ID: <new@example.invalid>\n"
                    "Supersedes: <old@example.invalid>\n\ny\n", encoding="utf-8")
     os.link(old, q / old.name)

@@ -45,7 +45,7 @@ asserts that nothing this run could write there was written.
 
 from __future__ import annotations
 
-from platform_support import MODES_NOT_ENFORCED, home_of_user
+from platform_support import MODES_NOT_ENFORCED, SEP, home_of_user
 import errno
 import hashlib
 import json
@@ -74,7 +74,7 @@ SEAT = "example+demo.worker"
 NOT_COPIED = (False, "NOT COPIED: no alias map postfix reads copies this seat into this box")
 #: Why no monitor is expected: the deaf check's plain reason.
 HEADLESS = "headless (-p): no monitor runs"
-MAIL_NAME = "table.M1P1.host:2,"
+MAIL_NAME = f"table.M1P1.host{SEP}2,"
 MAIL_SUBJECT = "table mail"
 
 FAKE_GEN = """#!/bin/sh

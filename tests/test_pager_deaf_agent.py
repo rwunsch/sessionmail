@@ -37,6 +37,7 @@ semantics, and a fake engine would only echo this file's own assumptions.
 
 from __future__ import annotations
 
+from platform_support import SEP
 import os
 import shutil
 import subprocess
@@ -61,7 +62,7 @@ def _corpus(tmp_path: Path, senders: list[str], to: str = "ivan@hq") -> Path:
     for sub in ("new", "cur", "tmp"):
         (mail / sub).mkdir(parents=True, exist_ok=True)
     for i, sender in enumerate(senders, 1):
-        (mail / "cur" / f"{i}:2,S").write_text(
+        (mail / "cur" / f"{i}{SEP}2,S").write_text(
             f"From: {sender}\nTo: {to}\nX-Original-To: {to}\n"
             f"Subject: probe {i}\nDate: Sun, 09 Jun 2030 12:00:00 +0000\n"
             f"Message-ID: <probe{i}@test>\n\nbody\n", encoding="utf-8")

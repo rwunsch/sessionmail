@@ -22,7 +22,7 @@ post-new command) is off in that config.
 
 from __future__ import annotations
 
-from platform_support import home_of_user
+from platform_support import SEP, home_of_user
 import json
 import os
 import re
@@ -311,7 +311,7 @@ def test_new_tags_without_unread_files_into_cur(tmp_path):
     assert run.returncode == 0, run.stdout + run.stderr
     (landed,) = db.files()
     assert landed.parent.name == "cur"
-    assert landed.name.endswith(":2,S")
+    assert landed.name.endswith(f"{SEP}2,S")
 
 
 # ---------------------------------------------------------------------------

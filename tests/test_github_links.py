@@ -66,7 +66,7 @@ def shipped_files(root: Path = ROOT, checkout: bool | None = None) -> list[Path]
                                  "--others", "--exclude-standard"],
                                 check=True, capture_output=True, text=True).stdout
         files = [p for p in (root / rel for rel in listed.split("\0") if rel) if p.is_file()]
-        return sorted(set(files) - ignored_by_export(files))
+        return sorted(set(files) - ignored_by_export(files), key=lambda p: p.parts)
     found = []
     for path in root.rglob("*"):
         parts = path.relative_to(root).parts[:-1]
@@ -74,7 +74,7 @@ def shipped_files(root: Path = ROOT, checkout: bool | None = None) -> list[Path]
             continue
         if path.is_file():
             found.append(path)
-    return sorted(found)
+    return sorted(found, key=lambda p: p.parts)   # byte order, as POSIX sorts; a Windows Path folds case
 
 
 def bad_refs(line: str) -> list[str]:

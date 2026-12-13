@@ -55,6 +55,7 @@ on those tmp boxes, with a fake idle state: no live listener, no real
 
 from __future__ import annotations
 
+from platform_support import SEP
 import os
 import re
 import time
@@ -428,7 +429,7 @@ def test_a_draft_never_wakes(room, monkeypatch):
     watch (3.18c, held) to judge one that CALLS the seat, the built-in for a
     draft is `ride *` (P-5 RULED, SM-474's)."""
     raw = turn("draft1@genie.invalid", f"eve@{HOST}=call")
-    (room.agents / "st" / "heard" / "cur" / f"{int(time.time())}.M1P1.genie:2,D").write_bytes(raw)
+    (room.agents / "st" / "heard" / "cur" / f"{int(time.time())}.M1P1.genie{SEP}2,D").write_bytes(raw)
     result = listen(monkeypatch, EVE)
     assert result.exit_code == EX_TIMEOUT, (result.stdout, result.stderr)
     assert held(room, EVE) == []

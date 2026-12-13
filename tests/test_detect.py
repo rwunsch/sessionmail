@@ -10,6 +10,7 @@ Each gate here was watched red before the module existed (SM-70 F16).
 
 from __future__ import annotations
 
+from platform_support import needs_sh
 import os
 import subprocess
 import sys
@@ -259,6 +260,7 @@ def test_the_program_times_out_124_printing_nothing(tmp_path):
     assert proc.returncode == 124 and proc.stdout == ""
 
 
+@needs_sh
 def test_follow_exec_runs_the_command_per_wake(tmp_path):
     """--follow --exec CMD: the ids reach CMD as arguments, one call per
     wake; the detector itself prints nothing."""
@@ -277,6 +279,7 @@ def test_follow_exec_runs_the_command_per_wake(tmp_path):
     assert log.read_text(encoding="utf-8").splitlines() == ["<x-1@example>", "<x-2@example>"]
 
 
+@needs_sh
 def test_paths_hands_the_hook_a_file_it_can_hardlink(tmp_path):
     """The pipeline: hook -> hardlink into ride/new/. A hook
     needs the path, not the Message-ID; --paths gives it."""

@@ -16,6 +16,7 @@ every test.
 
 from __future__ import annotations
 
+from platform_support import SEP
 import dataclasses
 import shutil
 import subprocess
@@ -117,7 +118,7 @@ class Box:
         raw = "\n".join(head) + "\n\n" + body
         if signer:
             raw = self.signature(raw, signer) + "\n" + raw
-        path = self.dir / "cur" / f"{1907540800 + self.n}.M{self.n}.example:2,S"
+        path = self.dir / "cur" / f"{1907540800 + self.n}.M{self.n}.example{SEP}2,S"
         path.write_text(raw, encoding="utf-8")
         return path
 
@@ -582,7 +583,7 @@ def test_one_live_node_rule(box, env, keyed, row, graph):
             named = {_mid(x) for x in want[1]}
             assert all(m in str(err) for m in named), (named, str(err))
             if want[0] == "copies":
-                files = sorted(box.dir.rglob("*:2,S"))
+                files = sorted(box.dir.rglob(f"*{SEP}2,S"))
                 assert sum(str(p) in str(err) for p in files) == 2, str(err)
             if want[0] == "retired":
                 assert "retired" in str(err)

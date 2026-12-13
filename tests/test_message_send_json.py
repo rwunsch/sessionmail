@@ -13,6 +13,7 @@ if it is ever started, so "no oracle was looked for" is watched, not assumed.
 
 from __future__ import annotations
 
+from platform_support import MODES_NOT_ENFORCED
 import json
 import sys
 

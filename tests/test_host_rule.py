@@ -11,6 +11,7 @@ never returns the host's own (`conftest.fake_scutil_only`, checked below).
 """
 from __future__ import annotations
 
+from platform_support import posix_modes
 import json
 import os
 import shutil
@@ -460,6 +461,7 @@ def test_with_key_leaves_a_present_key_and_refuses_what_is_not_an_object():
             _settings.with_key(bad, "host", "h")
 
 
+@posix_modes
 def test_add_key_writes_through_a_symlink_and_keeps_the_mode(tmp_path):
     real = tmp_path / "real.json"
     real.write_text('{"a": 1}\n', encoding="utf-8")

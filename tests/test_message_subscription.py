@@ -11,7 +11,7 @@ generator at a path that does not exist unless a test says otherwise
 (`test_a_test_without_a_generator_cannot_reach_the_live_one`)."""
 from __future__ import annotations
 
-from platform_support import MODES_NOT_ENFORCED
+from platform_support import MODES_NOT_ENFORCED, mkfifo
 import json
 import os
 import shutil
@@ -293,7 +293,7 @@ def _shape(path: Path, shape: str, outside: Path) -> None:
     elif shape == "folder":
         path.mkdir()
     elif shape == "fifo":
-        os.mkfifo(path)
+        mkfifo(path)
     elif shape == "dangling":
         path.symlink_to(outside / "nothing-here")
     elif shape == "link-to-file":

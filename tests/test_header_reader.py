@@ -12,6 +12,7 @@ maildir under tmp_path. Nothing reads ~/.mail, ~/.sessionmail or notmuch.
 
 from __future__ import annotations
 
+from platform_support import SEP
 from email.parser import BytesHeaderParser, BytesParser
 from email.policy import compat32
 from email.policy import default as default_policy
@@ -214,7 +215,7 @@ def test_a_synthetic_keeper_mail_in_a_scratch_box(tmp_path):
     # the shape the pager meets: a file in a scratch ears box, headers only
     cur = tmp_path / "ears" / "cur"
     cur.mkdir(parents=True)
-    f = cur / "1908540800.1.hq:2,"
+    f = cur / f"1908540800.1.hq{SEP}2,"
     f.write_bytes(
         b"From: ears+airpods@hq\r\nTo: ears+airpods@hq\r\n"
         b"X-Ears-Kind: turn\r\nEars-Device: airpods\r\n"

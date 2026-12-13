@@ -20,6 +20,8 @@ from __future__ import annotations
 import os
 import stat
 import threading
+
+from platform_support import SEP
 from pathlib import Path
 
 import pytest
@@ -205,7 +207,7 @@ def test_merge_makes_a_missing_leaf_of_the_destination_0700(tmp_path, umask):
     src, dst = tmp_path / "archive" / "alpha", tmp_path / "agents" / "alpha"
     for leaf in ("new", "cur"):
         (src / leaf).mkdir(parents=True)
-        (src / leaf / f"1.M1P1.testhost{':2,S' if leaf == 'cur' else ''}").write_bytes(b"x\n")
+        (src / leaf / f"1.M1P1.testhost{SEP + '2,S' if leaf == 'cur' else ''}").write_bytes(b"x\n")
     os.chmod(src / "new" / "1.M1P1.testhost", 0o600)
     (dst / "cur").mkdir(parents=True)
     os.chmod(dst, 0o755)                          # the host owner's choice

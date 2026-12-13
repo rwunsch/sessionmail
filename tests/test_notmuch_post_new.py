@@ -31,7 +31,7 @@ file, and the caller must return while the gate is still shut.
 
 from __future__ import annotations
 
-from platform_support import home_of_user
+from platform_support import MODES_NOT_ENFORCED, home_of_user
 import platform_support as fcntl   # flock on any host
 import os
 import re

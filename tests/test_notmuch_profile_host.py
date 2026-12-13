@@ -18,6 +18,7 @@ real notmuch, when it is installed, against two scratch databases.
 
 from __future__ import annotations
 
+from platform_support import SEP
 import hashlib
 import json
 import os
@@ -273,7 +274,7 @@ def _db(tmp: Path, name: str, msgid: str) -> Path:
     mail = tmp / name / "mail"
     for leaf in ("cur", "new", "tmp"):
         (mail / "box" / leaf).mkdir(parents=True)
-    (mail / "box" / "cur" / "1.M1P1.h:2,S").write_text(
+    (mail / "box" / "cur" / f"1.M1P1.h{SEP}2,S").write_text(
         f"From: a@example.invalid\nTo: b@example.invalid\nSubject: {name}\n"
         f"Message-ID: <{msgid}>\nDate: Sun, 09 Jun 2030 00:00:00 +0000\n\nx\n", encoding="utf-8")
     cfg = tmp / name / "config"

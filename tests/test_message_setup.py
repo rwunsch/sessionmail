@@ -15,7 +15,7 @@ Fixtures are `alpha` and `beta` on `testhost` (convention 9).
 
 from __future__ import annotations
 
-from platform_support import user_name
+from platform_support import MODES_NOT_ENFORCED, user_name
 import io
 import json
 import os
