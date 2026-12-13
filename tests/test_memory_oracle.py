@@ -52,7 +52,7 @@ echo "notmuch stub: unexpected: $*" >&2; exit 9
 
 
 def _exe(path: Path, text: str) -> None:
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     path.chmod(0o755)
 
 
@@ -106,15 +106,15 @@ def _thread(tmp_path: Path) -> tuple[Path, Path]:
         fn = mail / mid
         fn.write_text(f"From: reader@host1\nTo: reader+memory@host1\nSubject: {subject}\n"
                       f"Message-ID: <{mid}@host1>\n"
-                      + (f"In-Reply-To: <{parent}@host1>\n" if parent else "") + "\nbody\n")
+                      + (f"In-Reply-To: <{parent}@host1>\n" if parent else "") + "\nbody\n", encoding="utf-8")
         return {"id": f"{mid}@host1", "filename": [str(fn)], "timestamp": 1,
                 "headers": {"From": "reader@host1", "To": "reader+memory@host1", "Subject": subject},
                 "body": [{"content-type": "text/plain", "content": "echo hi"}]}
 
     root, rules, item = msg("root", "[ROOT]"), msg("rules", "[RULES]", "root"), msg("item", "10 echo hi", "rules")
     root_json, thread_json = tmp_path / "root.json", tmp_path / "thread.json"
-    root_json.write_text(json.dumps([[[root, []]]]))
-    thread_json.write_text(json.dumps([[[root, [[rules, [[item, []]]]]]]]))
+    root_json.write_text(json.dumps([[[root, []]]]), encoding="utf-8")
+    thread_json.write_text(json.dumps([[[root, [[rules, [[item, []]]]]]]]), encoding="utf-8")
     return root_json, thread_json
 
 
@@ -135,7 +135,7 @@ def test_the_door_runs_the_bundle_end_to_end_and_never_calls_session(stub_sessio
     # an unsigned mail. Had `session mail-verify` been asked, the stub would
     # have approved it and [RULES] would be a live label.
     assert "⊘ NOT A MEMBER: [RULES]" in p.stdout, p.stdout
-    assert not log.exists(), f"`session` was called: {log.read_text()}"
+    assert not log.exists(), f"`session` was called: {log.read_text(encoding="utf-8")}"
 
 
 def test_the_wake_ends_on_live_verbs_that_read_the_box_it_counted(tmp_path):
@@ -192,7 +192,7 @@ def test_no_refusal_or_warning_opens_with_the_retired_verb(name):
     a verb retired with the session repo. Source-level, so a refusal no test
     can reach cheaply (a missing library, a bash that will not exec) is
     pinned too."""
-    text = (Path(_mhs.MHS_DIR) / name).read_text()
+    text = (Path(_mhs.MHS_DIR) / name).read_text(encoding="utf-8")
     hits = [text.count("\n", 0, m.start()) + 1 for m in RETIRED_OPENER.finditer(text)]
     assert not hits, f"{name}: lines {hits} open with the retired `session mail`"
 
@@ -201,6 +201,6 @@ def test_the_wake_delegation_refusal_blames_the_bundled_script():
     """mhs-thread --wake runs its sibling session-mail-wake, not `session` off
     the PATH, so a failure must not send the user to install the retired
     session repo front-end (a LOW review finding)."""
-    text = (Path(_mhs.MHS_DIR) / "mhs-thread").read_text()
+    text = (Path(_mhs.MHS_DIR) / "mhs-thread").read_text(encoding="utf-8")
     assert "no `session` on PATH" not in text
     assert "session mail-wake verb" not in text

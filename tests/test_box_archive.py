@@ -111,40 +111,40 @@ class World:
     def store(self, store: str, project: str, age_days: float = 30.0) -> None:
         s = self.agents / store
         (s / ".tm-store").parent.mkdir(parents=True, exist_ok=True)
-        (s / ".tm-store").write_text("")
+        (s / ".tm-store").write_text("", encoding="utf-8")
         self.box(store, age_days)
         self.box(f"{store}/{project}", age_days)
 
     def live(self, sid: str) -> None:
         car = {"pid": os.getpid(), "sessionId": sid, "procStart": "Sun Jun  9 12:34:56 2030"}
-        (self.cars / f"{os.getpid()}-{sid[:8]}.json").write_text(json.dumps(car))
+        (self.cars / f"{os.getpid()}-{sid[:8]}.json").write_text(json.dumps(car), encoding="utf-8")
 
     def dead(self, sid: str) -> None:
         car = {"pid": _dead_pid(), "sessionId": sid, "procStart": "Sun Jun  9 12:34:56 2030"}
-        (self.cars / f"dead-{sid[:8]}.json").write_text(json.dumps(car))
+        (self.cars / f"dead-{sid[:8]}.json").write_text(json.dumps(car), encoding="utf-8")
 
     def regen(self) -> None:
         line = _seat.regen_maps(self.agents)
         assert "ran" in line, line
 
     def runs(self) -> int:
-        return int((self.maps / ".runs").read_text())
+        return int((self.maps / ".runs").read_text(encoding="utf-8"))
 
     def vmailbox(self) -> str:
-        return (self.maps / "vmailbox").read_text()
+        return (self.maps / "vmailbox").read_text(encoding="utf-8")
 
     def rows(self, sid: str) -> list[str]:
         return _archive.mailbox_keys(self.vmailbox(), sid, self.agents.name)
 
     def ledger(self) -> list[list[str]]:
         try:
-            return [l.split("\t") for l in (self.archive / _archive.LEDGER).read_text().splitlines()]
+            return [l.split("\t") for l in (self.archive / _archive.LEDGER).read_text(encoding="utf-8").splitlines()]
         except FileNotFoundError:
             return []
 
     def notmuch(self, body: str) -> Path:
         cfg = Path(os.environ["HOME"]) / ".notmuch-config"
-        cfg.write_text(body)
+        cfg.write_text(body, encoding="utf-8")
         return cfg
 
     # ── running ──
@@ -169,7 +169,7 @@ def world(tmp_path, monkeypatch) -> World:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     wrap = bin_dir / "vmailbox-gen-wrap"
-    wrap.write_text(WRAPPER)
+    wrap.write_text(WRAPPER, encoding="utf-8")
     wrap.chmod(0o755)
     with as_file(files("sessionmail").joinpath("postfix/vmailbox-gen")) as real:
         monkeypatch.setenv("REAL_GEN", str(real))
@@ -278,7 +278,7 @@ def test_2_unreadable_liveness_refuses_apply_and_moves_nothing(fleet, break_it):
     if break_it == "no sidecar dir":
         fleet.monkeypatch.setenv("SESSION_SIDECAR_DIR", str(fleet.tmp / "nowhere"))
     elif break_it == "torn sidecar":
-        (fleet.cars / "torn.json").write_text('{"pid": 1, "sess')
+        (fleet.cars / "torn.json").write_text('{"pid": 1, "sess', encoding="utf-8")
     else:
         fleet.monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "9" * 8 + "-1111-2222-3333-444455556666")
     before = manifest(fleet.agents)
@@ -297,7 +297,7 @@ def test_2_unreadable_liveness_refuses_apply_and_moves_nothing(fleet, break_it):
     f"alpha@{HOST}\talpha@{HOST}, {A}@{HOST}",                  # a destination
 ])
 def test_3_a_row_in_the_current_alias_map_keeps_the_box(fleet, row):
-    with open(fleet.maps / "valias", "a") as fh:
+    with open(fleet.maps / "valias", "a", encoding="utf-8") as fh:
         fh.write(row + "\n")
     res = fleet.archive_run("--all", A)
     assert lines(res.stdout, "KEEP") and "(b) alias row: now" in lines(res.stdout, "KEEP")[0], res.output
@@ -305,7 +305,7 @@ def test_3_a_row_in_the_current_alias_map_keeps_the_box(fleet, row):
 
 def test_3_a_row_only_the_next_regenerate_would_mint_keeps_the_box(fleet):
     (fleet.mail / ".postfix").mkdir()
-    (fleet.mail / ".postfix" / "valias.static").write_text(f"{A}@{HOST} other@{HOST}\n")
+    (fleet.mail / ".postfix" / "valias.static").write_text(f"{A}@{HOST} other@{HOST}\n", encoding="utf-8")
     res = fleet.archive_run("--all", A)
     assert "(b) alias row: next" in lines(res.stdout, "KEEP")[0], res.output
 
@@ -478,7 +478,7 @@ def test_6f_a_dead_runs_box_is_listed_then_finished_first(fleet):
 def test_6g_a_held_lock_refuses_and_is_left_as_found(fleet):
     fleet.archive.mkdir()
     (fleet.archive / ".lock").mkdir()
-    (fleet.archive / ".lock" / "owner").write_text("pid=1 session=x since=then\n")
+    (fleet.archive / ".lock" / "owner").write_text("pid=1 session=x since=then\n", encoding="utf-8")
     before = manifest(fleet.tmp)
     dry = fleet.archive_run()                     # the dry run names it, and its pid's state
     assert f"LOCK {fleet.archive / '.lock'} held by pid=1 session=x since=then (pid running)" in dry.stdout
@@ -515,7 +515,7 @@ def test_7_a_notmuch_config_that_scans_the_archive_refuses_naming_the_line(fleet
     assert res.exit_code == 3
     assert f"notmuch {cfg} scans it" in res.stderr and "/^archive$/" in res.stderr
     assert not fleet.archive.exists()
-    assert "ignore=.DS_Store;/^sent$/" in cfg.read_text()        # never edited
+    assert "ignore=.DS_Store;/^sent$/" in cfg.read_text(encoding="utf-8")        # never edited
 
 
 @pytest.mark.parametrize("ignore", ["archive", "/^archive$/", ".DS_Store;archive"])
@@ -532,7 +532,7 @@ def test_7_a_config_whose_database_does_not_hold_the_archive_passes(fleet):
 def test_7_a_profile_config_is_checked_too(fleet):
     prof = fleet.tmp / "xdg" / "notmuch" / "work" / "config"
     prof.parent.mkdir(parents=True)
-    prof.write_text(f"[database]\nmail_root={fleet.mail}\n")
+    prof.write_text(f"[database]\nmail_root={fleet.mail}\n", encoding="utf-8")
     res = fleet.archive_run("--apply")
     assert res.exit_code == 3 and str(prof) in res.stderr
 
@@ -543,7 +543,7 @@ def test_7_a_kit_profile_config_is_checked_too(fleet):
             / "work" / "config")
     assert _archive.notmuch_configs(dict(os.environ)) == []
     prof.parent.mkdir(parents=True)
-    prof.write_text(f"[database]\nmail_root={fleet.mail}\n")
+    prof.write_text(f"[database]\nmail_root={fleet.mail}\n", encoding="utf-8")
     assert prof in _archive.notmuch_configs(dict(os.environ))
     res = fleet.archive_run("--apply")
     assert res.exit_code == 3 and str(prof) in res.stderr
@@ -656,7 +656,7 @@ def test_11_unarchive_onto_mail_needs_merge_and_never_overwrites(fleet):
     clash = next((fleet.archive / A / "cur").iterdir()).name
     mail_file(fleet.agents / A / "cur", clash, "<newer@test>", "newer", time.time())
     (fleet.agents / A / "new").mkdir()
-    (fleet.archive / A / "tmp" / "half.delivery").write_text("unfinished")
+    (fleet.archive / A / "tmp" / "half.delivery").write_text("unfinished", encoding="utf-8")
     refused = fleet.unarchive_run(A, "--apply")
     assert refused.exit_code == 3 and "--merge" in refused.stderr
     res = fleet.unarchive_run(A, "--merge", "--apply")
@@ -700,7 +700,7 @@ def test_13_neither_git_nor_notmuch_is_ever_run(fleet):
     fake = fleet.tmp / "fakebin"
     fake.mkdir()
     for name in ("git", "notmuch"):
-        (fake / name).write_text(FAIL_AND_MARK)
+        (fake / name).write_text(FAIL_AND_MARK, encoding="utf-8")
         (fake / name).chmod(0o755)
     marks = fleet.tmp / "marks"
     fleet.monkeypatch.setenv("MARKS", str(marks))
@@ -710,7 +710,7 @@ def test_13_neither_git_nor_notmuch_is_ever_run(fleet):
     assert "a git work tree" in dry.stdout
     assert fleet.archive_run("--apply").exit_code == 0
     assert fleet.unarchive_run(A, "--apply").exit_code == 0
-    assert not marks.exists(), marks.read_text()
+    assert not marks.exists(), marks.read_text(encoding="utf-8")
 
 
 # ── build notes ────────────────────────────────────────────────────────────
@@ -734,7 +734,7 @@ def test_bn3_output_errors_never_abort_the_run(fleet, monkeypatch):
 
 def test_the_generator_is_never_changed_by_this_task():
     """M is FUTURE (ruling W): the build ships no generator change."""
-    gen = files("sessionmail").joinpath("postfix/vmailbox-gen").read_text()
+    gen = files("sessionmail").joinpath("postfix/vmailbox-gen").read_text(encoding="utf-8")
     assert "archiv" not in gen.lower()
 
 

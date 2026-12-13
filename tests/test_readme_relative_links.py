@@ -196,9 +196,9 @@ def test_the_full_url_check_itself(text: str, flagged: bool):
 def test_the_resolver_itself(tmp_path):
     """Prove the resolver's YES before trusting its NO."""
     (tmp_path / "docs").mkdir()
-    (tmp_path / "docs" / "a.md").write_text("# A\n\n## The part\n")
+    (tmp_path / "docs" / "a.md").write_text("# A\n\n## The part\n", encoding="utf-8")
     page = tmp_path / "README.md"
-    page.write_text("# Top\n")
+    page.write_text("# Top\n", encoding="utf-8")
     ok = ("[a]: docs/a.md\n[b]: docs/a.md#the-part\n[c]: docs/\n[d]: #top\n"
           "see [e](docs/a.md#a) now\n")
     assert unresolved(ok, tmp_path, page) == []

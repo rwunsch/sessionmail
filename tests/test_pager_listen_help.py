@@ -123,7 +123,7 @@ def test_the_page_fits_the_width_and_the_cap():
 def test_the_internals_are_in_their_doc():
     # SM-755: the README's "How `pager listen` works" section is now its own
     # file, docs/pager-listen-internals.md; the whole file is the section.
-    text = INTERNALS_DOC.read_text()
+    text = INTERNALS_DOC.read_text(encoding="utf-8")
     m = re.search(r"^# How `pager listen` works\n(.*)", text, re.S | re.M)
     assert m, "no 'How `pager listen` works' heading in docs/pager-listen-internals.md"
     section = m.group(1)

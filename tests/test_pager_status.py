@@ -63,7 +63,7 @@ def seat(tmp_path, monkeypatch):
     fake = write_fake(tmp_path / "fake-notmuch")
 
     payload = tmp_path / "answer.json"
-    payload.write_text(json.dumps(forest()))
+    payload.write_text(json.dumps(forest()), encoding="utf-8")
 
     monkeypatch.setenv("SESSIONMAIL_HOME", str(home))
     monkeypatch.setenv("TM_AGENT_ADDRESS", "alpha")
@@ -107,15 +107,15 @@ def seat(tmp_path, monkeypatch):
             (box / "new" / name).write_text(
                 f"X-Original-To: {to}@example.invalid\nFrom: beta@example.invalid\n"
                 f"To: {to}@example.invalid\nSubject: {subject}\nMessage-ID: <{mid}>\n"
-                f"Date: Sun, 09 Jun 2030 12:00:00 +0000\n\nbody\n")
+                f"Date: Sun, 09 Jun 2030 12:00:00 +0000\n\nbody\n", encoding="utf-8")
 
         def answer(self, *messages: dict) -> None:
-            payload.write_text(json.dumps(forest(*messages)))
+            payload.write_text(json.dumps(forest(*messages)), encoding="utf-8")
 
         def argv(self) -> list[list[str]]:
             if not self.log.exists():
                 return []
-            return [ln.split("\x1f") for ln in self.log.read_text().splitlines()]
+            return [ln.split("\x1f") for ln in self.log.read_text(encoding="utf-8").splitlines()]
 
     return Fixture()
 
@@ -238,7 +238,7 @@ def test_done_quiets_a_line(seat):
     seat.deliver("a@example.invalid", "handled")
     _marks().write_text(
         "a@example.invalid done 7ed6b16b 2030-06-09T22:34:56+10:00\n"
-    )
+    , encoding="utf-8")
     assert run().exit_code == EX_NOTHING
 
 
@@ -248,7 +248,7 @@ def test_read_is_not_terminal(seat):
     _marks().write_text(
         "a@example.invalid seen 7ed6b16b 2030-06-09T22:34:56+10:00\n"
         "a@example.invalid read 7ed6b16b 2030-06-09T22:34:56+10:00\n"
-    )
+    , encoding="utf-8")
     result = run()
     assert result.exit_code == EX_PAGE
     assert "unfinished" in result.output
@@ -261,7 +261,7 @@ def test_a_ruled_six_field_done_line_quiets_a_line(seat):
     seat.deliver("a@example.invalid", "handled")
     _marks().write_text(
         "2030-06-09T22:34:56+10:00 a@example.invalid done alpha 7ed6b16b created TM-99\n"
-    )
+    , encoding="utf-8")
     assert run().exit_code == EX_NOTHING
 
 
@@ -269,7 +269,7 @@ def test_marks_are_matched_with_or_without_angle_brackets(seat):
     seat.deliver("a@example.invalid", "handled")
     _marks().write_text(
         "<a@example.invalid> done 7ed6b16b 2030-06-09T22:34:56+10:00\n"
-    )
+    , encoding="utf-8")
     assert run().exit_code == EX_NOTHING
 
 
@@ -277,7 +277,7 @@ def test_another_sessions_done_does_not_quiet_this_one(seat):
     """Marks are the SESSION's."""
     seat.deliver("a@example.invalid", "still mine")
     _marks("sess-z").write_text(
-        "2030-06-09T22:34:56+10:00 a@example.invalid done alpha sess-z fixed\n")
+        "2030-06-09T22:34:56+10:00 a@example.invalid done alpha sess-z fixed\n", encoding="utf-8")
     assert "still mine" in run().output
 
 
@@ -401,7 +401,7 @@ def test_a_stale_listening_stamp_is_a_dead_listener_and_is_cleared(seat, monkeyp
     seat.disarm()
     stamp = _stamps() / "listening"
     stamp.parent.mkdir(parents=True, exist_ok=True)
-    stamp.write_text("999999999\n")
+    stamp.write_text("999999999\n", encoding="utf-8")
     r = run("--stopped")
     assert r.exit_code == EX_PAGE and r.output.startswith("pager is not listening")
     assert not stamp.exists()
@@ -559,7 +559,7 @@ def _queued(seat, session: str, mid: str, sender: str, subject: str,
     p.write_text(
         f"From: {sender}\nTo: alpha@example.invalid\nSubject: {subject}\n"
         f"Message-ID: <{mid}>\nDate: Sun, 09 Jun 2030 12:00:00 +0000\n\nbody\n"
-    )
+    , encoding="utf-8")
     if mtime is not None:
         os.utime(p, (mtime, mtime))
     return p
@@ -577,7 +577,7 @@ def test_new_gives_a_queued_entry_once_and_records_the_giving_as_seen(seat, monk
     first = run("--new")
     assert first.exit_code == EX_PAGE and "once only" in first.output, first.output
     assert first.output.startswith("[mail] ") and "beta" in first.output
-    marks = _marks().read_text().splitlines()
+    marks = _marks().read_text(encoding="utf-8").splitlines()
     # pager-genie 3.4 (D5): the body ("body") was given whole, which earns
     # `read` too, but that half is HELD until SM-446 is deployed
     # (pager.READ_ON_WHOLE), so the giving is `seen` only
@@ -627,7 +627,7 @@ def test_a_leftover_taking_directory_is_recovered_first_and_named(seat, monkeypa
     left = _ride(seat) / "taking.sess-a.999999"
     left.mkdir(parents=True)
     (left / "1.M1P1.host").write_text(
-        "From: beta@example.invalid\nSubject: left behind\nMessage-ID: <l@example.invalid>\n\n")
+        "From: beta@example.invalid\nSubject: left behind\nMessage-ID: <l@example.invalid>\n\n", encoding="utf-8")
     _queued(seat, "sess-a", "n@example.invalid", "beta@example.invalid", "fresh")
     result = run("--new")
     lines = result.output.splitlines()
@@ -637,7 +637,7 @@ def test_a_leftover_taking_directory_is_recovered_first_and_named(seat, monkeypa
     assert "fresh" in lines[2]
     assert not left.exists()
     assert (_ride(seat) / "done" / "1.M1P1.host").exists()
-    marks = _marks().read_text()
+    marks = _marks().read_text(encoding="utf-8")
     assert "l@example.invalid seen alpha sess-a ride-along recovered from taking.sess-a.999999" in marks
     assert run("--new").exit_code == EX_NOTHING
 
@@ -646,7 +646,7 @@ def test_a_taking_directory_of_a_live_scoop_is_left_alone(seat, monkeypatch):
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "sess-a")
     live = _ride(seat) / f"taking.sess-a.{os.getppid()}"
     live.mkdir(parents=True)
-    (live / "1.M1P1.host").write_text("Subject: mid-swap\nMessage-ID: <m@example.invalid>\n\n")
+    (live / "1.M1P1.host").write_text("Subject: mid-swap\nMessage-ID: <m@example.invalid>\n\n", encoding="utf-8")
     result = run("--new")
     assert result.exit_code == EX_NOTHING and "mid-swap" not in result.output
     assert (live / "1.M1P1.host").exists()
@@ -662,13 +662,13 @@ def test_a_claim_elsewhere_cannot_re_present_a_given_item(seat, monkeypatch):
     monkeypatch.setenv("FAKE_REVISION", "999")
     seat.answer(message("f18@example.invalid", 1, "beta@example.invalid", "given already"))
     _marks().write_text(
-        _six_field("f18@example.invalid", "seen", "sess-a", _ago(1100), "ride-along"))
+        _six_field("f18@example.invalid", "seen", "sess-a", _ago(1100), "ride-along"), encoding="utf-8")
     monkeypatch.setenv(_seat.REMIND_VAR, "99999")
     again = run("--new")
     assert "given already" not in again.output
     # what MAY ride is the depth gauge (Q05), never the item
     assert all(ln.startswith("[mail] ") and "not done" in ln for ln in again.output.splitlines())
-    assert "f18@example.invalid seen alpha sess-a ride-along\n" not in _marks().read_text()[len(_six_field("f18@example.invalid", "seen", "sess-a", _ago(1100), "ride-along")):]
+    assert "f18@example.invalid seen alpha sess-a ride-along\n" not in _marks().read_text(encoding="utf-8")[len(_six_field("f18@example.invalid", "seen", "sess-a", _ago(1100), "ride-along")):]
 
 
 def test_not_done_is_a_gauge_line_once_per_interval_never_the_item(seat, monkeypatch):
@@ -681,14 +681,14 @@ def test_not_done_is_a_gauge_line_once_per_interval_never_the_item(seat, monkeyp
         _six_field("old@example.invalid", "seen", "sess-a", _ago(1100), "ride-along")
         + _six_field("old2@example.invalid", "seen", "sess-a", _ago(734), "ride-along")
         + _six_field("closed@example.invalid", "seen", "sess-a", _ago(1100), "ride-along")
-        + _six_field("closed@example.invalid", "done", "sess-z", _ago(369), "fixed"))
+        + _six_field("closed@example.invalid", "done", "sess-z", _ago(369), "fixed"), encoding="utf-8")
     first = run("--new")
     assert first.exit_code == EX_PAGE, first.output
     assert first.output.startswith("[mail] 2 not done, oldest ") and "d" in first.output
     assert "`message mark ID done" in first.output          # the line names its door
     assert "old@example.invalid" not in first.output
     assert (_stamps() / _seat.REMINDED_STAMP).exists()
-    assert len(_marks().read_text().splitlines()) == 4
+    assert len(_marks().read_text(encoding="utf-8").splitlines()) == 4
     second = run("--new")
     assert second.exit_code == EX_NOTHING and second.output == ""
 
@@ -699,11 +699,11 @@ def test_done_files_a_queued_entry_without_showing_it(seat, monkeypatch):
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "sess-a")
     link = _queued(seat, "sess-a", "h@example.invalid", "beta@example.invalid", "handled")
     _marks().write_text(
-        _six_field("h@example.invalid", "done", "sess-z", _ago(1100), "closed"))
+        _six_field("h@example.invalid", "done", "sess-z", _ago(1100), "closed"), encoding="utf-8")
     result = run("--new")
     assert result.exit_code == EX_NOTHING and result.output == ""
     assert not link.exists() and (_ride(seat) / "done" / link.name).exists()
-    assert len(_marks().read_text().splitlines()) == 1
+    assert len(_marks().read_text(encoding="utf-8").splitlines()) == 1
 
 
 def test_a_message_the_pager_woke_this_session_with_is_given_once_by_the_scoop(seat, monkeypatch):
@@ -712,7 +712,7 @@ def test_a_message_the_pager_woke_this_session_with_is_given_once_by_the_scoop(s
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "sess-a")
     _queued(seat, "sess-a", "w@example.invalid", "beta@example.invalid", "woke you")
     _marks().write_text(
-        _six_field("w@example.invalid", "seen", "sess-a", "2999-01-01T00:00:00+10:00", "pager wake"))
+        _six_field("w@example.invalid", "seen", "sess-a", "2999-01-01T00:00:00+10:00", "pager wake"), encoding="utf-8")
     assert "woke you" in run("--new").output
     assert run("--new").exit_code == EX_NOTHING
 
@@ -802,7 +802,7 @@ def _queued_to(seat, session: str, mid: str, subject: str, to: str,
         f"X-Original-To: {to}\nFrom: {sender}\nTo: alpha@example.invalid\n"
         f"Subject: {subject}\nMessage-ID: <{mid}>\n"
         f"Date: Sun, 09 Jun 2030 12:00:00 +0000\n\nbody\n"
-    )
+    , encoding="utf-8")
     return p
 
 
@@ -827,7 +827,7 @@ def test_the_whole_burst_is_still_given_even_though_it_printed_once(seat, monkey
     for i in range(14):
         _queued_to(seat, "sess-a", f"g{i}@example.invalid", f"chunk {i}", "ivan")
     assert run("--new").exit_code == EX_PAGE
-    marks = _marks().read_text()
+    marks = _marks().read_text(encoding="utf-8")
     for i in range(14):
         assert f"g{i}@example.invalid" in marks, i
     assert run("--new").exit_code == EX_NOTHING          # given once, never twice
@@ -1005,7 +1005,7 @@ def test_a_listening_session_never_asks_whether_claude_is_up(seat, pre_claude, m
     seat.disarm()
     stamp = _stamps() / "listening"
     stamp.parent.mkdir(parents=True, exist_ok=True)
-    stamp.write_text(f"{os.getpid()}\n")
+    stamp.write_text(f"{os.getpid()}\n", encoding="utf-8")
     for flag in ("--new", "--stopped"):
         r = run(flag)
         assert r.exit_code == EX_NOTHING and pager.LINE_NOT_YET not in r.output, (flag, r.output)
@@ -1046,7 +1046,7 @@ def test_pre_claude_output_is_the_same_whether_or_not_a_monitor_will_run(
     bare = outputs()
     settings = tmp_path / "user-claude" / "settings.json"
     settings.parent.mkdir(parents=True)
-    settings.write_text(json.dumps({"enabledPlugins": {"pager-monitor@sessionmail": True}}))
+    settings.write_text(json.dumps({"enabledPlugins": {"pager-monitor@sessionmail": True}}), encoding="utf-8")
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(settings.parent))
     other_claude, other_monitor = 7_200_001, 7_200_002
     monkeypatch.setattr(_seat, "_ps_table", lambda: (
@@ -1148,7 +1148,7 @@ def _given(session: str, mid: str, to: str, n: int) -> None:
     done.mkdir(parents=True, exist_ok=True)
     (done / f"{1923171200 + n}.M{n}P1.host:2,").write_text(
         f"X-Original-To: {to}\nFrom: beta@example.invalid\nTo: {to}\n"
-        f"Subject: given {n}\nMessage-ID: <{mid}>\n\nbody\n")
+        f"Subject: given {n}\nMessage-ID: <{mid}>\n\nbody\n", encoding="utf-8")
     with _marks(session).open("a") as f:
         f.write(_six_field(mid, "seen", session, _ago(1100), "ride-along"))
 

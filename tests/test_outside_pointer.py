@@ -179,7 +179,7 @@ def test_the_not_given_file_records_the_pointer(scoop, tmp_path):  # noqa: F811
     path = _seat.ride_dir(None, SESSION) / pager.UNLINED_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     pager._record_unlined(None, SESSION, "stamp", [(_seat.QueueEntry(e.path.name, e.path), e, e.message_id)])
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     assert POINTER in text and ORDER not in text, text
 
 
@@ -303,7 +303,7 @@ def _outside_in(root, key: str, subject: str = ORDER) -> str:
     mid = deliver(root, "alpha", key, subject=subject, body=BODY)
     p = root / "alpha" / "new" / f"{key}.M1P1.host"
     extra = "\r\n".join(GITHUB)
-    p.write_text(p.read_text().replace("Subject:", f"{extra}\r\nSubject:", 1))
+    p.write_text(p.read_text(encoding="utf-8").replace("Subject:", f"{extra}\r\nSubject:", 1), encoding="utf-8")
     return mid
 
 

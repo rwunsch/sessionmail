@@ -243,7 +243,7 @@ def test_the_copy_names_its_source(generator):
     """The fallback says where the rule comes from, and no longer claims the
     script never spells tools' root."""
     bash_only(generator, "the comment in the bash text")
-    text = generator.read_text()
+    text = generator.read_text(encoding="utf-8")
     assert "hooks/busy-sound at\n# sessiontools e7f1118" in text
     assert "never spells tools'" not in text
     assert "tools_rule_leaf()" in text and "tools_rule_fresh()" in text
@@ -277,7 +277,7 @@ class _Regen:
         self.sidecars = tmp / "claude-sessions"
         self.sidecars.mkdir()
         self.table = tmp / "ps.txt"
-        self.table.write_text("")
+        self.table.write_text("", encoding="utf-8")
         self.holding = tmp / "holding"
         self.bin = tmp / "bin"                       # ps, sleep, jq: NO session
         self.bin.mkdir()
@@ -291,7 +291,7 @@ class _Regen:
     def birth(self, pid: int, sid: str) -> None:
         _maildir(self.root / "agents" / sid)
         car = {"pid": pid, "sessionId": sid, "procStart": STARTED, "agent": "worker"}
-        (self.sidecars / f"{pid}.json").write_text(json.dumps(car))
+        (self.sidecars / f"{pid}.json").write_text(json.dumps(car), encoding="utf-8")
         with self.table.open("a") as table:
             table.write(f"{pid:>5} {STARTED}    \n")
 
@@ -319,7 +319,7 @@ class _Regen:
         return sorted(p.name for p in self.reqdir.iterdir()) if self.reqdir.is_dir() else []
 
     def err(self, name: str) -> str:
-        return (self.logs / f"{name}.err").read_text()
+        return (self.logs / f"{name}.err").read_text(encoding="utf-8")
 
 
 def _wait(pred, what: str, seconds: float = 20) -> None:
@@ -341,7 +341,7 @@ def test_a_holder_without_session_and_a_waiter_with_it_share_a_request_key(gener
     settings, _ = _resolver()
     layer = settings.leaf_path("sessions", {"HOME": str(rig.home)})[0] / DECLARED_SID / "settings"
     layer.mkdir(parents=True)
-    (layer / "mail.json").write_text(json.dumps({"address": PLUS}) + "\n")
+    (layer / "mail.json").write_text(json.dumps({"address": PLUS}) + "\n", encoding="utf-8")
     rig.birth(40001, DECLARED_SID)
     rig.birth(40002, HOLDER_SID)
     rig.birth(40003, WAITER_SID)
@@ -361,7 +361,7 @@ def test_a_holder_without_session_and_a_waiter_with_it_share_a_request_key(gener
     assert holder.wait(timeout=60) == 0, rig.err("holder")
     assert waiter.wait(timeout=60) == 0, rig.err("waiter")
 
-    valias = (rig.out.parent / "valias").read_text()
+    valias = (rig.out.parent / "valias").read_text(encoding="utf-8")
     rows = [line for line in valias.splitlines() if line.startswith(f"{PLUS}@")]
     assert rows and all(DECLARED_SID in line for line in rows), valias
     assert not (rig.home / OLD_ROOT).exists() or settings.leaf_path(

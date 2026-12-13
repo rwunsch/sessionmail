@@ -56,14 +56,14 @@ def helper(request, bash_helper, tmp_path_factory) -> Path:
     if request.param == "bash":
         return bash_helper
     shim = tmp_path_factory.mktemp("magicdns-shim") / "magicdns-suffix"
-    shim.write_text(SHIM.format(python=sys.executable))
+    shim.write_text(SHIM.format(python=sys.executable), encoding="utf-8")
     shim.chmod(0o755)
     return shim
 
 
 def bash_only(helper: Path, why: str) -> None:
     """Skip the running test for the Python port: WHY says what it reads."""
-    if "sessionmail test shim" in helper.read_text(errors="replace")[:200]:
+    if "sessionmail test shim" in helper.read_text(errors="replace", encoding="utf-8")[:200]:
         pytest.skip(f"bash only: {why}")
 
 
@@ -91,7 +91,7 @@ def fake_tailscale(path: Path, suffix: str | None = "tail.example", *,
         lines += ["cat <<'EOF'", "{", '  "Version": "1.0",', '  "BackendState": "Running",',
                   body, '  "CurrentTailnet": {', f'    "MagicDNSSuffix": "{suffix or ""}"',
                   "  }", "}", "EOF"]
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     return path
 
@@ -360,7 +360,7 @@ def test_python_asks_the_runtime_and_memoises_it(tmp_path):
     env = {**env_of(tmp_path, path_dir=bins), "SESSIONMAIL_HOST": "hq"}
     assert _voice.host_forms(env) == ("hq", "hq.runtime.example")
     assert _voice.host_forms(env) == ("hq", "hq.runtime.example")
-    assert calls.read_text().splitlines() == ["status --json"], "asked more than once"
+    assert calls.read_text(encoding="utf-8").splitlines() == ["status --json"], "asked more than once"
 
 
 def _ran(monkeypatch) -> list[list[str]]:
@@ -393,7 +393,7 @@ def test_python_runs_the_port_where_bash_is_not_on_the_path(tmp_path, monkeypatc
     bins = tmp_path / "bin"
     bins.mkdir()
     fake = bins / "tailscale"
-    fake.write_text("#!/bin/sh\nprintf '%s\\n' '{\"MagicDNSSuffix\":\"nobash.example\"}'\n")
+    fake.write_text("#!/bin/sh\nprintf '%s\\n' '{\"MagicDNSSuffix\":\"nobash.example\"}'\n", encoding="utf-8")
     fake.chmod(0o755)
     env = {**env_of(tmp_path), "PATH": str(bins)}
     seen = _ran(monkeypatch)
@@ -538,7 +538,7 @@ TAILNET = re.compile(r"[a-z0-9-]+\.ts\.net")
 def test_no_literal_tailnet_suffix_in_src():
     hits = [f"{p.relative_to(SRC)}:{n}"
             for p in sorted(SRC.rglob("*")) if p.is_file() and "__pycache__" not in p.parts
-            for n, line in enumerate(p.read_text(errors="replace").splitlines(), 1)
+            for n, line in enumerate(p.read_text(errors="replace", encoding="utf-8").splitlines(), 1)
             if TAILNET.search(line)]
     assert hits == []
     # CONTROL: the same pattern does hit a suffix, so empty means empty.
@@ -579,7 +579,7 @@ def test_drop_without_tailnet_reads_the_settings_files_suffix(tmp_path):
 def test_the_bundle_default_is_the_helpers_own(bash_helper):
     """The presence check looks where the helper looks: one default path, in
     the script and in its Python port."""
-    line = next(l for l in bash_helper.read_text().splitlines()
+    line = next(l for l in bash_helper.read_text(encoding="utf-8").splitlines()
                 if l.startswith("BUNDLE_DEFAULT="))
     assert line == f'BUNDLE_DEFAULT="{_magicdns.BUNDLE_DEFAULT}"'
     from sessionmail import _vmailbox_gen

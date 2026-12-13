@@ -206,7 +206,7 @@ def test_other_headers_twice_stay_good_and_unchanged(rig, py):
 def _verifier_hdrs() -> list[str]:
     """HDRS as the verifier's python heredoc assigns it, read by AST (as aplus_dry.py and
     mhs-thread's port read the lifted names), never imported."""
-    text = V.VERIFIER.read_text()
+    text = V.VERIFIER.read_text(encoding="utf-8")
     head = "<<'PYEOF'\n"
     i = text.index(head) + len(head)
     src = text[i:text.index("\nPYEOF\n", i) + 1]

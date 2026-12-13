@@ -54,7 +54,7 @@ def forbidden_name(environ=RUNNER_ENV, pyproject: Path = PYPROJECT) -> str | Non
     if named:
         return named
     try:
-        return tomllib.loads(pyproject.read_text())["project"]["authors"][0]["name"].split()[0]
+        return tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["authors"][0]["name"].split()[0]
     except (OSError, tomllib.TOMLDecodeError, KeyError, IndexError, TypeError, AttributeError):
         return None
 
@@ -97,7 +97,7 @@ def keypub(tmp_path: Path, name: str) -> str:
     k = tmp_path / "other-keys" / name
     k.parent.mkdir(exist_ok=True)
     subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(k)], check=True)
-    return " ".join(Path(f"{k}.pub").read_text().split()[:2])
+    return " ".join(Path(f"{k}.pub").read_text(encoding="utf-8").split()[:2])
 
 
 @pytest.fixture
@@ -110,8 +110,8 @@ def registry(tmp_path, git_env):
     (reg / "allowed_signers").write_text(
         f'11111111-1111-1111-1111-111111111111@session namespaces="old@x" {keypub(tmp_path, "a")}\n'
         f'22222222-2222-2222-2222-222222222222@session namespaces="{NAMESPACES}" '
-        f'{keypub(tmp_path, "b")}\n')
-    (reg / "certs" / ".keep").write_text("")
+        f'{keypub(tmp_path, "b")}\n', encoding="utf-8")
+    (reg / "certs" / ".keep").write_text("", encoding="utf-8")
     g = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
     subprocess.run(["git", "init", "-q", str(repo)], check=True, env=git_env)
     subprocess.run([*g, "add", "-A"], check=True, env=git_env)
@@ -154,14 +154,14 @@ def test_a_missing_registry_is_refused(git_env, tmp_path, tools):
 def test_a_registry_that_is_not_git_is_refused(git_env, tmp_path, tools):
     plain = tmp_path / "plain"
     plain.mkdir()
-    (plain / "allowed_signers").write_text(f'x@session namespaces="{NAMESPACES}" {keypub(tmp_path, "c")}\n')
+    (plain / "allowed_signers").write_text(f'x@session namespaces="{NAMESPACES}" {keypub(tmp_path, "c")}\n', encoding="utf-8")
     rc, _, err = seat_init(git_env, "--registry", plain, "desk.uma")
     assert rc == EX_REFUSED and "not inside a git work tree" in err
     nothing_written(git_env)
 
 
 def test_no_session_namespaces_line_is_refused(git_env, registry):
-    (registry / "allowed_signers").write_text("judy@bless ssh-ed25519 AAAA\n")
+    (registry / "allowed_signers").write_text("judy@bless ssh-ed25519 AAAA\n", encoding="utf-8")
     subprocess.run(["git", "-C", str(registry), "-c", "user.name=t", "-c", "user.email=t@t",
                     "commit", "-q", "-am", "no session lines"], check=True, env=git_env)
     before = head(registry, git_env)
@@ -171,7 +171,7 @@ def test_no_session_namespaces_line_is_refused(git_env, registry):
 
 
 def test_uncommitted_allowed_signers_is_refused(git_env, registry):
-    with open(registry / "allowed_signers", "a") as f:
+    with open(registry / "allowed_signers", "a", encoding="utf-8") as f:
         f.write("# someone else's edit\n")
     before = head(registry, git_env)
     rc, _, err = seat_init(git_env, "--registry", registry, "desk.uma")
@@ -219,7 +219,7 @@ def test_a_loose_existing_key_file_is_named_loose(git_env, registry):
     home = Path(git_env["SESSIONMAIL_HOME"]) / "seat-keys" / "desk.uma"
     home.mkdir(parents=True, mode=0o700)
     os.chmod(home.parent, 0o700)
-    (home / "seat.pub").write_text("ssh-ed25519 AAAA\n")
+    (home / "seat.pub").write_text("ssh-ed25519 AAAA\n", encoding="utf-8")
     os.chmod(home / "seat.pub", 0o644)
     rc, _, err = seat_init(git_env, "--registry", registry, "desk.uma")
     assert rc == EX_REFUSED and "never overwrites" in err and "loose" in err
@@ -244,7 +244,7 @@ def test_a_failed_registry_commit_puts_everything_back(git_env, registry):
 def failing_hook(registry, say_on="stderr"):
     hook = registry.parent / ".git" / "hooks" / "pre-commit"
     redirect = " >&2" if say_on == "stderr" else ""
-    hook.write_text(f"#!/bin/sh\necho 'the registry says no'{redirect}\nexit 1\n")
+    hook.write_text(f"#!/bin/sh\necho 'the registry says no'{redirect}\nexit 1\n", encoding="utf-8")
     os.chmod(hook, 0o755)
     return hook
 
@@ -282,11 +282,11 @@ def test_a_leftover_birth_cert_is_refused_never_overwritten(git_env, registry):
     home.mkdir(parents=True)
     os.chmod(home.parent, 0o700)
     os.chmod(home, 0o700)
-    (home / "birth-cert.txt").write_text("someone's cert\n")
+    (home / "birth-cert.txt").write_text("someone's cert\n", encoding="utf-8")
     os.chmod(home / "birth-cert.txt", 0o600)
     rc, _, err = seat_init(git_env, "--registry", registry, "desk.uma")
     assert rc == EX_REFUSED and "birth-cert.txt exists" in err
-    assert (home / "birth-cert.txt").read_text() == "someone's cert\n"
+    assert (home / "birth-cert.txt").read_text(encoding="utf-8") == "someone's cert\n"
 
 
 # ── the mint ─────────────────────────────────────────────────────────────────
@@ -312,8 +312,8 @@ def test_the_key_lives_0600_in_0700_and_its_pub_has_no_private_beside_its_stem(m
 
 
 def test_the_cert_is_lamp_checks_field_for_field_with_agent_exact_and_kind_seat(minted):
-    publine = " ".join(minted["pub"].read_text().split()[:2])
-    cert = (minted["reg"] / "certs" / f"{minted['sid']}.cert").read_text().splitlines()
+    publine = " ".join(minted["pub"].read_text(encoding="utf-8").split()[:2])
+    cert = (minted["reg"] / "certs" / f"{minted['sid']}.cert").read_text(encoding="utf-8").splitlines()
     assert [line.split(":")[0] for line in cert] == [
         "session-birth-v1", "session-id", "pubkey", "born", "agent", "machine", "kind"]
     assert cert[1] == f"session-id: {minted['sid']}" and cert[2] == f"pubkey: {publine}"
@@ -323,9 +323,9 @@ def test_the_cert_is_lamp_checks_field_for_field_with_agent_exact_and_kind_seat(
 
 
 def test_the_self_signature_verifies_under_session_birth(minted, git_env):
-    publine = " ".join(minted["pub"].read_text().split()[:2])
+    publine = " ".join(minted["pub"].read_text(encoding="utf-8").split()[:2])
     allowed = minted["home"].parent.parent / "allowed.tmp"
-    allowed.write_text(f"{minted['sid']}@session {publine}\n")
+    allowed.write_text(f"{minted['sid']}@session {publine}\n", encoding="utf-8")
     cert = minted["reg"] / "certs" / f"{minted['sid']}.cert"
     with open(cert, "rb") as data:
         ok = subprocess.run(["ssh-keygen", "-Y", "verify", "-f", str(allowed), "-I",
@@ -335,8 +335,8 @@ def test_the_self_signature_verifies_under_session_birth(minted, git_env):
 
 
 def test_allowed_signers_gains_one_line_with_the_newest_namespaces(minted):
-    publine = " ".join(minted["pub"].read_text().split()[:2])
-    lines = (minted["reg"] / "allowed_signers").read_text().splitlines()
+    publine = " ".join(minted["pub"].read_text(encoding="utf-8").split()[:2])
+    lines = (minted["reg"] / "allowed_signers").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 3
     assert lines[-1] == f'{minted["sid"]}@session namespaces="{NAMESPACES}" {publine}'
 
@@ -530,7 +530,7 @@ def test_the_guard_matches_the_name_as_a_word_in_any_case():
 
 def test_the_forbidden_name_comes_from_the_variable_first_then_the_first_author(tmp_path):
     meta = tmp_path / "pyproject.toml"
-    meta.write_text('[project]\nauthors = [{ name = "Sample Author", email = "a@example.com" }]\n')
+    meta.write_text('[project]\nauthors = [{ name = "Sample Author", email = "a@example.com" }]\n', encoding="utf-8")
     assert forbidden_name({}, meta) == "Sample"
     assert forbidden_name({FORBIDDEN_NAME_VAR: "Other"}, meta) == "Other", "the variable wins"
     assert forbidden_name({FORBIDDEN_NAME_VAR: "  "}, meta) == "Sample", "a blank variable is unset"
@@ -554,7 +554,7 @@ def test_the_variable_is_read_before_the_hermetic_scrub_drops_it():
 def test_with_no_source_the_guard_skips_naming_both_sources(tmp_path, text):
     meta = tmp_path / "pyproject.toml"
     if text is not None:
-        meta.write_text(text)
+        meta.write_text(text, encoding="utf-8")
     assert forbidden_name({}, meta) is None
     with pytest.raises(pytest.skip.Exception, match=rf"{FORBIDDEN_NAME_VAR} is unset.*authors"):
         require_forbidden_name({}, meta)
@@ -590,7 +590,7 @@ def seat_agent(minted, env):
 
 def mail_from(sender, env, tmp_path, fake_sendmail, address: str) -> Path:
     body = tmp_path / "body.md"
-    body.write_text("from the desk\n")
+    body.write_text("from the desk\n", encoding="utf-8")
     rc, _, err = sender.run(["eve", "--from", address, "--subject", "desk", "--body-file",
                              str(body)], env)
     assert rc == EX_OK, err
@@ -630,7 +630,7 @@ def test_with_the_seat_agent_dead_a_must_sign_send_is_refused(sender, seat_agent
     seat_agent["CLAUDE_SESSION_AGENT_SOCK"] = str(tmp_path / "no-such-socket")
     seat_agent["SESSIONMAIL_REQUIRE_SIGNATURE"] = "1"
     body = tmp_path / "body.md"
-    body.write_text("x\n")
+    body.write_text("x\n", encoding="utf-8")
     rc, _, err = sender.run(["eve", "--from", "desk.uma", "--subject", "s", "--body-file",
                              str(body)], seat_agent)
     assert rc == EX_REFUSED and "signing FAILED" in err
@@ -645,12 +645,12 @@ def test_seat_init_is_a_message_verb_and_no_command_of_its_own(git_env):
     packages src/sessionmail only, and `message seat init` reaches the PACKAGED
     file: after an option click does not know, argparse's own help answers,
     with the prog that file sets (design §3)."""
-    text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text()
+    text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
     assert set(tomllib.loads(text)["project"]["scripts"]) == {"message", "pager", "memory", "sessionpager"}
     assert "seat-init" not in text and "seat_init" not in text
     assert 'packages = ["src/sessionmail"]' in text
     assert os.access(SCRIPT, os.X_OK)
-    assert 'prog="message seat init"' in SCRIPT.read_text()
+    assert 'prog="message seat init"' in SCRIPT.read_text(encoding="utf-8")
     rc, out, err = seat_init(git_env, "--registry", "x", "--help")
     assert rc == 0 and out.startswith("usage: message seat init [-h] --registry"), out + err
     assert MESSAGE.is_file(), "the test venv has no message: the verbs cannot be run as installed"
@@ -666,7 +666,7 @@ def reseed(reg: Path, git_env, tmp_path: Path, *lines: str) -> str:
     """Replace allowed_signers with LINES (each `<sid> <options>`; a key is appended),
     commit it, and return the new HEAD."""
     text = "".join(f"{line} {keypub(tmp_path, f'k{i}')}\n" for i, line in enumerate(lines))
-    (reg / "allowed_signers").write_text(text)
+    (reg / "allowed_signers").write_text(text, encoding="utf-8")
     subprocess.run(["git", "-C", str(reg), "-c", "user.name=t", "-c", "user.email=t@t",
                     "commit", "-q", "-am", "reseed"], check=True, env=git_env)
     return head(reg, git_env)
@@ -675,9 +675,9 @@ def reseed(reg: Path, git_env, tmp_path: Path, *lines: str) -> str:
 def verifies_under(reg: Path, sid: str, namespace: str, tmp_path: Path) -> bool:
     """Does the minted cert's .sig verify, under NAMESPACE, by the key its cert names?"""
     cert = reg / "certs" / f"{sid}.cert"
-    publine = cert.read_text().splitlines()[2].removeprefix("pubkey: ")
+    publine = cert.read_text(encoding="utf-8").splitlines()[2].removeprefix("pubkey: ")
     allowed = tmp_path / "verify.allowed"
-    allowed.write_text(f"{sid}@session {publine}\n")
+    allowed.write_text(f"{sid}@session {publine}\n", encoding="utf-8")
     with open(cert, "rb") as data:
         return subprocess.run(["ssh-keygen", "-Y", "verify", "-f", str(allowed), "-I",
                                f"{sid}@session", "-n", namespace, "-s", f"{cert}.sig"],

@@ -56,7 +56,7 @@ def _copy_of_pager(directory, version: str):
     """A `pager` on the PATH that answers --version and nothing else."""
     directory.mkdir(parents=True, exist_ok=True)
     script = directory / "pager"
-    script.write_text(f"#!{sys.executable}\nprint({version!r})\n")
+    script.write_text(f"#!{sys.executable}\nprint({version!r})\n", encoding="utf-8")
     script.chmod(script.stat().st_mode | stat.S_IEXEC)
     return script
 
@@ -91,7 +91,7 @@ def rig(tmp_path, monkeypatch):
     # the `pager hook stop` runs below keep their meaning.
     hooks_on = Path(os.environ["HOME"]) / _settings.RELATIVE
     hooks_on.parent.mkdir(parents=True, exist_ok=True)
-    hooks_on.write_text('{"version": 1, "hooks": true}\n')
+    hooks_on.write_text('{"version": 1, "hooks": true}\n', encoding="utf-8")
 
     class Rig:
         def __init__(self) -> None:
@@ -129,7 +129,7 @@ def rig(tmp_path, monkeypatch):
 
         def marks(self) -> str:
             m = _seat.marks_path(self.seat, "sess-a")
-            return m.read_text() if m.exists() else ""
+            return m.read_text(encoding="utf-8") if m.exists() else ""
 
     return Rig()
 
@@ -318,7 +318,7 @@ def test_it_reads_no_subscriptions_and_writes_none(rig):
     assert not (rig.seat.root / "subscriptions").exists()
     (rig.seat.root / "subscriptions").mkdir(parents=True)
     loud = rig.seat.root / "subscriptions" / "loud"
-    loud.write_text("query: to:me\nroute: pager\n")
+    loud.write_text("query: to:me\nroute: pager\n", encoding="utf-8")
     result = run("--timeout", "0")
     assert result.exit_code == EX_TIMEOUT                           # not consulted
     assert "born       :" not in result.stderr and "repaired" not in result.stderr
@@ -872,7 +872,7 @@ def test_the_queue_the_stamps_and_the_marks_are_found_under_the_session_id(rig, 
     assert _seat.touch(rig.seat, _seat.RIDE_ALONG_STAMP, "sess-a") == (
         under / _seat.STAMPS_DIR / _seat.RIDE_ALONG_STAMP)
     assert (under / _seat.STAMPS_DIR / _seat.RIDE_ALONG_STAMP).exists()  # the stamps
-    assert "k3@example.invalid seen" in (under / "marks").read_text()   # the marks
+    assert "k3@example.invalid seen" in (under / "marks").read_text(encoding="utf-8")   # the marks
 
     # and NOTHING of the three was written under the seat. The seat keeps
     # its subscriptions; that is all it keeps.
@@ -1070,7 +1070,7 @@ def test_listen_writes_its_pid_as_the_listening_stamp_and_clears_it_on_exit(rig)
         # slow to start under load is still one that wrote its stamp.
         while not returned.is_set():
             if stamp.exists():
-                seen.append(stamp.read_text().strip())
+                seen.append(stamp.read_text(encoding="utf-8").strip())
                 return
             time.sleep(0.01)
 
@@ -1100,7 +1100,7 @@ def test_a_reader_racing_the_listening_stamp_never_reads_it_empty(rig):
         while not stop.is_set():
             if stamp.exists():
                 try:
-                    seen.append(stamp.read_text().strip())
+                    seen.append(stamp.read_text(encoding="utf-8").strip())
                 except FileNotFoundError:
                     pass                           # unlinked for the next arm
 
@@ -1192,7 +1192,7 @@ def test_the_caller_going_ends_the_wait(rig, sid, tmp_path):
     rig.box(sid)
     env = dict(os.environ, PYTHONPATH="src")
     child = tmp_path / "waiting_child.py"
-    child.write_text(_WAITING_CHILD)
+    child.write_text(_WAITING_CHILD, encoding="utf-8")
     pidfile, callerfile, waiting = tmp_path / "pid", tmp_path / "caller", tmp_path / "waiting"
     parent = subprocess.Popen(
         ["sh", "-c", f"echo $$ > {callerfile}; "
@@ -1200,14 +1200,14 @@ def test_the_caller_going_ends_the_wait(rig, sid, tmp_path):
                      f"i=0; until [ -s {waiting} ]; do i=$((i+1)); "
                      f"[ $i -gt 1000 ] && exit 3; sleep 0.01; done; exit 0"], env=env)
     went = parent.wait(timeout=30)
-    pid = int(pidfile.read_text())
+    pid = int(pidfile.read_text(encoding="utf-8"))
     if went != 0:
         try:
             os.kill(pid, 9)
         except ProcessLookupError:    # it already exited (e.g. it was refused):
             pass                      # say why D failed, not that the kill did
         pytest.fail(f"listener {pid} never began to wait; its caller gave up (rc {went})")
-    watched = waiting.read_text()
+    watched = waiting.read_text(encoding="utf-8")
     for _ in range(60):
         try:
             os.kill(pid, 0)
@@ -1217,7 +1217,7 @@ def test_the_caller_going_ends_the_wait(rig, sid, tmp_path):
     else:
         os.kill(pid, 9)
         pytest.fail(f"listener {pid} outlived its caller by 3 s (it watched parent {watched})")
-    assert watched == callerfile.read_text().strip()        # it watched ITS caller
+    assert watched == callerfile.read_text(encoding="utf-8").strip()        # it watched ITS caller
 
 
 def test_a_caller_that_goes_at_once_never_leaves_an_orphan(rig, sid, tmp_path):
@@ -1237,7 +1237,7 @@ def test_a_caller_that_goes_at_once_never_leaves_an_orphan(rig, sid, tmp_path):
         ["sh", "-c", f"{sys.executable} -c 'from sessionmail.pager import cli; cli()' "
                      f"listen --quiet 2> {errfile} & echo $! > {pidfile}; exit 0"], env=env)
     assert caller.wait(timeout=30) == 0
-    pid = int(pidfile.read_text())
+    pid = int(pidfile.read_text(encoding="utf-8"))
     for _ in range(200):
         try:
             os.kill(pid, 0)
@@ -1247,7 +1247,7 @@ def test_a_caller_that_goes_at_once_never_leaves_an_orphan(rig, sid, tmp_path):
     else:
         os.kill(pid, 9)
         pytest.fail(f"listener {pid} outlived a caller that went at once, by 10 s")
-    assert "pager listen: the caller went" in errfile.read_text()
+    assert "pager listen: the caller went" in errfile.read_text(encoding="utf-8")
 
 
 def test_an_orphan_at_start_returns_at_once_and_says_so(rig, monkeypatch):
@@ -1326,7 +1326,7 @@ def test_one_copy_is_not_an_alarm(rig, tmp_path, monkeypatch):
 def test_no_printable_string_in_pager_calls_a_return_a_failure():
     """specs/pager, "A fire is not a failure". Docstrings are excluded -
     this gate is about what a reader SEES."""
-    source = open(pager.__file__).read()
+    source = open(pager.__file__, encoding="utf-8").read()
     tree = ast.parse(source)
     docstrings = set()
     for node in ast.walk(tree):
@@ -1373,7 +1373,7 @@ def _spawn_listener(rig, sid):
         env=env)
     stamp = _seat.stamp_dir(rig.seat, sid) / "listening"
     for _ in range(100):
-        if stamp.exists() and stamp.read_text().strip() == str(proc.pid):
+        if stamp.exists() and stamp.read_text(encoding="utf-8").strip() == str(proc.pid):
             return proc, stamp
         time.sleep(0.05)
     proc.kill()
@@ -1700,12 +1700,12 @@ def test_a_fresh_sessions_box_is_born_by_its_first_listen_and_the_generator_runs
     assert result.exit_code == EX_TIMEOUT, result.stderr
     assert (rig.root / "sess-a" / "new").is_dir() and (rig.root / "sess-a" / "cur").is_dir()
     assert f"born box   : {rig.root / 'sess-a'}" in result.stderr
-    assert log.read_text().splitlines() == [f"--root {rig.root.parent}"]    # WHOLE: both maps (F21)
+    assert log.read_text(encoding="utf-8").splitlines() == [f"--root {rig.root.parent}"]    # WHOLE: both maps (F21)
     assert "doorbell   : not measured: no postconf/postmap" in result.stderr
     assert "generator ran in" in result.stderr
     again = run("--timeout", "0.1")
     assert "born box" not in again.stderr
-    assert len(log.read_text().splitlines()) == 1
+    assert len(log.read_text(encoding="utf-8").splitlines()) == 1
 
 
 # ── SM-674: no MagicDNS suffix - listen anyway, regenerate nothing, say so ──
@@ -1769,7 +1769,7 @@ def test_on_a_drop_host_with_no_tailnet_the_listen_says_it_once_as_info(rig, tmp
     # runs; any other call would be a regen.
     from sessionmail import _drop
     read_only = {"--capabilities", *_drop.PRINT_MODES.values()}
-    calls = log.read_text().splitlines() if log.exists() else []
+    calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
     assert all(call.split()[-1] in read_only for call in calls), calls
     assert (rig.root / "sess-a" / "new").is_dir()
 
@@ -1792,7 +1792,7 @@ def test_with_a_suffix_the_birth_listen_still_regenerates(rig, tmp_path, monkeyp
     monkeypatch.setenv("MAGICDNS_SUFFIX", "tail.example")
     result = run("--timeout", "0.1")
     assert result.exit_code == EX_TIMEOUT, result.stderr
-    assert log.read_text().splitlines() == [f"--root {rig.root.parent}"]
+    assert log.read_text(encoding="utf-8").splitlines() == [f"--root {rig.root.parent}"]
     assert "MagicDNS suffix unknown" not in result.stderr
 
 
@@ -1831,8 +1831,8 @@ def _postfix(tmp_path, monkeypatch, alias: bool, mailbox: bool):
     write_fake(bin_dir / "postmap", FAKE_POSTMAP)
     maps = tmp_path / "postfix-maps"
     maps.mkdir()
-    (maps / "valias").write_text(f"alpha@{host}\talpha@{host}, sess-a@{host}\n" if alias else "")
-    (maps / "vmailbox").write_text(f"sess-a@{host}\tagents/sess-a/\n" if mailbox else "")
+    (maps / "valias").write_text(f"alpha@{host}\talpha@{host}, sess-a@{host}\n" if alias else "", encoding="utf-8")
+    (maps / "vmailbox").write_text(f"sess-a@{host}\tagents/sess-a/\n" if mailbox else "", encoding="utf-8")
     monkeypatch.setenv("POSTFIX_MAPS", str(maps))
     monkeypatch.setenv("PATH", str(bin_dir))
     return host
@@ -1853,7 +1853,7 @@ def test_an_alias_line_without_a_mailbox_line_is_NOT_DELIVERABLE_and_the_generat
     assert ("doorbell   : NOT DELIVERABLE - the seat's mail will not reach this box: "
             f"alpha@{host} -> this box in {tmp_path / 'postfix-maps' / 'valias'}, but no mailbox line for "
             f"sess-a@{host} in virtual_mailbox_maps - the copy would bounce 5.1.1 (F21)") in result.stderr
-    assert log.read_text().splitlines() == [f"--root {rig.root.parent}"]
+    assert log.read_text(encoding="utf-8").splitlines() == [f"--root {rig.root.parent}"]
     assert "generator ran in" in result.stderr
 
 
@@ -1886,10 +1886,10 @@ def test_a_box_named_by_hand_is_never_minted(rig, tmp_path, monkeypatch):
     assert result.exit_code == EX_COULD_NOT_LOOK and "no new/" in result.stderr
     assert not (rig.root / "someone-else").exists()
     assert (rig.root / "sess-a" / "new").is_dir()
-    assert log.read_text().splitlines() == [f"--root {rig.root.parent}"]
+    assert log.read_text(encoding="utf-8").splitlines() == [f"--root {rig.root.parent}"]
     again = run("someone-else", "--timeout", "1")
     assert again.exit_code == EX_COULD_NOT_LOOK
-    assert len(log.read_text().splitlines()) == 1      # born once, regenerated once
+    assert len(log.read_text(encoding="utf-8").splitlines()) == 1      # born once, regenerated once
 
 
 def test_a_hanging_generator_is_bounded_and_announced_and_listen_still_arms(rig, tmp_path, monkeypatch):
@@ -1948,7 +1948,7 @@ def test_sm450_the_commands_are_not_the_hooks_listen_pages_with_the_hooks_off(ri
     since the session began - the ride-along ran and said nothing - and
     `pager listen` still pages, saying the ride-along has not run."""
     settings = Path(os.environ["HOME"]) / _settings.RELATIVE
-    settings.write_text('{"version": 1, "hooks": false}\n')
+    settings.write_text('{"version": 1, "hooks": false}\n', encoding="utf-8")
     rig.box()
     rig.deliver("sess-a", "q1c@example.invalid", "hooks off")
     rig.stopped()
@@ -2108,7 +2108,7 @@ def test_an_mbox_MAIL_is_refused_never_read(rig, monkeypatch, tmp_path):
     """Spec scenario "MAIL is not a maildir" (RULED S7)."""
     _no_session(monkeypatch)
     mbox = tmp_path / "var-mail-admin"
-    mbox.write_text("From MAILER-DAEMON Thu Jan  1 00:00:00 1970\nSubject: x\n\nbody\n")
+    mbox.write_text("From MAILER-DAEMON Thu Jan  1 00:00:00 1970\nSubject: x\n\nbody\n", encoding="utf-8")
     before = mbox.read_bytes()
     monkeypatch.setenv("MAIL", str(mbox))
     result = run("--timeout", "1")

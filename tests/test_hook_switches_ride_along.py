@@ -26,6 +26,7 @@ end of this module too.
 
 from __future__ import annotations
 
+from platform_support import home_of_user
 import json
 import os
 
@@ -321,5 +322,4 @@ def test_pair_nag_off_silences_stop(make_rig):
 
 def test_the_fixture_home_is_the_sandbox():
     """The rig's HOME is the conftest's tmp HOME, never the real one."""
-    import pwd
-    assert os.environ["HOME"] != pwd.getpwuid(os.getuid()).pw_dir
+    assert os.environ["HOME"] != str(home_of_user())

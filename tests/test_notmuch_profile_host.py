@@ -63,7 +63,7 @@ class World:
         self.home.mkdir()
         self.xdg = tmp / "xdg"
         self.stranger = self.home / ".notmuch-config"
-        self.stranger.write_text(STRANGER_CONFIG)
+        self.stranger.write_text(STRANGER_CONFIG, encoding="utf-8")
         self.stranger_sha = self.sha()
         self.log = tmp / "nm.log"
         bin_dir = tmp / "bin"
@@ -82,13 +82,13 @@ class World:
     def profile(self, name: str = "sessionkit") -> Path:
         path = self.xdg / "notmuch" / name / "config"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(f"[database]\npath={self.tmp / 'mail'}\n")
+        path.write_text(f"[database]\npath={self.tmp / 'mail'}\n", encoding="utf-8")
         return path
 
     def calls(self) -> list[dict]:
         if not self.log.exists():
             return []
-        return [json.loads(line) for line in self.log.read_text().splitlines()]
+        return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
 
 
 @pytest.fixture
@@ -142,7 +142,7 @@ def test_the_oracle_runs_under_the_profile(world, tmp_path):
         .replace("@SEEN@", repr(str(seen))).replace("@OVERRIDES@", repr(OVERRIDES)))
     env = {**world.env, "NOTMUCH_CONFIG": str(world.stranger), "NOTMUCH_PROFILE": "theirs"}
     assert _mhs.run([str(oracle)], env) == 0
-    assert json.loads(seen.read_text()) == {"NOTMUCH_CONFIG": str(path)}
+    assert json.loads(seen.read_text(encoding="utf-8")) == {"NOTMUCH_CONFIG": str(path)}
 
 
 def test_the_profile_name_variable_beats_the_file_beats_the_default(world):
@@ -169,7 +169,7 @@ def test_a_dot_profile_is_found_as_notmuch_finds_it(world):
     """No XDG file: `~/.notmuch-config.<name>`, notmuch's own second place.
     Never `~/.notmuch-config` itself."""
     dot = world.home / ".notmuch-config.sessionkit"
-    dot.write_text("[database]\n")
+    dot.write_text("[database]\n", encoding="utf-8")
     assert _index.resolve(world.env).config == dot
 
 
@@ -275,9 +275,9 @@ def _db(tmp: Path, name: str, msgid: str) -> Path:
         (mail / "box" / leaf).mkdir(parents=True)
     (mail / "box" / "cur" / "1.M1P1.h:2,S").write_text(
         f"From: a@example.invalid\nTo: b@example.invalid\nSubject: {name}\n"
-        f"Message-ID: <{msgid}>\nDate: Sun, 09 Jun 2030 00:00:00 +0000\n\nx\n")
+        f"Message-ID: <{msgid}>\nDate: Sun, 09 Jun 2030 00:00:00 +0000\n\nx\n", encoding="utf-8")
     cfg = tmp / name / "config"
-    cfg.write_text(f"[database]\npath={mail}\n[new]\ntags=unread;\n")
+    cfg.write_text(f"[database]\npath={mail}\n[new]\ntags=unread;\n", encoding="utf-8")
     clean = {"HOME": str(tmp), "PATH": os.environ.get("PATH", "")}
     subprocess.run([NOTMUCH, f"--config={cfg}", "new", "--quiet"], env=clean, check=True,
                    capture_output=True)
@@ -292,7 +292,7 @@ def test_host_mode_reads_profile_not_default_real_notmuch(world, tmp_path):
     NOTMUCH_CONFIG exported to the stranger's file."""
     theirs = _db(tmp_path, "theirs", "theirs@example.invalid")
     ours = _db(tmp_path, "ours", "ours@example.invalid")
-    world.stranger.write_text(theirs.read_text())
+    world.stranger.write_text(theirs.read_text(encoding="utf-8"), encoding="utf-8")
     world.stranger_sha = world.sha()
     profile = world.xdg / "notmuch" / "sessionkit" / "config"
     profile.parent.mkdir(parents=True)

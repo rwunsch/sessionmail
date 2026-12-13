@@ -89,7 +89,7 @@ def write_fake(path: Path, source: str = FAKE_NOTMUCH) -> Path:
     because `env` lost python3 looks exactly like the code under test
     refusing to run. Measured Sun 2030-06-09.
     """
-    path.write_text(source.format(python=sys.executable))
+    path.write_text(source.format(python=sys.executable), encoding="utf-8")
     path.chmod(path.stat().st_mode | stat.S_IEXEC)
     return path
 

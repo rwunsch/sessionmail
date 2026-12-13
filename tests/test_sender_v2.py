@@ -38,7 +38,7 @@ from test_sender import (EX_OK, HOST, body_file, fake_sendmail, headers_of,  # n
                          bin_dir, env, fake_postfix, keyed, root, sender, verifier)
 
 D = Path(__file__).parent / "fixtures" / "sig_v2"
-MANIFEST = json.loads((D / "vectors.json").read_text())["vectors"]
+MANIFEST = json.loads((D / "vectors.json").read_text(encoding="utf-8"))["vectors"]
 NAMES = sorted(MANIFEST)
 
 
@@ -83,7 +83,7 @@ def crypto_ok(wire: bytes, origin: str) -> bool:
              + "\n-----END SSH SIGNATURE-----\n")
     sig = Path(os.environ["TMPDIR"] if "TMPDIR" in os.environ else "/tmp")
     f = sig / f"crypto-{os.getpid()}.sig"
-    f.write_text(armor)
+    f.write_text(armor, encoding="utf-8")
     try:
         return subprocess.run(["ssh-keygen", "-Y", "check-novalidate", "-n", t["n"], "-s", str(f)],
                               input=data, capture_output=True).returncode == 0
@@ -306,7 +306,7 @@ def test_postconf_is_asked_only_when_keyed_and_a_bare_address_is_signed(
     keyed["FAKE_POSTCONF_LOG"] = str(log)
 
     def asked() -> int:
-        n = log.read_text().count("myorigin") if log.exists() else 0
+        n = log.read_text(encoding="utf-8").count("myorigin") if log.exists() else 0
         log.unlink(missing_ok=True)
         return n
 

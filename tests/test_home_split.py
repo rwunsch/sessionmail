@@ -91,7 +91,7 @@ class World:
 
     def file(self, **values) -> None:
         """The account's `mail.json`, as VALUES."""
-        self.account_file.write_text(json.dumps(values) + "\n")
+        self.account_file.write_text(json.dumps(values) + "\n", encoding="utf-8")
 
     def env(self, **extra: str) -> dict[str, str]:
         vmailbox = "".join(f"{n}@{HOST}\tstores/{n}/\n" for n in BOXES)
@@ -343,7 +343,7 @@ def test_the_hooks_switch_says_split_and_writes_homes_file(live, capsys):
     result = _settings.set_hooks(True, live.env())
     assert not result.refused, result
     assert result.path == live.home / _settings.RELATIVE
-    assert json.loads(result.path.read_text())["hooks"] is True
+    assert json.loads(result.path.read_text(encoding="utf-8"))["hooks"] is True
     assert capsys.readouterr().err.count("home SPLIT") == 1
 
 

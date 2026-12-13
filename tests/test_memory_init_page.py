@@ -136,5 +136,5 @@ def test_the_cited_requirement_is_in_the_change_delta():
     read through the `openspec/config.yaml` pointer. In the release export,
     or where the store cannot be resolved, this SKIPS, naming why
     (tests/_openspec.py); the CLI half above still runs there."""
-    delta = spec_file(INIT_SPEC).read_text()
+    delta = spec_file(INIT_SPEC).read_text(encoding="utf-8")
     assert f"### Requirement: {INIT_REQUIREMENT}\n" in delta

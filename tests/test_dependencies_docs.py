@@ -43,14 +43,14 @@ def section(text: str, heading: str) -> str:
 
 
 def test_requirements_lists_the_operating_systems_as_checkboxes():
-    body = section(README.read_text(), "Requirements")
+    body = section(README.read_text(encoding="utf-8"), "Requirements")
     boxes = re.findall(r"^- \[([ x])\] (\S+)", body, re.M)
     assert [name for _, name in boxes] == OPERATING_SYSTEMS, boxes
     assert ("x", "macOS") in boxes, "macOS is the tested one"
 
 
 def test_requirements_links_the_dependencies_page_and_lists_nothing():
-    text = README.read_text()
+    text = README.read_text(encoding="utf-8")
     body = section(text, "Requirements")
     assert "[dependencies][dependencies]" in body
     assert re.search(r"^\[dependencies\]: docs/dependencies\.md$", text, re.M)
@@ -61,7 +61,7 @@ def test_requirements_links_the_dependencies_page_and_lists_nothing():
 
 
 def test_the_first_screen_holds_the_lists_and_the_upgrade_line():
-    text = DEPS.read_text()
+    text = DEPS.read_text(encoding="utf-8")
     head = text.split("\n## ", 1)[0]
     for word in ("**Required:**", "**Optional:**", "**Pending a ruling:**", "**Upgrade:**"):
         assert word in head, word
@@ -71,7 +71,7 @@ def test_the_first_screen_holds_the_lists_and_the_upgrade_line():
 
 @pytest.mark.parametrize("name", PENDING)
 def test_a_pending_dependency_has_no_class_and_no_install_step(name):
-    text = DEPS.read_text()
+    text = DEPS.read_text(encoding="utf-8")
     m = re.search(rf"^### \[{name}\]\[[^\]]+\]\n(.*?)(?=^##|\Z)", text, re.S | re.M)
     assert m, f"no entry for {name}"
     entry = m.group(1)
@@ -83,13 +83,13 @@ def test_a_pending_dependency_has_no_class_and_no_install_step(name):
 
 
 def test_the_notmuch_entry_links_its_own_page():
-    text = DEPS.read_text()
+    text = DEPS.read_text(encoding="utf-8")
     assert re.search(r"^\[notmuch-page\]: notmuch\.md$", text, re.M)
     assert "[notmuch][notmuch-page]" in section(text, "Pending a ruling")
 
 
 def test_dependabot_watches_uv_daily_and_only_what_the_repo_has():
-    text = DEPENDABOT.read_text()
+    text = DEPENDABOT.read_text(encoding="utf-8")
     assert re.search(r"^version: 2$", text, re.M)
     entries = re.findall(
         r'^  - package-ecosystem: "([^"]+)"\n    directory: "([^"]+)"\n'

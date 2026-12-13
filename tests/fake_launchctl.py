@@ -114,7 +114,7 @@ class FakeLaunchctl:
         # Not fakes.write_fake: that one runs str.format, and this source has
         # braces of its own. The interpreter is absolute for the same reason.
         self.path = directory / "launchctl"
-        self.path.write_text(FAKE_LAUNCHCTL.replace("{python}", sys.executable, 1))
+        self.path.write_text(FAKE_LAUNCHCTL.replace("{python}", sys.executable, 1), encoding="utf-8")
         self.path.chmod(self.path.stat().st_mode | stat.S_IEXEC)
         self.state = directory / "fake-launchctl.d"
         self.state.mkdir(exist_ok=True)
@@ -134,7 +134,7 @@ class FakeLaunchctl:
         log = self.state / "calls"
         if not log.exists():
             return []
-        return [line.split("\x1f") for line in log.read_text().splitlines()]
+        return [line.split("\x1f") for line in log.read_text(encoding="utf-8").splitlines()]
 
     def verbs(self) -> list[str]:
         return [call[0] for call in self.calls()]
@@ -142,7 +142,7 @@ class FakeLaunchctl:
     def knob(self, name: str, on: bool = True) -> None:
         path = self.state / name
         if on:
-            path.write_text("")
+            path.write_text("", encoding="utf-8")
         elif path.exists():
             path.unlink()
 
@@ -150,7 +150,7 @@ class FakeLaunchctl:
         d = self.state / "jobs"
         if not d.is_dir():
             return {}
-        return {p.stem: json.loads(p.read_text()) for p in d.glob("*.json")}
+        return {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in d.glob("*.json")}
 
     def stop_all(self) -> None:
         """Teardown: TERM, then KILL, every pid a bootstrap started, by pid."""

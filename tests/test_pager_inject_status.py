@@ -98,7 +98,7 @@ def test_the_rolled_generation_is_read_too(seat, monkeypatch):
 
 def test_a_torn_line_is_skipped_not_fatal(seat):
     _injectlog.write(SESSION, via="batch", s="x" * 40, seat=seat)
-    with open(_injectlog.log_dir(SESSION) / _injectlog.FILE, "a") as fh:
+    with open(_injectlog.log_dir(SESSION) / _injectlog.FILE, "a", encoding="utf-8") as fh:
         fh.write('{"ts": "torn\n[1, 2]\n')
     assert _injectlog.today_totals(SESSION)["injections"] == 1
 

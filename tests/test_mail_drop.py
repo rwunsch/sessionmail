@@ -411,7 +411,7 @@ def _system_path(tmp_path: Path) -> str:
 
 def _script(path: Path, text: str) -> Path:
     """An executable shell script, written verbatim (`write_fake` formats)."""
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     path.chmod(0o755)
     return path
 
@@ -497,7 +497,7 @@ def test_the_drop_asks_for_no_fqdn_only_of_a_generator_that_lists_it(
     rc, _, err = send(sender, {**env, "FAKE_ARGV_LOG": str(log), "FAKE_CAPS": caps},
                       tmp_path, "alpha")
     assert rc == EX_OK, err
-    calls = log.read_text().splitlines()
+    calls = log.read_text(encoding="utf-8").splitlines()
     base = f"--root {mailroot} --host {HOST}"
     tail = " --no-fqdn" if flagged else ""
     assert calls == ["--capabilities", f"{base}{tail} --print", f"{base}{tail} --print-valias"]
@@ -605,7 +605,7 @@ def test_a_keyed_seat_in_drop_mode_is_told_the_drop_not_the_key(env, tmp_path, m
     tripwire = bin_dir / "session-mail-send"
     write_fake(tripwire, TRIPWIRE.format(python=sys.executable))
     pub = tmp_path / "session-key.pub"
-    pub.write_text("ssh-ed25519 AAAA test\n")
+    pub.write_text("ssh-ed25519 AAAA test\n", encoding="utf-8")
     for var in ("CLAUDE_CODE_AGENT", "SESSIONMAIL_REQUIRE_SIGNATURE"):
         monkeypatch.delenv(var, raising=False)
     for k, v in {**env, "TRIPWIRE_LOG": str(tripped), "TM_AGENT_ADDRESS": "beta",
@@ -813,7 +813,7 @@ def test_a_collision_is_tried_three_times_in_all(sender, env, tmp_path, mailroot
     assert len(stuck) == 2                     # a fresh field for each retry, none for the first
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root writes through a 0500 directory")
+@pytest.mark.skipif(MODES_NOT_ENFORCED, reason="root writes through a 0500 directory")
 def test_a_tmp_that_cannot_be_written_still_exits_73(env, mailroot):
     """Not a collision, so not transient and not retried: today's code."""
     tmp = mailroot / "agents" / "alpha" / "tmp"
@@ -1090,5 +1090,5 @@ def test_the_postfix_path_never_qualifies_and_its_bytes_are_unchanged(sender, en
     wire = log.read_bytes()
     assert head_field(wire, "From") == ["From: Ears <heard+airpods>"]
     assert b"Return-Path" not in wire
-    assert argv.read_text() == "-t -i -f heard+airpods"
+    assert argv.read_text(encoding="utf-8") == "-t -i -f heard+airpods"
     assert landed(mailroot) == {}

@@ -109,10 +109,10 @@ def session_live_path(sid: str, home: Path | str | None = None) -> Path:
 def session_values(sid: str, home: Path | str | None = None) -> dict:
     """SID's `mail.json` as written (no `mail.d/`), {} when absent."""
     p = session_settings(sid, home)
-    return json.loads(p.read_text()) if p.is_file() else {}
+    return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
 
 
 def session_log(sid: str, home: Path | str | None = None) -> list[dict]:
     """SID's settings provenance, `<session dir>/log/settings.jsonl`."""
     p = session_dir(sid, home) / "log" / "settings.jsonl"
-    return [json.loads(x) for x in p.read_text().splitlines()] if p.is_file() else []
+    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines()] if p.is_file() else []

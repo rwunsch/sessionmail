@@ -100,7 +100,7 @@ def _sidecar(tmp_path, monkeypatch, session, status, updated_ms, pid=4242):
     monkeypatch.setenv(_seat.SIDECAR_DIR_ENV, str(tmp_path))
     (tmp_path / f"{pid}.json").write_text(json.dumps(
         {"sessionId": session, "status": status, "updatedAt": updated_ms,
-         "statusUpdatedAt": updated_ms, "pid": pid}))
+         "statusUpdatedAt": updated_ms, "pid": pid}), encoding="utf-8")
 
 
 def test_the_default_threshold_and_poll_are_one_second(monkeypatch):

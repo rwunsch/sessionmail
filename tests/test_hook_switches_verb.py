@@ -25,6 +25,7 @@ sweep of the REAL home runs at the end of this module.
 
 from __future__ import annotations
 
+from platform_support import MODES_NOT_ENFORCED
 import json
 import os
 from pathlib import Path
@@ -41,7 +42,7 @@ from test_mail_guard_subagent import decision
 
 SESSION = "sess-switch-verb"
 SEAT = "example+demo.worker"
-AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
+AS_ROOT = MODES_NOT_ENFORCED   # root, or a host whose modes refuse nothing
 KEYS = _settings.SWITCH_KEYS
 #: The switches "hooks" gates, and what of each stays off.
 GATED = {"ride_along": "the ride-along", "stop_nag": "the Stop nag", "birth": "the birth's box line"}
@@ -75,7 +76,7 @@ def hooks(*words: str):
 
 def audit_rows() -> list[dict]:
     p = home() / _settings.LOG_DIR / _settings.AUDIT_LOG
-    return [json.loads(line) for line in p.read_text().splitlines()] if p.exists() else []
+    return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines()] if p.exists() else []
 
 
 @pytest.fixture(autouse=True)
@@ -88,16 +89,16 @@ def person(monkeypatch, tmp_path):
     for var in ("CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID", "EMAIL", "SUDO_USER", _seat.PAGER_VAR):
         monkeypatch.delenv(var, raising=False)
     if AS_ROOT:
-        monkeypatch.setattr(os, "geteuid", lambda: 1000)
+        monkeypatch.setattr(os, "geteuid", lambda: 1000, raising=False)
     runs = tmp_path / "fake-runs"
     for name, var in (("sendmail", "SESSIONMAIL_SENDMAIL"), ("vmailbox-gen", "SESSIONMAIL_VMAILBOX_GEN")):
         fake = tmp_path / name
-        fake.write_text(FAKE)
+        fake.write_text(FAKE, encoding="utf-8")
         fake.chmod(0o755)
         monkeypatch.setenv(var, str(fake))
     monkeypatch.setenv("FAKE_RUNS", str(runs))
     yield
-    assert not runs.exists(), runs.read_text()
+    assert not runs.exists(), runs.read_text(encoding="utf-8")
 
 
 @pytest.fixture
@@ -145,7 +146,7 @@ def _shape(body) -> None:
     if body == "OLD":
         old = home() / _settings.OLD_RELATIVE
         old.parent.mkdir(parents=True, exist_ok=True)
-        old.write_text('{"hooks": true}')
+        old.write_text('{"hooks": true}', encoding="utf-8")
     elif body == "STRANDED":
         (home() / _settings.LEGACY_DIR).mkdir(parents=True)
     elif body is not None:
@@ -331,7 +332,7 @@ def test_a_value_in_place_changes_only_its_span(key):
     p = write(body)
     r = hooks(key, "on")
     assert r.exit_code == 0
-    assert p.read_text() == body.replace("false", "true")
+    assert p.read_text(encoding="utf-8") == body.replace("false", "true")
     assert f'(it said false)' in r.stdout
 
 
@@ -378,7 +379,7 @@ def test_a_switch_write_on_no_file_makes_it_from_the_template(seated):
     assert r.exit_code == 0
     assert r.stdout == (f'pager settings hooks stop_nag: off - made {P()} from the template, with '
                         "\"stop_nag\": false; each session's next hook reads it\n")
-    data = json.loads(mail_json().read_text())
+    data = json.loads(mail_json().read_text(encoding="utf-8"))
     assert data["stop_nag"] is False and data["hooks"] is False      # the template's off, untouched
     rows = audit_rows()
     assert [(r["key"], r["from"], r["to"]) for r in rows] == [("stop_nag", "missing", "off")]
@@ -388,7 +389,7 @@ def test_a_switch_write_never_adds_hooks_to_a_file_without_it():
     p = write('{"version": 1}')
     r = hooks("birth", "off")
     assert r.exit_code == 0
-    assert p.read_text() == '{"version": 1, "birth": false}'
+    assert p.read_text(encoding="utf-8") == '{"version": 1, "birth": false}'
 
 
 @pytest.mark.parametrize("value,shown", [('"no"', '"no"'), ("0", "0"), ("null", "null")])
@@ -412,7 +413,7 @@ def test_not_json_is_refused_and_never_written():
     r = hooks("mail_guard", "off")
     assert r.exit_code == 2 and r.stdout == ""
     assert r.stderr.startswith(f"pager settings hooks: refused: {P()}: not JSON: ")
-    assert p.read_text() == '{"hooks": true'
+    assert p.read_text(encoding="utf-8") == '{"hooks": true'
     assert audit_rows() == []
 
 
@@ -420,12 +421,12 @@ def test_not_json_is_refused_and_never_written():
 def test_root_and_sudo_are_refused_for_a_switch_too(how, monkeypatch):
     p = write('{"hooks": true}')
     if how == "euid":
-        monkeypatch.setattr(os, "geteuid", lambda: 0)
+        monkeypatch.setattr(os, "geteuid", lambda: 0, raising=False)
     else:
         monkeypatch.setenv("SUDO_USER", "someone")
     r = hooks("mail_guard", "off")
     assert r.exit_code == 2 and "refused" in r.stderr
-    assert p.read_text() == '{"hooks": true}'
+    assert p.read_text(encoding="utf-8") == '{"hooks": true}'
     result = _settings.set_switch("mail_guard", False)
     assert (result.refused, result.key) == (_settings.REFUSED_ROOT, "mail_guard")
 

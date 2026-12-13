@@ -53,8 +53,8 @@ def name_key(env, comment: str) -> None:
     """Rewrite the session pub's comment. The agent signs by the key blob,
     so the comment is the only thing that moves."""
     pub = Path(env["CLAUDE_SESSION_PUB"])
-    kt, kb = pub.read_text().split()[:2]
-    pub.write_text(f"{kt} {kb}" + (f" {comment}" if comment else "") + "\n")
+    kt, kb = pub.read_text(encoding="utf-8").split()[:2]
+    pub.write_text(f"{kt} {kb}" + (f" {comment}" if comment else "") + "\n", encoding="utf-8")
 
 
 def send_as(sender, env, tmp_path, frm: str, *, body=b"hello\n"):
@@ -213,7 +213,7 @@ def test_the_principal_is_the_comment_less_a_trailing_seat(sender, tmp_path):
     for comment, want in [("desk.uma seat", ("desk.uma", True)), ("desk.uma", ("desk.uma", False)),
                           ("seat", ("seat", False)), ("a seat seat", (None, False)),
                           ("", (None, False)), ("two words", (None, False))]:
-        pub.write_text("ssh-ed25519 AAAA" + (f" {comment}" if comment else "") + "\n")
+        pub.write_text("ssh-ed25519 AAAA" + (f" {comment}" if comment else "") + "\n", encoding="utf-8")
         principal, seat_shape = want
         assert sender.key_principal({"CLAUDE_SESSION_PUB": str(pub)}) == (principal, comment, seat_shape)
     assert sender.key_principal({"CLAUDE_SESSION_PUB": str(tmp_path / "gone.pub")}) == (None, "", False)
@@ -256,19 +256,19 @@ def test_both_sides_go_through_canon_addr(sender, keyed, monkeypatch):
     name_key(keyed, "proj+t-1.worker seat")
     sender.check_key_seat("Worker <proj+t-1.worker@testhost>", keyed, True, [])
     assert "proj+t-1.worker" in seen and "proj+t-1.worker@testhost" in seen, seen
-    source = Path(sender.__file__).read_text()
+    source = Path(sender.__file__).read_text(encoding="utf-8")
     assert "def local_part(" not in source and "leg2_reduction" not in source, "a second normaliser"
 
 
 # ── the sender and the receiver's --trust leg 2: where they agree, and differ ─
 
 def write_cert(registry: Path, pub: Path, agent: str) -> None:
-    kt, kb = pub.read_text().split()[:2]
+    kt, kb = pub.read_text(encoding="utf-8").split()[:2]
     h = hashlib.sha256(base64.b64decode(kb)).digest()[:16].hex()
     sid = f"{h[0:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:32]}"
     (registry / "certs").mkdir(parents=True, exist_ok=True)
     (registry / "certs" / f"{sid}.cert").write_text(
-        f"session-birth-v1\nsession-id: {sid}\npubkey: {kt} {kb}\nagent: {agent}\n")
+        f"session-birth-v1\nsession-id: {sid}\npubkey: {kt} {kb}\nagent: {agent}\n", encoding="utf-8")
 
 
 def leg2_says(sender_env, wire: bytes, tmp_path: Path, verifier, agent: str) -> str:
@@ -334,7 +334,7 @@ def test_where_the_sender_and_leg_2_disagree(sender, keyed, tmp_path, fake_sendm
 def verifier_local_part(verifier):
     """session-mail-verify runs at import, so its local_part() is lifted from
     the source text (as tests/mhs/test_named_from_readers.py does)."""
-    src = Path(verifier).read_text()
+    src = Path(verifier).read_text(encoding="utf-8")
     start = src.index("def local_part(")
     ns: dict = {}
     exec(src[start:src.index("\ndef ", start + 1)], ns)
@@ -430,7 +430,7 @@ def test_the_json_door_refuses_with_kind_identity(real_child, keyholder, monkeyp
     keyholder("keyseat.alpha seat")
     monkeypatch.setenv(VAR, "1")
     body = Path(os.environ["HOME"]) / "body.md"
-    body.write_text("dear beta\n")
+    body.write_text("dear beta\n", encoding="utf-8")
     r, said = json_send("beta", "-s", "the point", "-f", str(body), "--json")
     assert r.exit_code == EX_REFUSED
     assert said["sent"] == "no" and said["kind"] == "identity"

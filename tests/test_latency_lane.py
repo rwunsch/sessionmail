@@ -99,13 +99,13 @@ def lane_faults(source: str) -> list[str]:
 # ── the gates ───────────────────────────────────────────────────────────────
 
 def test_no_latency_bound_in_test_pager_listen_runs_in_the_default_lane():
-    assert lane_faults(LISTEN.read_text()) == []
+    assert lane_faults(LISTEN.read_text(encoding="utf-8")) == []
 
 
 def test_the_lane_is_not_empty_and_holds_both_named_reds():
     """The two reds of a full-suite run of 637888d under load are in the lane,
     bound and all."""
-    lane = {n for n, fn in _tests_of(LISTEN.read_text()).items() if marked(fn)}
+    lane = {n for n, fn in _tests_of(LISTEN.read_text(encoding="utf-8")).items() if marked(fn)}
     assert {
         "test_nobody_scooped_so_it_pages_at_the_crossing_and_moves_nothing_latency",
         "test_age_is_the_delivery_so_a_stale_message_linked_now_pages_at_once_latency",
@@ -133,7 +133,7 @@ def test_the_default_run_leaves_the_lane_out():
 
 
 def test_make_test_latency_runs_the_lane_and_only_the_lane():
-    makefile = (ROOT / "Makefile").read_text()
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
     recipe = makefile.split("\ntest-latency:\n", 1)[1].split("\n\n", 1)[0]
     assert f"pytest -q -m {MARK}" in recipe
     assert "test-latency" in makefile.split(".PHONY:", 1)[1].splitlines()[0]

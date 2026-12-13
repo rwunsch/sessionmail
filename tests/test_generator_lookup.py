@@ -39,7 +39,7 @@ exit 0
 
 def fake(path: Path, name: str, executable: bool = True) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(FAKE.format(name=name))
+    path.write_text(FAKE.format(name=name), encoding="utf-8")
     path.chmod(0o755 if executable else 0o644)
     return path
 
@@ -174,7 +174,7 @@ PORT = [sys.executable, "-m", "sessionmail._vmailbox_gen"]
 
 def _bash_script(path: Path, executable: bool = True) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("#!/usr/bin/env bash\necho bash\n")
+    path.write_text("#!/usr/bin/env bash\necho bash\n", encoding="utf-8")
     path.chmod(0o755 if executable else 0o644)
     return path
 
@@ -191,7 +191,7 @@ def test_a_bash_generator_on_a_host_without_bash_runs_as_the_port(tmp_path, monk
 
 def test_a_bash_generator_whose_named_bash_is_missing_runs_as_the_port(tmp_path):
     gen = tmp_path / "vmailbox-gen"
-    gen.write_text(f"#!{tmp_path}/no/bash\necho bash\n")
+    gen.write_text(f"#!{tmp_path}/no/bash\necho bash\n", encoding="utf-8")
     gen.chmod(0o755)
     env = {"PATH": os.environ.get("PATH", "")}
     assert _generator.argv(str(gen), ["--print"], env) == [*PORT, "--print"]
@@ -213,7 +213,7 @@ def test_on_windows_a_bash_generator_always_runs_as_the_port(tmp_path, monkeypat
 
 def test_a_generator_that_is_not_bash_keeps_its_own_way(tmp_path):
     gen = tmp_path / "vmailbox-gen"
-    gen.write_text("#!/bin/sh\nexit 0\n")
+    gen.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     gen.chmod(0o755)
     assert _generator.argv(str(gen), ["--print"], {"PATH": str(tmp_path)}) == [str(gen), "--print"]
 

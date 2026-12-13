@@ -17,9 +17,9 @@ a scratch kit profile baked in: the check reads notmuch with THAT config.
 
 from __future__ import annotations
 
+from platform_support import home_of_user, user_name
 import json
 import os
-import pwd
 import re
 import subprocess
 import sys
@@ -37,7 +37,7 @@ DOCS = ROOT / "docs" / "postfix-configuration.md"
 DOMAINS = "host-a, host-a.example.ts.net"
 #: The pipe runs notmuch as the service's user=, so a service whose user is
 #: not the one running the check is a gap. The fixtures name the runner.
-ME, MY_HOME = pwd.getpwuid(os.getuid()).pw_name, pwd.getpwuid(os.getuid()).pw_dir
+ME, MY_HOME = user_name(), str(home_of_user())
 VIRTUAL_SVC = "virtual   unix  -       n       n       -       -       virtual"
 WRAPPER_SVC = ("nminsert  unix  -       n       n       -       -       pipe "
                f"flags=DORhu user={ME} argv=/opt/sessionmail/postfix/nm-deliver ${{recipient}}")
@@ -95,7 +95,7 @@ sys.exit(64)
 
 def shim(path: Path, body: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"#!{sys.executable}\n{body}")
+    path.write_text(f"#!{sys.executable}\n{body}", encoding="utf-8")
     path.chmod(0o755)
     return path
 
@@ -121,7 +121,7 @@ class Host:
         # The wrapper as `message setup` installs it, its kit profile baked in.
         self.kit_config = tmp / "kit" / "notmuch" / "sessionkit" / "config"
         self.kit_config.parent.mkdir(parents=True)
-        self.kit_config.write_text(f"[database]\npath={self.base}\n")
+        self.kit_config.write_text(f"[database]\npath={self.base}\n", encoding="utf-8")
         self.wrapper = tmp / "postfix-agents" / "nm-deliver"
         self.wrapper.parent.mkdir()
         self.wrapper.write_bytes(_setup.render_nm_deliver(self.kit_config))
@@ -135,7 +135,7 @@ class Host:
                                                    NOTMUCH.format(cfg=c, env_log=str(self.env_log))))}
 
     def link_hook(self) -> None:
-        self.hook.write_text("#!/bin/sh\n")
+        self.hook.write_text("#!/bin/sh\n", encoding="utf-8")
         self.hook.chmod(0o755)
 
     def installed(self, svc: str) -> str:
@@ -158,7 +158,7 @@ class Host:
         self.link_hook()
 
     def run(self, *args: str) -> subprocess.CompletedProcess:
-        self.cfg_path.write_text(json.dumps(self.cfg))
+        self.cfg_path.write_text(json.dumps(self.cfg), encoding="utf-8")
         return subprocess.run([str(CHECK), *args], capture_output=True, text=True,
                               env=self.env, timeout=60)
 
@@ -307,7 +307,7 @@ def test_a_table_domain_list_beside_transport_maps_is_a_gap(tmp_path):
 
 
 def notmuch_envs(host: "Host") -> list[dict]:
-    envs = [json.loads(line) for line in host.env_log.read_text().splitlines()]
+    envs = [json.loads(line) for line in host.env_log.read_text(encoding="utf-8").splitlines()]
     assert envs, "notmuch was never asked"
     return envs
 
@@ -379,7 +379,7 @@ def test_a_profile_that_is_not_deliverys_config_is_a_gap(tmp_path):
     host.insert_by_transport()
     assert gaps(host.run("--profile", str(host.kit_config))) == []
     other = tmp_path / "other-config"
-    other.write_text("")
+    other.write_text("", encoding="utf-8")
     (gap,) = gaps(host.run("--profile", str(other)))
     assert f"delivery's notmuch config is {host.kit_config}" in gap
     assert f"`message` reads {other} (--profile)" in gap
@@ -407,7 +407,7 @@ def write_files(box: Path, names: list[str]) -> None:
     (box / "cur").mkdir()
     for i, name in enumerate(names):
         f = box / "new" / name
-        f.write_text("x")
+        f.write_text("x", encoding="utf-8")
         os.utime(f, (1_908_540_800 + i, 1_908_540_800 + i))
 
 
@@ -473,7 +473,7 @@ def test_it_writes_nothing(tmp_path):
 
 
 def documented_block() -> str:
-    text = DOCS.read_text()
+    text = DOCS.read_text(encoding="utf-8")
     m = re.search(r"## Index at delivery \(opt-in\).*?```text\n(.*?)```", text, re.S)
     assert m, "docs/postfix-configuration.md has no 'Index at delivery (opt-in)' text block"
     return m.group(1)
@@ -518,13 +518,13 @@ SHIPPED = [ROOT / "src" / "sessionmail" / "postfix" / "nm-deliver", CHECK,
 
 @pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.name)
 def test_no_real_names_in_the_new_files(path):
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     for pat in BANNED:
         assert not re.search(pat, text, re.I), f"{path.name}: {pat}"
 
 
 def test_no_real_names_in_the_index_at_delivery_section():
-    text = DOCS.read_text()
+    text = DOCS.read_text(encoding="utf-8")
     m = re.search(r"## Index at delivery \(opt-in\)(.*?)(?=\n## |\Z)", text, re.S)
     assert m
     for pat in BANNED:

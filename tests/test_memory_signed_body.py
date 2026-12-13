@@ -363,7 +363,7 @@ def test_a_named_verifier_reads_the_leaf_of_the_file(tmp_path, pid, py):
     home = tmp_path / "home"
     R.make_home(home, mails)
     stub = tmp_path / "stub-verify"
-    stub.write_text(R.YES_VERIFIER)
+    stub.write_text(R.YES_VERIFIER, encoding="utf-8")
     stub.chmod(0o755)
     tree = R.Tree(tmp_path / "t")
     env = R.env_for(home, py, SESSION_MAIL_VERIFY=str(stub))

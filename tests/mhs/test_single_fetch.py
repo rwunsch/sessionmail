@@ -65,7 +65,7 @@ STUB = textwrap.dedent('''\
 def _msg(tmp, mid, subject, ts, body=None):
     fn = tmp / ("%s.eml" % mid.split("@")[0])
     fn.write_text("From: tst@host\nTo: tst@host\nSubject: %s\nMessage-ID: <%s>\n\n%s\n"
-                  % (subject, mid, body or ""))
+                  % (subject, mid, body or ""), encoding="utf-8")
     m = {"id": mid, "match": True, "excluded": False, "filename": [str(fn)],
          "timestamp": ts, "date_relative": "", "tags": [], "crypto": {},
          "headers": {"Subject": subject, "From": "tst@host", "To": "tst@host",
@@ -86,11 +86,11 @@ def env(tmp_path):
             [_msg(tmp_path, "letter@fixture", "10 letter", 6, LETTER), []],
         ]],
     ]]]
-    (tmp_path / "thread.json").write_text(json.dumps(thread))
+    (tmp_path / "thread.json").write_text(json.dumps(thread), encoding="utf-8")
     bindir = tmp_path / "bin"
     bindir.mkdir()
     stub = bindir / "notmuch"
-    stub.write_text(STUB % {"python": sys.executable})
+    stub.write_text(STUB % {"python": sys.executable}, encoding="utf-8")
     stub.chmod(0o755)
     e = {k: v for k, v in os.environ.items() if k not in ("SESSION_AGENT", "CLAUDE_SESSION_ID")}
     e.update(PATH="%s:%s" % (bindir, e.get("PATH", "")), HOME=str(tmp_path),
@@ -106,7 +106,7 @@ def run(env, *args):
         log.unlink()
     p = subprocess.run([sys.executable, MHS, *args], env=e, capture_output=True, text=True, timeout=60)
     assert p.returncode == 0, p.stdout + p.stderr
-    calls = [json.loads(l) for l in log.read_text().splitlines()] if log.exists() else []
+    calls = [json.loads(l) for l in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
     # The root-thread fetches: every `show` but the priming one (--entire-thread=false).
     shows = [c for c in calls if c[0] == "show" and "--entire-thread=false" not in c]
     return p.stdout, shows

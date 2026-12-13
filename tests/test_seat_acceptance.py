@@ -80,7 +80,7 @@ class Seat:
         assert "NOT blessed" in out
 
     def run_agent(self):
-        self.log = open(self.tmp / "seat-agent.log", "w+")
+        self.log = open(self.tmp / "seat-agent.log", "w+", encoding="utf-8")
         self.agent = subprocess.Popen(
             [*AGENT, self.address], stdout=self.log, stderr=self.log,
             env={"PATH": f"{ssh_dir()}:/usr/bin:/bin", "HOME": str(self.tmp),
@@ -112,7 +112,7 @@ class Seat:
     def send(self, as_address: str, must_sign: bool = True) -> tuple[int, str, bytes | None]:
         self.wire.unlink(missing_ok=True)
         body = self.tmp / "body.md"
-        body.write_text(f"from {as_address}, a seat with no Claude session\n")
+        body.write_text(f"from {as_address}, a seat with no Claude session\n", encoding="utf-8")
         adapter = {
             "PATH": f"{self.bin}:{ssh_dir()}:/usr/bin:/bin",   # no postmap: no live maps read
             "HOME": str(self.tmp),
@@ -161,8 +161,8 @@ class Seat:
         key = self.tmp / "bless-key"
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", BLESS_PRINCIPAL,
                         "-f", str(key)], check=True)
-        pub = " ".join(Path(f"{key}.pub").read_text().split()[:2])
-        with open(self.reg / "allowed_signers", "a") as f:
+        pub = " ".join(Path(f"{key}.pub").read_text(encoding="utf-8").split()[:2])
+        with open(self.reg / "allowed_signers", "a", encoding="utf-8") as f:
             f.write(f'{BLESS_PRINCIPAL} namespaces="{BLESS_NS}" {pub}\n')
         cert = self.reg / "certs" / f"{self.sid()}.cert"
         copy = self.tmp / "bless-input"
@@ -173,9 +173,9 @@ class Seat:
 
     def alter_cert(self):
         cert = self.reg / "certs" / f"{self.sid()}.cert"
-        text = cert.read_text()
+        text = cert.read_text(encoding="utf-8")
         assert "\nmachine: " in text
-        cert.write_text(text.replace("\nmachine: ", "\nmachine: elsewhere-"))
+        cert.write_text(text.replace("\nmachine: ", "\nmachine: elsewhere-"), encoding="utf-8")
 
 
 @pytest.fixture

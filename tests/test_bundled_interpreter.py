@@ -114,7 +114,7 @@ def _run_list(tmp_path: Path, env: dict[str, str]) -> tuple[list[str], str]:
     ~/.reader/wake.toml, which session-mail-run parses with `tomllib`."""
     home = Path(env["HOME"])
     (home / f".{AGENT}").mkdir(parents=True, exist_ok=True)
-    (home / f".{AGENT}" / "wake.toml").write_text(WAKE_TOML)
+    (home / f".{AGENT}" / "wake.toml").write_text(WAKE_TOML, encoding="utf-8")
     return ["memory", "run", "/BOOT/WAKE", "--list"], "echo hello-from-wake-toml"
 
 
@@ -136,7 +136,7 @@ def _wake(tmp_path: Path, env: dict[str, str]) -> tuple[list[str], str]:
 def _verify(tmp_path: Path, env: dict[str, str]) -> tuple[list[str], str]:
     """`message verify FILE` on an unsigned mail: exit 2, from the verifier."""
     mail = tmp_path / "unsigned.eml"
-    mail.write_text(UNSIGNED)
+    mail.write_text(UNSIGNED, encoding="utf-8")
     return ["message", "verify", str(mail)], "no X-Session-Signature header"
 
 
@@ -172,14 +172,14 @@ def test_each_verb_runs_on_the_package_interpreter_not_path_python3(tmp_path, na
     """A `python3` first on PATH that cannot run the scripts (here a stub that
     exits 97; on a clean Mac, the system 3.9) must not be reached at all."""
     p, marker, want_rc, want_out = _go(tmp_path, "stub", name)
-    called = marker.read_text() if marker.exists() else ""
+    called = marker.read_text(encoding="utf-8") if marker.exists() else ""
     assert not called, f"PATH python3 was run:\n{called}\n--- stdout\n{p.stdout}\n--- stderr\n{p.stderr}"
     assert p.returncode == want_rc, p.stdout + p.stderr
     assert want_out in p.stdout + p.stderr, p.stdout + p.stderr
 
 
 def _called(marker: Path) -> str:
-    return marker.read_text() if marker.exists() else ""
+    return marker.read_text(encoding="utf-8") if marker.exists() else ""
 
 
 def test_a_stale_inherited_value_is_overwritten_not_used(tmp_path):
@@ -202,7 +202,7 @@ def test_a_named_interpreter_that_is_not_there_fails_loudly(tmp_path):
     env, marker = _rig(tmp_path, "stub")
     env[_mhs.PYTHON_VAR] = str(tmp_path / "gone" / "python3")
     mail = tmp_path / "unsigned.eml"
-    mail.write_text(UNSIGNED)
+    mail.write_text(UNSIGNED, encoding="utf-8")
     p = subprocess.run([os.path.join(_mhs.MHS_DIR, "session-mail-verify"), str(mail)],
                        capture_output=True, text=True, env=env, timeout=60)
     assert p.returncode in (126, 127), (p.returncode, p.stderr)
@@ -217,7 +217,7 @@ def test_the_users_items_never_see_the_variable(tmp_path):
     home = Path(env["HOME"])
     (home / f".{AGENT}").mkdir(parents=True, exist_ok=True)
     (home / f".{AGENT}" / "wake.toml").write_text(
-        '[section.probe]\norder = 10\ncommand = "echo probe=${SESSIONMAIL_PYTHON-unset}"\n')
+        '[section.probe]\norder = 10\ncommand = "echo probe=${SESSIONMAIL_PYTHON-unset}"\n', encoding="utf-8")
     env["SESSIONMAIL_MEMORY_RUN"] = "1"
     p = subprocess.run([sys.executable, "-m", "sessionmail.memory", "run", "/BOOT/WAKE"],
                        capture_output=True, text=True, env=env, timeout=60)
@@ -329,7 +329,7 @@ def test_no_source_starts_a_python_mhs_script_by_its_shebang():
     scripts = _python_scripts()
     bad = []
     for path in _sources():
-        tree = ast.parse(path.read_text(), filename=str(path))
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         names = set()
         for node in ast.walk(tree):     # names bound to a script's path
             if isinstance(node, ast.Assign) and _mentions(node.value, scripts, set()):
@@ -373,7 +373,7 @@ def test_no_bash_script_runs_python_by_its_bare_name():
     scripts = _python_scripts()
     bad = []
     for name in sorted(_bash_scripts()):
-        for n, line in enumerate((MHS / name).read_text().splitlines(), 1):
+        for n, line in enumerate((MHS / name).read_text(encoding="utf-8").splitlines(), 1):
             code = line.split("#", 1)[0] if not line.lstrip().startswith("#") else ""
             if re.search(r"\bexec\b", code) and any(s in code for s in scripts) \
                     and '${SESSIONMAIL_PYTHON:+"$SESSIONMAIL_PYTHON"}' not in code:

@@ -56,13 +56,13 @@ class Rig:
         self.key = d / "key"
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(self.key)],
                        check=True)
-        kt, kb = (d / "key.pub").read_text().split()[:2]
+        kt, kb = (d / "key.pub").read_text(encoding="utf-8").split()[:2]
         h = hashlib.sha256(base64.b64decode(kb)).digest()[:16].hex()
         sid = f"{h[0:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:32]}"
         self.registry = d / "registry"
         (self.registry / "certs").mkdir(parents=True)
         (self.registry / "certs" / f"{sid}.cert").write_text(
-            f"session-birth-v1\nsession-id: {sid}\npubkey: {kt} {kb}\nagent: alice\n")
+            f"session-birth-v1\nsession-id: {sid}\npubkey: {kt} {kb}\nagent: alice\n", encoding="utf-8")
         self.n = 0
 
     def sign(self, raw: bytes) -> bytes:
@@ -496,7 +496,7 @@ def test_digests_and_leaf_canon_are_byte_identical_and_never_call_the_check(monk
         raise AssertionError("digests() must not call mime_defects()")
 
     monkeypatch.setattr(_sig, "mime_defects", boom)
-    manifest = json.loads((GOLDEN / "vectors.json").read_text())["vectors"]
+    manifest = json.loads((GOLDEN / "vectors.json").read_text(encoding="utf-8"))["vectors"]
     for name, v in manifest.items():
         assert _sig.digests((GOLDEN / f"{name}.eml").read_bytes()) == v["p"]
 
@@ -506,9 +506,9 @@ def test_a_traceback_in_the_check_fails_closed(rig, tmp_path):
     lone = tmp_path / "mhs"
     lone.mkdir()
     shutil.copy(VERIFIER, lone / "session-mail-verify")
-    sig = Path(inspect.getsourcefile(_sig)).read_text()
+    sig = Path(inspect.getsourcefile(_sig)).read_text(encoding="utf-8")
     (tmp_path / "_sig.py").write_text(
-        sig + "\n\ndef mime_defects(raw):\n    raise RuntimeError('broken')\n")
+        sig + "\n\ndef mime_defects(raw):\n    raise RuntimeError('broken')\n", encoding="utf-8")
     raw = rig.sign(sent())
     done = rig.run(raw, "python3", "--trust", verifier=lone / "session-mail-verify")
     assert (done.returncode, done.stdout.strip().splitlines()[-1]) == (1, FAIL)

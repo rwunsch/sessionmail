@@ -43,7 +43,7 @@ def subscribe(home: Path, folder: str, stored: str) -> None:
         return
     f = home / folder / "subscriptions" / stored
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text("added by a test\n")
+    f.write_text("added by a test\n", encoding="utf-8")
 
 
 @pytest.fixture
@@ -86,7 +86,7 @@ def fleet(root):
     mkbox(root / "ivan", 100)
     mkbox(root / "atomnote", 200)
     (root / "acmecorp").mkdir()
-    (root / "acmecorp" / ".tm-store").write_text("")
+    (root / "acmecorp" / ".tm-store").write_text("", encoding="utf-8")
     mkbox(root / "acmecorp", 300)                       # the store box itself
     mkbox(root / "acmecorp" / "sessionmail", 400)
     (root / "acmecorp" / "notaproject").mkdir()         # no maildir: no box
@@ -145,7 +145,7 @@ def test_each_row_names_who_else_receives_its_mail(fleet, home):
     subscribe(home, "seats/ivan", "ivan+kaizen")              # only the tag
     subscribe(home, "seats/eve", "nosuchbox")                 # resolves nowhere
     subscribe(home, "seats/eve", "old-query")                 # an old saved query
-    (home / "seats/eve/subscriptions/old-query").write_text("query: tag:x\n")
+    (home / "seats/eve/subscriptions/old-query").write_text("query: tag:x\n", encoding="utf-8")
     by_name = {line.split()[1]: line for line in rows(box_list().stdout)}
     assert by_name["atomnote"].endswith("<- ivan; 5a1d0c3e"), by_name
     assert DEAD[:8] not in by_name["atomnote"]

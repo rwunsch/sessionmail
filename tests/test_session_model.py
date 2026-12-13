@@ -56,7 +56,7 @@ def transcript(config: Path, sid: str, records: list[dict],
     d = config / "projects" / slug
     d.mkdir(parents=True, exist_ok=True)
     p = d / f"{sid}.jsonl"
-    p.write_text("".join(json.dumps(r) + "\n" for r in records))
+    p.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
     return p
 
 
@@ -242,7 +242,7 @@ def test_session_model_is_a_claim_header():
 # ── back-compatible: mail signed before this change ──────────────────────────
 
 def _vectors() -> list[str]:
-    return sorted(json.loads((VECTORS / "vectors.json").read_text())["vectors"])
+    return sorted(json.loads((VECTORS / "vectors.json").read_text(encoding="utf-8"))["vectors"])
 
 
 @pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="ssh-keygen not on this machine")
@@ -252,7 +252,7 @@ def test_a_vector_signed_before_this_change_still_verifies(tmp_path, verifier, n
     assert b"session-model" not in raw.lower()
     h = _sig.parse_v2(_sig.parse_header(_sig.signature_value(raw)))[1]
     assert _sig.below_floor(raw, h) == []
-    origin = json.loads((VECTORS / "vectors.json").read_text())["vectors"][name]["origin"]
+    origin = json.loads((VECTORS / "vectors.json").read_text(encoding="utf-8"))["vectors"][name]["origin"]
     done = verify(verifier, tmp_path, raw, origin=origin)
     assert done.returncode == 0, done.stdout + done.stderr
     added = _sig.insert_header(raw, "Session-Model: claude-opus-5-5")

@@ -22,9 +22,9 @@ post-new command) is off in that config.
 
 from __future__ import annotations
 
+from platform_support import home_of_user
 import json
 import os
-import pwd
 import re
 import shutil
 import subprocess
@@ -41,7 +41,7 @@ WRAPPER = ROOT / "src" / "sessionmail" / "postfix" / "nm-deliver"
 HOOK = ROOT / "src" / "sessionmail" / "notmuch" / "post-new"
 PIPE_PATH = "/usr/bin:/bin"
 #: The hook's fallback list, read from the hook: the wrapper's pick list too.
-NOTMUCH_PATHS = re.search(r'^NOTMUCH_PATHS="([^"]+)"$', HOOK.read_text(), re.M).group(1).split()
+NOTMUCH_PATHS = re.search(r'^NOTMUCH_PATHS="([^"]+)"$', HOOK.read_text(encoding="utf-8"), re.M).group(1).split()
 #: The notmuch the hook finds under pipe(8)'s PATH (SM-796): notmuch on that
 #: PATH, else the list's first runnable (the wrapper's first pick).
 NOTMUCH = shutil.which("notmuch", path=PIPE_PATH) or next(
@@ -56,7 +56,7 @@ needs_notmuch = pytest.mark.skipif(not os.access(NOTMUCH, os.X_OK),
 
 def shim(path: Path, body: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"#!{sys.executable}\n{body}")
+    path.write_text(f"#!{sys.executable}\n{body}", encoding="utf-8")
     path.chmod(0o755)
     return path
 
@@ -144,7 +144,7 @@ class Host:
                     "NM_DELIVER_POSTMAP": str(self.postmap)}
 
     def save(self) -> None:
-        self.cfg_path.write_text(json.dumps(self.cfg))
+        self.cfg_path.write_text(json.dumps(self.cfg), encoding="utf-8")
 
     def row(self, key: str, value: str) -> None:
         """A vmailbox row, keyed like the generator's: `alpha@host-a` -> `agents/alpha/`."""
@@ -160,7 +160,7 @@ class Host:
     def calls(self) -> list[dict]:
         if not self.record.exists():
             return []
-        return [json.loads(line) for line in self.record.read_text().splitlines()]
+        return [json.loads(line) for line in self.record.read_text(encoding="utf-8").splitlines()]
 
     def deliver(self, *argv: str, msgid: str = "m1@example.invalid", extra: dict | None = None,
                 timeout: float = 60, wrapper: Path = WRAPPER) -> subprocess.CompletedProcess:
@@ -201,7 +201,7 @@ class Db(Host):
         self.config.write_text(
             f"[database]\npath={path}\nhook_dir={hooks}\n"
             "[user]\nname=t\nprimary_email=t@example.invalid\n"
-            f"[new]\ntags={tags}\n")
+            f"[new]\ntags={tags}\n", encoding="utf-8")
         self.env.update({"NOTMUCH_CONFIG": str(self.config), "XDG_CONFIG_HOME": str(tmp / "xdg")})
         self.row("alpha@host-a", "agents/alpha/")
         self.row("proj@host-a", "agents/store/proj/")
@@ -330,7 +330,7 @@ def test_the_insert_it_runs_and_the_environment_it_builds(tmp_path):
     assert run.returncode == 0, run.stdout + run.stderr
     (call,) = host.calls()
     assert call["argv"] == ["insert", "--keep", "--create-folder", "--folder=agents/alpha"]
-    home = pwd.getpwuid(os.getuid()).pw_dir
+    home = str(home_of_user())
     assert call["home"] == home
     assert os.path.realpath(call["cwd"]) == os.path.realpath(home)
     assert "body of env@example.invalid" in call["stdin"]
@@ -366,7 +366,7 @@ def test_the_lookup_order_is_virtual_8s(tmp_path):
     host.row("@host-a", "agents/catchall/")
     run = host.deliver("alpha+x@host-a")
     assert run.returncode == 0, run.stdout
-    assert host.lookups.read_text().split() == ["alpha+x@host-a", "alpha@host-a", "@host-a"]
+    assert host.lookups.read_text(encoding="utf-8").split() == ["alpha+x@host-a", "alpha@host-a", "@host-a"]
     assert host.calls()[-1]["argv"][-1] == "--folder=agents/catchall"
     host.row("alpha+x@host-a", "agents/exact/")
     host.deliver("alpha+x@host-a")
@@ -468,7 +468,7 @@ def test_an_empty_maps_parameter_defers(tmp_path):
 
 def test_it_ships_executable_and_is_posix_sh():
     assert os.access(WRAPPER, os.X_OK)
-    assert WRAPPER.read_text().startswith("#!/bin/sh\n")
+    assert WRAPPER.read_text(encoding="utf-8").startswith("#!/bin/sh\n")
     assert subprocess.run(["/bin/sh", "-n", str(WRAPPER)]).returncode == 0
 
 
@@ -482,7 +482,7 @@ def test_the_package_copy_bakes_nothing_and_exports_nothing(tmp_path):
     host): it must not export, defer or fail on the new line. Its one marked
     line is empty, and a caller's NOTMUCH_CONFIG (a test seam only: pipe(8)
     passes none) still reaches notmuch untouched, as before."""
-    lines = WRAPPER.read_text().splitlines()
+    lines = WRAPPER.read_text(encoding="utf-8").splitlines()
     assert lines.count("KIT_NOTMUCH_CONFIG=") == 1
     assert not [ln for ln in lines if ln.startswith("KIT_NOTMUCH_CONFIG=") and ln != "KIT_NOTMUCH_CONFIG="]
     host = Host(tmp_path)
@@ -505,7 +505,7 @@ def test_the_installed_copy_exports_the_baked_config(tmp_path):
     host.row("alpha@host-a", "agents/alpha/")
     config = tmp_path / "kit" / "config"
     config.parent.mkdir()
-    config.write_text("")
+    config.write_text("", encoding="utf-8")
     wrapper = host.install(config)
     for extra in ({}, {"NOTMUCH_CONFIG": str(tmp_path / "callers-config")}):
         run = host.deliver("alpha@host-a", extra=extra, wrapper=wrapper)
@@ -513,7 +513,7 @@ def test_the_installed_copy_exports_the_baked_config(tmp_path):
         call = host.calls()[-1]
         assert call["config"] == str(config)
         assert call["argv"] == ["insert", "--keep", "--create-folder", "--folder=agents/alpha"]
-        assert call["home"] == pwd.getpwuid(os.getuid()).pw_dir
+        assert call["home"] == str(home_of_user())
 
 
 def test_an_installed_copy_whose_config_is_gone_defers(tmp_path):
@@ -529,7 +529,7 @@ def test_an_installed_copy_whose_config_is_gone_defers(tmp_path):
 
 def test_the_installed_copy_differs_from_the_package_by_one_line(tmp_path):
     config = tmp_path / "kit" / "config"
-    package = WRAPPER.read_text().split("\n")
+    package = WRAPPER.read_text(encoding="utf-8").split("\n")
     installed = _setup.render_nm_deliver(config).decode().split("\n")
     assert len(package) == len(installed)
     diff = [(a, b) for a, b in zip(package, installed) if a != b]

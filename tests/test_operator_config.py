@@ -18,9 +18,9 @@ database's home (the conftest seam `_operator.settings_home`):
 
 from __future__ import annotations
 
+from platform_support import IS_ROOT, MODES_NOT_ENFORCED, home_of_user, posix_accounts, user_name
 import json
 import os
-import pwd
 import re
 from dataclasses import replace
 from pathlib import Path
@@ -152,7 +152,7 @@ def test_the_real_home_is_the_password_databases_not_home(monkeypatch, tmp_path)
     read: only the path is compared."""
     monkeypatch.setenv("HOME", str(tmp_path / "planted"))
     monkeypatch.setenv("SESSIONMAIL_HOME", str(tmp_path / "planted-sm"))
-    assert REAL_SETTINGS_HOME() == Path(pwd.getpwuid(os.getuid()).pw_dir)
+    assert REAL_SETTINGS_HOME() == Path(str(home_of_user()))
     assert REAL_SETTINGS_HOME() != tmp_path / "planted"
 
 
@@ -284,14 +284,14 @@ def _drop_in(text: str, name: str = "50-test.json") -> Path:
     """TEXT as a drop-in, `session.d/NAME`, in the sandboxed host layer."""
     path = _tool_dir() / "session.d" / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     return path
 
 
 def _template(text: str) -> Path:
     path = _tool_dir() / "session.template.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     return path
 
 
@@ -358,7 +358,7 @@ def test_a_bad_drop_in_over_no_block_is_never_the_default(stranger, text):
     assert _operator.read().default is None, text
 
 
-@pytest.mark.skipif(os.getuid() == 0, reason="root reads a chmod 000 file")
+@pytest.mark.skipif(MODES_NOT_ENFORCED, reason="root reads a chmod 000 file; Windows has no modes")
 def test_an_unreadable_file_is_nothing_and_never_the_default(stranger):
     """Test 3: a present file that cannot be read is NOTHING with the
     reason, never the default (FAIL SAFE: a bad file only removes)."""
@@ -418,10 +418,10 @@ def test_the_real_account_name_is_the_password_databases(monkeypatch):
     case-folded, whatever `$USER` and `$LOGNAME` say."""
     monkeypatch.setenv("USER", "sessionmail+super")
     monkeypatch.setenv("LOGNAME", "sessionmail+super")
-    if os.getuid() == 0:
+    if IS_ROOT:
         assert REAL_ACCOUNT_NAME() is None
         return
-    want = pwd.getpwuid(os.getuid()).pw_name.casefold()
+    want = user_name().casefold()
     got = REAL_ACCOUNT_NAME()
     assert got == want or (got is None and _operator._safe_name(want) is None)
 
@@ -460,6 +460,7 @@ class _Entry:
         self.pw_name = name
 
 
+@posix_accounts
 @pytest.mark.parametrize("name", ["a b", "x+y", "a@b", "", "-x-"])
 def test_an_unsafe_name_from_the_seam_is_no_default(stranger, monkeypatch, name):
     """Test 7: a name that is not a safe local part is no default, from a
@@ -472,6 +473,7 @@ def test_an_unsafe_name_from_the_seam_is_no_default(stranger, monkeypatch, name)
     assert REAL_ACCOUNT_NAME() is None
 
 
+@posix_accounts
 def test_no_pwd_entry_or_root_is_no_default(stranger, monkeypatch):
     """Test 7: no password-database entry (KeyError) and uid 0 (`root`
     installed nothing as a person) give no default. Nothing is guessed."""
@@ -492,6 +494,7 @@ def test_no_pwd_entry_or_root_is_no_default(stranger, monkeypatch):
     assert _operator.read() == _operator.NOTHING
 
 
+@posix_accounts
 def test_the_account_name_is_case_folded(monkeypatch):
     """Test 7's other side: a safe name is taken, case-folded."""
     monkeypatch.setattr(_operator.os, "getuid", lambda: 501)
@@ -565,7 +568,7 @@ def test_a_bad_files_refusal_shows_the_settings_home_as_tilde(fleet, monkeypatch
     must not reach the words, through `read()` or through the gate."""
     path = stranger(BAD_FILES[why])
     if why == "unreadable":
-        if os.geteuid() == 0:
+        if IS_ROOT:
             pytest.skip("root reads a mode-000 file")
         path.chmod(0)
     home = str(_operator.settings_home())

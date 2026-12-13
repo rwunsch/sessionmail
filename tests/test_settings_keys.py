@@ -99,7 +99,7 @@ def template_file(data: dict | None) -> Path:
             p.unlink()
         return p
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(data) + "\n")
+    p.write_text(json.dumps(data) + "\n", encoding="utf-8")
     return p
 
 
@@ -291,7 +291,7 @@ def test_an_unreadable_file_says_why_and_a_variable_never_reads_it(no_vars):
     # a set variable wins without the file being read at all (design D4)
     got = _settings.setting("sendmail", {"SESSIONMAIL_SENDMAIL": "drop"})
     assert (got.value, got.source, got.why) == ("drop", "variable", "")
-    assert p.read_text() == "{not json\n"
+    assert p.read_text(encoding="utf-8") == "{not json\n"
 
 
 def test_an_unknown_key_is_refused_by_name():
@@ -358,7 +358,7 @@ def other_layers(value) -> list[Path]:
     paths = [seat / "mail.json", session / "mail.json", session / "mail.d" / "50-env.json"]
     for p in paths:
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps({"sendmail": value}) + "\n")
+        p.write_text(json.dumps({"sendmail": value}) + "\n", encoding="utf-8")
     return paths
 
 

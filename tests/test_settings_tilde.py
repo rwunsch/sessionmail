@@ -57,7 +57,7 @@ def homes(tmp_path, monkeypatch):
 def _mail_json(under: Path, data: dict) -> Path:
     p = under / ".sessionkit" / "mail" / "settings" / "mail.json"
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(data) + "\n")
+    p.write_text(json.dumps(data) + "\n", encoding="utf-8")
     return p
 
 
@@ -155,7 +155,7 @@ def test_a_frozen_key_is_read_under_HOME_and_not_under_the_settings_home(homes, 
 # ── the doc ──────────────────────────────────────────────────────────────────
 
 def _doc() -> str:
-    return DOC.read_text()
+    return DOC.read_text(encoding="utf-8")
 
 
 def _table_rows() -> dict[str, str]:

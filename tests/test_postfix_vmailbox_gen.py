@@ -102,12 +102,12 @@ def mail_root(tmp_path: Path) -> Path:
     _maildir(agents / "foreman.sm-74")       # a plain flat box
     _maildir(agents / "Worker.SM-74")        # folded + stripped -> worker.sm-74
     (agents / ".notmuch").mkdir()            # hidden -> skipped
-    (agents / "README.txt").write_text("not a box\n")   # a file -> skipped
+    (agents / "README.txt").write_text("not a box\n", encoding="utf-8")   # a file -> skipped
 
     # A store dir WITHOUT the triad: a path component only, never a box.
     tmstore = agents / "tmstore"
     tmstore.mkdir()
-    (tmstore / ".tm-store").write_text("")
+    (tmstore / ".tm-store").write_text("", encoding="utf-8")
     _maildir(tmstore / "sessionmail")
     (tmstore / "voicemode").mkdir()          # a project need not be a maildir yet
     (tmstore / ".hidden-project").mkdir()    # hidden child -> skipped
@@ -115,7 +115,7 @@ def mail_root(tmp_path: Path) -> Path:
     # A store dir WITH the triad: a box AND a path component (store-box-v1).
     boxstore = agents / "boxstore"
     boxstore.mkdir()
-    (boxstore / ".tm-store").write_text("")
+    (boxstore / ".tm-store").write_text("", encoding="utf-8")
     _maildir(boxstore)                       # its own new/cur/tmp are NOT projects
     (boxstore / "proj-a").mkdir()
 
@@ -150,7 +150,7 @@ def test_generator_ships_as_package_data(generator: Path) -> None:
     bash_only(generator, "the shipped script's shebang and mode")
     assert generator.is_file()
     assert os.access(generator, os.X_OK), "the executable bit is part of the move"
-    assert generator.read_text().startswith("#!/usr/bin/env bash\n")
+    assert generator.read_text(encoding="utf-8").startswith("#!/usr/bin/env bash\n")
 
 
 def test_print_map_is_pinned(generator: Path, tmp_path: Path, mail_root: Path) -> None:
@@ -221,7 +221,7 @@ def test_print_writes_no_files(
     assert after == before
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root can make the dir, so the error never fires")
+@pytest.mark.skipif(MODES_NOT_ENFORCED, reason="root can make the dir, so the error never fires")
 def test_a_map_dir_it_cannot_make_names_the_setup_step_and_its_command_runs(
     generator: Path, tmp_path: Path, mail_root: Path
 ) -> None:
@@ -266,7 +266,7 @@ def test_a_map_dir_it_cannot_make_names_the_setup_step_and_its_command_runs(
     assert maps.is_dir()
     again = _run(generator, tmp_path, *args)
     assert again.returncode == 0, again.stderr
-    assert (maps / "vmailbox").read_text() == EXPECTED_MAP
+    assert (maps / "vmailbox").read_text(encoding="utf-8") == EXPECTED_MAP
 
 
 # ── task-address-doorbell: the plus row, written by the generator ───────────
@@ -349,12 +349,12 @@ def _valias(generator: Path, tmp_path: Path, sessions: list[dict],
         # `~/.session/seats/<seat>/settings/mail.json` (session-settings 3.2).
         at = (tmp_path / "home" / rel[2:]) if rel.startswith("~/") else (home / rel)
         at.parent.mkdir(parents=True, exist_ok=True)
-        at.write_text(body)
+        at.write_text(body, encoding="utf-8")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     for name, text in (("ps", FAKE_PS), ("session", FAKE_SESSION)):
         fake = bin_dir / name
-        fake.write_text(text)
+        fake.write_text(text, encoding="utf-8")
         fake.chmod(0o755)
     sidecars = tmp_path / "claude-sessions"
     sidecars.mkdir(exist_ok=True)
@@ -364,12 +364,12 @@ def _valias(generator: Path, tmp_path: Path, sessions: list[dict],
         car = {"pid": pid, "sessionId": s["session_id"], "procStart": STARTED}
         if s.get("agent") is not None:
             car["agent"] = s["agent"]
-        (sidecars / f"{pid}.json").write_text(s.get("raw", json.dumps(car)))
+        (sidecars / f"{pid}.json").write_text(s.get("raw", json.dumps(car)), encoding="utf-8")
         if s.get("alive", True):
             ps_rows.append(f"{pid:>5} {s.get('ps_start', STARTED)}    ")
     ps_table = tmp_path / "ps.txt"
-    ps_table.write_text("".join(r + "\n" for r in ps_rows))
-    (tmp_path / "ps-local.txt").write_text("".join(_as_local(r) + "\n" for r in ps_rows))
+    ps_table.write_text("".join(r + "\n" for r in ps_rows), encoding="utf-8")
+    (tmp_path / "ps-local.txt").write_text("".join(_as_local(r) + "\n" for r in ps_rows), encoding="utf-8")
     (tmp_path / "home").mkdir(exist_ok=True)
     env = {
         "PATH": f"{bin_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}",
@@ -639,7 +639,7 @@ def test_subscribers_of_one_box_merge_by_key_union_with_static_and_seat_rows(
     hand-kept line is folded in, never dropped; a session subscribed to a
     SEAT box joins that seat's generated row rather than making a second."""
     static = tmp_path / "valias.static"
-    static.write_text(f"atomnote@{HOST}  judy@{HOST}\n")
+    static.write_text(f"atomnote@{HOST}  judy@{HOST}\n", encoding="utf-8")
     done = _valias(
         generator, tmp_path,
         [{"session_id": "s1", "agent": "ivan"}, {"session_id": "s2", "agent": "eve"}],
@@ -761,7 +761,7 @@ def test_a_store_project_box_is_stored_with_dashes_and_keyed_by_its_project(
     whichever box happens to share the name)."""
     root = tmp_path / "root" / "agents"
     (root / "work").mkdir(parents=True)
-    (root / "work" / ".tm-store").write_text("")
+    (root / "work" / ".tm-store").write_text("", encoding="utf-8")
     _maildir(root / "work" / "demo")
     _maildir(root / "plain" / "ivan")                   # no marker: not a store
     done = _valias(
@@ -821,11 +821,11 @@ def test_an_unreadable_subscription_file_is_skipped_since_it_could_be_a_saved_qu
     home = tmp_path / "sessionmail"
     locked = home / "sessions" / "s1" / "subscriptions" / "kith"
     locked.parent.mkdir(parents=True)
-    locked.write_text("")
+    locked.write_text("", encoding="utf-8")
     locked.chmod(0o000)
     shut = home / "seats" / "eve" / "subscriptions"
     shut.mkdir(parents=True)
-    (shut / "delta").write_text("")
+    (shut / "delta").write_text("", encoding="utf-8")
     shut.chmod(0o000)
     try:
         done = _valias(generator, tmp_path,
@@ -869,7 +869,7 @@ def test_the_written_alias_map_counts_subscriptions(generator: Path, tmp_path: P
         capture_output=True, text=True, env=env, check=False)
     assert wrote.returncode == 0, wrote.stderr
     assert "1 subscription(s), 1 skipped" in wrote.stdout
-    assert (out.parent / "valias").read_text() == printed
+    assert (out.parent / "valias").read_text(encoding="utf-8") == printed
 
 
 # ── message-subscriptions 2.3 + 2.4: the pinned fixture, and resolvability ──
@@ -913,10 +913,10 @@ def _subscription_fleet(tmp_path: Path) -> Path:
     for flat in ("atomnote", "ivan", "eve"):
         _maildir(agents / flat)
     (agents / "tmstore").mkdir(parents=True)
-    (agents / "tmstore" / ".tm-store").write_text("")
+    (agents / "tmstore" / ".tm-store").write_text("", encoding="utf-8")
     _maildir(agents / "tmstore" / "voicemode")
     (agents / "work").mkdir()
-    (agents / "work" / ".tm-store").write_text("")
+    (agents / "work" / ".tm-store").write_text("", encoding="utf-8")
     _maildir(agents / "work")                       # a store box too
     _maildir(agents / "work" / "demo")
     return tmp_path / "root"
@@ -931,7 +931,7 @@ def test_the_subscription_rows_are_pinned_over_a_fixture(generator: Path, tmp_pa
     written: a flat box, a plus box and a store/project that do not resolve."""
     _subscription_fleet(tmp_path)
     static = tmp_path / "valias.static"
-    static.write_text(f"atomnote@{HOST}  judy@{HOST}\n")
+    static.write_text(f"atomnote@{HOST}  judy@{HOST}\n", encoding="utf-8")
     done = _valias(
         generator, tmp_path,
         [{"session_id": "s1", "agent": "ivan"}, {"session_id": "s2", "agent": "eve"}],
@@ -1106,7 +1106,7 @@ def test_the_reader_and_the_generator_skip_the_same_files(generator: Path, tmp_p
     locked = home / locked_rel
     for rel, body in subs.items():
         (home / rel).parent.mkdir(parents=True, exist_ok=True)
-        (home / rel).write_text(body)
+        (home / rel).write_text(body, encoding="utf-8")
     # 3.3b: the session's subscription is its map key; the box file left in
     # its old folder routes nothing, and BOTH sides skip it as unconverted.
     session_subscribe("s1", "voicemode", home=tmp_path / "home")
@@ -1247,7 +1247,7 @@ def test_a_directory_that_is_not_a_maildir_does_not_resolve(
     agents = tmp_path / "root" / "agents"
     (agents / "notabox").mkdir(parents=True)
     (agents / "tmstore" / "halfproject").mkdir(parents=True)
-    (agents / "tmstore" / ".tm-store").write_text("")
+    (agents / "tmstore" / ".tm-store").write_text("", encoding="utf-8")
     done = _valias(
         generator, tmp_path,
         [{"session_id": "s1", "agent": "eve"}], {}, ["s1", "atomnote"],
@@ -1288,7 +1288,7 @@ def test_the_generator_asks_session_nothing_but_where_its_leaves_are(
     assert done.returncode == 0, done.stderr
     assert f"eve@{HOST}\teve@{HOST}, s1@{HOST}\n" in done.stdout
     calls = tmp_path / "session-calls"
-    assert not calls.exists() or calls.read_text() == "path --json\n", calls.read_text()
+    assert not calls.exists() or calls.read_text(encoding="utf-8") == "path --json\n", calls.read_text(encoding="utf-8")
 
 
 @needs_jq
@@ -1504,7 +1504,7 @@ def test_a_regenerate_refusal_still_leaves_the_breadcrumb(
     assert (maps / "vmailbox").is_file(), "vmailbox is written before the exit 3"
     log = root / ".state" / "regen-failures.log"
     assert log.is_file()
-    lines = log.read_text().splitlines()
+    lines = log.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1
     assert "\tvalias\tREFUSED\t" in lines[0]
     assert _tree(root) != before_root
@@ -1720,7 +1720,7 @@ def test_sm218_the_written_alias_map_counts_withheld_records(
     assert "1 live session(s) with a box, 0 live without one skipped, 1 withheld (seat word not a box)" \
         in wrote.stdout
     assert _withheld_line(wrote.stderr) == "withheld 1 seat record(s): worker=1"
-    assert (out.parent / "valias").read_text() == printed
+    assert (out.parent / "valias").read_text(encoding="utf-8") == printed
 
 
 # ── session-settings 3.2: a SEAT's subscriptions are its map ───────────────
@@ -1820,7 +1820,7 @@ def _lay(home: Path, leaf: str, case: str) -> None:
         new.parent.mkdir(parents=True)
     if case == "new-a-file":
         new.parent.mkdir(parents=True)
-        new.write_text("not a folder\n")
+        new.write_text("not a folder\n", encoding="utf-8")
     if case == "new-dangling":
         new.parent.mkdir(parents=True)
         new.symlink_to(home / "nowhere")
@@ -1925,13 +1925,13 @@ def _old_fleet(base: Path) -> None:
     subscription, two it skips, and a session's old address and box file."""
     seat = base / "seats" / "ivan" / "subscriptions"
     seat.mkdir(parents=True)
-    (seat / "atomnote").write_text(SEAT_NOTE)
-    (seat / "seat").write_text(OLD_QUERY)
-    (seat / "a---b").write_text("")
+    (seat / "atomnote").write_text(SEAT_NOTE, encoding="utf-8")
+    (seat / "seat").write_text(OLD_QUERY, encoding="utf-8")
+    (seat / "a---b").write_text("", encoding="utf-8")
     sess = base / "sessions" / "s1"
     (sess / "subscriptions").mkdir(parents=True)
-    (sess / "subscriptions" / "voicemode").write_text("")
-    (sess / "address").write_text(PLUS + "\n")
+    (sess / "subscriptions" / "voicemode").write_text("", encoding="utf-8")
+    (sess / "address").write_text(PLUS + "\n", encoding="utf-8")
 
 
 FLEET_LIVE = [{"session_id": "s1", "agent": "ivan"}]
@@ -1983,8 +1983,8 @@ def test_a_stranded_leaf_reads_old_and_never_the_new(generator: Path, tmp_path: 
     _old_fleet(home / OLD_ROOT)
     for leaf in ("seats/eve/subscriptions", "sessions/s1/subscriptions"):
         (home / NEW_ROOT / leaf).mkdir(parents=True)
-    (home / NEW_ROOT / "seats/eve/subscriptions/kith").write_text(SEAT_NOTE)
-    (home / NEW_ROOT / "sessions/s1/subscriptions/kith").write_text("")
+    (home / NEW_ROOT / "seats/eve/subscriptions/kith").write_text(SEAT_NOTE, encoding="utf-8")
+    (home / NEW_ROOT / "sessions/s1/subscriptions/kith").write_text("", encoding="utf-8")
     done = _valias(generator, tmp_path, FLEET_LIVE, {}, FLEET_BOXES, env_over=UNSET)
     assert done.returncode == 0, done.stderr
     assert _fleet_shows(done) == (True, True)
@@ -2077,14 +2077,14 @@ def test_the_regen_request_key_carries_the_resolved_leaves(generator: Path) -> N
     chose, never from the override alone."""
     if is_python(generator):
         from sessionmail import _vmailbox_gen
-        text = Path(_vmailbox_gen.__file__).read_text()
+        text = Path(_vmailbox_gen.__file__).read_text(encoding="utf-8")
         key = text[text.index("key_text = "):]
         key = key[:key.index("_cksum")]
         assert "self.seats_leaf" in key and "self.sessions_leaf" in key
         assert "SESSIONMAIL_HOME" not in key and "state_override" not in key
         assert "self.seats_settings, self.sessions_settings" in key
         return
-    text = generator.read_text()
+    text = generator.read_text(encoding="utf-8")
     key = text[text.index('REQKEY="$({'):]
     key = key[:key.index("cksum")]
     assert '"$SEATS_LEAF" "$SESSIONS_LEAF"' in key
@@ -2126,10 +2126,10 @@ def _path_stub(tmp_path: Path, answer: object, exit_code: int | None = None) -> 
     stub = tmp_path / "stub-bin"
     stub.mkdir(exist_ok=True)
     fake = stub / "session"
-    fake.write_text(FAKE_SESSION_PATH)
+    fake.write_text(FAKE_SESSION_PATH, encoding="utf-8")
     fake.chmod(0o755)
     body = tmp_path / "path.json"
-    body.write_text(answer if isinstance(answer, str) else json.dumps(answer))
+    body.write_text(answer if isinstance(answer, str) else json.dumps(answer), encoding="utf-8")
     env = {"PATH": f"{stub}:{tmp_path / 'bin'}:{os.environ.get('PATH', '/usr/bin:/bin')}",
            "FAKE_PATH_JSON": str(body), "FAKE_SESSION_CALLS": str(tmp_path / "session-calls")}
     if exit_code is not None:
@@ -2217,7 +2217,7 @@ def test_a_seat_map_in_the_moved_seats_leaf_routes(generator: Path, tmp_path: Pa
     moved = tmp_path / "home" / ".sessionkit" / "tools" / "state" / "seats"
     (moved / "c+d" / "settings").mkdir(parents=True)
     (moved / "c+d" / "settings" / "mail.json").write_text(
-        json.dumps({"subscriptions": {"atomnote": True}}))
+        json.dumps({"subscriptions": {"atomnote": True}}), encoding="utf-8")
     subs = _seat_json("e+f", {"subscriptions": {"atomnote": True}})   # the OLD leaf
     env = _path_stub(tmp_path, _answer(str(moved), str(tmp_path / "home" / ".session" / "sessions")))
     done = _valias(generator, tmp_path, A_LIVE, {}, ["s1", "atomnote"], subs=subs, env_over=env)

@@ -47,7 +47,7 @@ def draft(root: Path, key: str, *, mid: str = TURN, words: str = "so far I have 
         "Date: Sun, 09 Jun 2030 12:00:00 +1000",
         "Subject: a turn, still open", f"Message-ID: <{mid}>",
         "Ears-Kind: spoken", "Ears-Device: airpods",
-    ]) + "\r\n\r\n" + words + "\n")
+    ]) + "\r\n\r\n" + words + "\n", encoding="utf-8")
     os.utime(path, (1_923_171_200, 1_923_171_200))
     return path
 
@@ -188,7 +188,7 @@ def test_a_raw_read_keeps_the_file_verbatim_and_says_draft_aside(box):
     path = _open_turn(box)
     r = CliRunner().invoke(cli, ["read", "ears", TURN, "--raw"])
     assert r.exit_code == EX_OK, r.output
-    assert r.stdout.startswith(path.read_text()[:40])
+    assert r.stdout.startswith(path.read_text(encoding="utf-8")[:40])
     assert DRAFT_NOTE not in r.stdout and DRAFT_NOTE in r.stderr
     assert marks_lines() == []
 
@@ -236,7 +236,7 @@ def _answer(seat, *filenames: str) -> None:
     one = message(ID, 1, "ears+airpods@hq", "a turn")
     if filenames:
         one["filename"] = list(filenames)
-    seat.payload.write_text(json.dumps(forest(one)))
+    seat.payload.write_text(json.dumps(forest(one)), encoding="utf-8")
 
 
 def mark(*argv: str):
@@ -278,14 +278,14 @@ def test_a_draft_refusal_does_not_stop_the_other_ids(seat, monkeypatch, tmp_path
     by_id = tmp_path / "by-id"
     by_id.mkdir()
     for one in ones:
-        (by_id / one["id"]).write_text(json.dumps(forest(one)))
+        (by_id / one["id"]).write_text(json.dumps(forest(one)), encoding="utf-8")
     fake = tmp_path / "fake-by-id"
     fake.write_text(
         f"#!{sys.executable}\n"
         "import os, sys\n"
         "wanted = sys.argv[-1].removeprefix('id:')\n"
         f"p = os.path.join({str(by_id)!r}, wanted)\n"
-        "sys.stdout.write(open(p).read() if os.path.exists(p) else '[]')\n")
+        "sys.stdout.write(open(p).read() if os.path.exists(p) else '[]')\n", encoding="utf-8")
     fake.chmod(0o755)
     from sessionmail import _notmuch
     monkeypatch.setenv(_notmuch.BINARY_VAR, str(fake))
@@ -300,7 +300,7 @@ def test_the_search_carries_notmuchs_filenames(seat):
     assert _notmuch.search(f"id:{ID}")[0].filenames == ("/m/a:2,D", "/m/b")
     one = message(ID, 1, "x", "y")
     one["filename"] = "/m/only"
-    seat.payload.write_text(json.dumps(forest(one)))
+    seat.payload.write_text(json.dumps(forest(one)), encoding="utf-8")
     assert _notmuch.search(f"id:{ID}")[0].filenames == ("/m/only",)
 
 

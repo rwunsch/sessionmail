@@ -255,7 +255,7 @@ def _stub_group(tmp_path, monkeypatch):
     import sys
 
     source = tmp_path / "stub_probe.py"
-    source.write_text(STUB_GROUP)
+    source.write_text(STUB_GROUP, encoding="utf-8")
     spec = importlib.util.spec_from_file_location("sm_stub_probe", source)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

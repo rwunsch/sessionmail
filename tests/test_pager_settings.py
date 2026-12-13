@@ -13,9 +13,9 @@ bottom pins that.
 
 from __future__ import annotations
 
+from platform_support import MODES_NOT_ENFORCED, home_of_user
 import json
 import os
-import pwd
 import subprocess
 import sys
 from pathlib import Path
@@ -34,7 +34,7 @@ def created_body() -> str:
     """What `ensure` creates a missing file from: the template, with the
     host pin added (SM-941, `_settings.fresh_body`)."""
     return _settings.fresh_body().decode("utf-8")
-AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
+AS_ROOT = MODES_NOT_ENFORCED   # root, or a host whose modes refuse nothing
 
 
 def env_for(home: Path) -> dict[str, str]:
@@ -61,7 +61,7 @@ def leftovers(home: Path) -> list[str]:
 # ── 2.1 the template: one source ─────────────────────────────────────────
 
 def test_the_template_is_one_file_and_says_off():
-    on_disk = (ROOT / "src/sessionmail/settings.template.json").read_text()
+    on_disk = (ROOT / "src/sessionmail/settings.template.json").read_text(encoding="utf-8")
     assert on_disk == TEMPLATE
     assert _settings.template() == TEMPLATE          # read through the package
     assert json.loads(TEMPLATE) == {"version": 1, "hooks": False, "sendmail": "drop"}
@@ -69,7 +69,7 @@ def test_the_template_is_one_file_and_says_off():
 
 def test_the_template_ships_with_the_package():
     # named in `artifacts` so a later exclude cannot drop it silently (arm.txt's reason)
-    text = (ROOT / "pyproject.toml").read_text()
+    text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert text.count('"src/sessionmail/settings.template.json"') == 2   # wheel and sdist
 
 
@@ -194,7 +194,7 @@ def test_read_a_dangling_symlink_is_a_fault_never_missing(tmp_path):
 
 
 def test_read_with_a_plain_file_where_the_directory_goes_is_a_fault(tmp_path):
-    (tmp_path / ".sessionkit").write_text("not a directory")
+    (tmp_path / ".sessionkit").write_text("not a directory", encoding="utf-8")
     s = _settings.read(env_for(tmp_path))
     assert (s.hooks, s.state) == (False, "malformed")
     assert "not a directory" in s.why.lower()
@@ -221,7 +221,7 @@ def test_ensure_creates_the_parents_and_writes_exactly_the_template(tmp_path):
     s, created = _settings.ensure(env_for(tmp_path))
     assert created is True
     assert (s.hooks, s.state, s.why) == (False, "off", "")
-    assert settings_file(tmp_path).read_text() == created_body()
+    assert settings_file(tmp_path).read_text(encoding="utf-8") == created_body()
     assert leftovers(tmp_path) == []
 
 
@@ -298,7 +298,7 @@ def test_two_processes_on_one_HOME_create_it_exactly_once(tmp_path):
         results.append(out.split())
     assert sorted(r[0] for r in results) == ["False"] * 7 + ["True"]
     assert all(r[1] == "off" for r in results)
-    assert settings_file(home).read_text() == created_body()      # whole, once
+    assert settings_file(home).read_text(encoding="utf-8") == created_body()      # whole, once
     assert leftovers(home) == []
 
 
@@ -317,7 +317,7 @@ def test_an_unwritable_HOME_is_off_with_the_os_error_and_the_next_call_creates(t
         home.chmod(0o700)
     s, created = _settings.ensure(env_for(home))            # writable now: try again
     assert (created, s.state) == (True, "off")
-    assert settings_file(home).read_text() == created_body()
+    assert settings_file(home).read_text(encoding="utf-8") == created_body()
 
 
 @pytest.mark.skipif(AS_ROOT, reason="root writes into a read-only directory")
@@ -335,11 +335,11 @@ def test_an_unwritable_settings_directory_leaves_no_temp_file(tmp_path):
 
 
 def test_a_plain_file_where_the_directory_goes_is_a_fault_not_a_crash(tmp_path):
-    (tmp_path / ".sessionkit").write_text("a file, not a directory")
+    (tmp_path / ".sessionkit").write_text("a file, not a directory", encoding="utf-8")
     s, created = _settings.ensure(env_for(tmp_path))
     assert (created, s.hooks, s.state) == (False, False, "malformed")
     assert s.why
-    assert (tmp_path / ".sessionkit").read_text() == "a file, not a directory"
+    assert (tmp_path / ".sessionkit").read_text(encoding="utf-8") == "a file, not a directory"
 
 
 def test_a_link_that_fails_otherwise_is_a_fault_and_leaves_no_temp_file(tmp_path, monkeypatch):
@@ -425,7 +425,7 @@ def test_every_why_fits_the_fault_line(tmp_path):
 # ── 2.5 the guard: the suite never touches the real file ─────────────────
 
 def real_home() -> Path:
-    return Path(pwd.getpwuid(os.getuid()).pw_dir)
+    return Path(str(home_of_user()))
 
 
 def snapshot(p: Path):
@@ -448,7 +448,7 @@ def test_the_hermetic_HOME_is_a_sandbox_not_the_real_one(tmp_path, monkeypatch):
     s, created = _settings.ensure()
     assert (created, s.state) == (True, "off")
     assert _settings.path() == home / ".sessionkit/mail/settings/mail.json"
-    assert _settings.path().read_text() == created_body()
+    assert _settings.path().read_text(encoding="utf-8") == created_body()
 
     # and a hook run itself, as a seat: whatever it writes lands in the sandbox
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "99999999-0000-0000-0000-000000000000")
@@ -472,7 +472,7 @@ def old_file(home: Path) -> Path:
 def write_old(home: Path, data: str) -> Path:
     p = old_file(home)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(data)
+    p.write_text(data, encoding="utf-8")
     return p
 
 
@@ -490,10 +490,10 @@ def test_an_old_file_is_converted_not_created(tmp_path):
     write_old(tmp_path, body)
     s, created = _settings.ensure(env)
     assert (s.hooks, s.state, created) == (True, "on", False)
-    assert settings_file(tmp_path).read_text() == body           # its bytes, whole
+    assert settings_file(tmp_path).read_text(encoding="utf-8") == body           # its bytes, whole
     assert old_file(tmp_path).is_symlink()
     assert old_file(tmp_path).resolve() == settings_file(tmp_path).resolve()
-    assert old_file(tmp_path).read_text() == body                # an old reader still reads it
+    assert old_file(tmp_path).read_text(encoding="utf-8") == body                # an old reader still reads it
     assert not os.path.isabs(os.readlink(old_file(tmp_path)))    # relative: HOME can move
     assert leftovers(tmp_path) == []
     assert [n for n in os.listdir(old_file(tmp_path).parent) if n != "settings.json"] == []
@@ -506,7 +506,7 @@ def test_a_faulty_old_file_converts_as_it_is(tmp_path):
     write_old(tmp_path, '{"hook": true}')
     s, created = _settings.ensure(env)
     assert (s.state, s.why, created) == ("malformed", "no `hooks` key", False)
-    assert settings_file(tmp_path).read_text() == '{"hook": true}'
+    assert settings_file(tmp_path).read_text(encoding="utf-8") == '{"hook": true}'
     assert old_file(tmp_path).is_symlink()
 
 
@@ -514,7 +514,7 @@ def test_no_old_file_is_the_template_and_no_old_dir_is_made(tmp_path):
     env = env_for(tmp_path)
     s, created = _settings.ensure(env)
     assert (s.state, created) == ("off", True)
-    assert settings_file(tmp_path).read_text() == created_body()
+    assert settings_file(tmp_path).read_text(encoding="utf-8") == created_body()
     assert not (tmp_path / ".session").exists()          # no symlink for nothing
 
 
@@ -525,7 +525,7 @@ def test_a_converted_host_is_not_converted_again(tmp_path):
     write(tmp_path, '{"version": 1, "hooks": false}\n')    # a later edit, at the new path
     s, created = _settings.ensure(env)
     assert (s.state, created) == ("off", False)
-    assert old_file(tmp_path).read_text() == '{"version": 1, "hooks": false}\n'
+    assert old_file(tmp_path).read_text(encoding="utf-8") == '{"version": 1, "hooks": false}\n'
 
 
 def test_a_dangling_old_symlink_is_not_a_source(tmp_path):
@@ -538,7 +538,7 @@ def test_a_dangling_old_symlink_is_not_a_source(tmp_path):
     settings_file(tmp_path).unlink()
     s, created = _settings.ensure(env)
     assert (s.state, created) == ("off", True)
-    assert old_file(tmp_path).read_text() == created_body()
+    assert old_file(tmp_path).read_text(encoding="utf-8") == created_body()
 
 
 def test_an_old_file_that_differs_from_the_new_is_never_replaced(tmp_path):
@@ -550,7 +550,7 @@ def test_an_old_file_that_differs_from_the_new_is_never_replaced(tmp_path):
     s, created = _settings.ensure(env)
     assert (s.state, created) == ("on", False)
     assert not old_file(tmp_path).is_symlink()
-    assert old_file(tmp_path).read_text() == '{"version": 1, "hooks": false}\n'
+    assert old_file(tmp_path).read_text(encoding="utf-8") == '{"version": 1, "hooks": false}\n'
 
 
 def test_a_new_file_that_links_to_the_old_one_never_replaces_it(tmp_path):
@@ -623,7 +623,7 @@ def test_a_symlink_replaced_by_a_file_is_drift(tmp_path):
     _settings.ensure(env)
     assert old_file(tmp_path).is_symlink()
     tmp = old_file(tmp_path).with_name("x.tmp")
-    tmp.write_text('{"version": 1, "hooks": false}\n')
+    tmp.write_text('{"version": 1, "hooks": false}\n', encoding="utf-8")
     os.replace(tmp, old_file(tmp_path))
     assert _settings.drift(env)
 
@@ -641,11 +641,11 @@ def test_the_schema_and_template_are_installed_beside_the_file(tmp_path):
     env = env_for(tmp_path)
     _settings.ensure(env)
     d = settings_file(tmp_path).parent
-    assert (d / "mail.schema.json").read_text() == _settings.schema()
-    assert (d / "mail.template.json").read_text() == TEMPLATE
-    (d / "mail.schema.json").write_text("{}")             # the release owns it
+    assert (d / "mail.schema.json").read_text(encoding="utf-8") == _settings.schema()
+    assert (d / "mail.template.json").read_text(encoding="utf-8") == TEMPLATE
+    (d / "mail.schema.json").write_text("{}", encoding="utf-8")             # the release owns it
     _settings.ensure(env)
-    assert (d / "mail.schema.json").read_text() == _settings.schema()
+    assert (d / "mail.schema.json").read_text(encoding="utf-8") == _settings.schema()
     assert sorted(os.listdir(d)) == ["mail.json", "mail.schema.json", "mail.template.json"]
 
 
@@ -665,5 +665,5 @@ def test_the_schema_is_2020_12_and_names_every_template_key():
 
 
 def test_the_schema_ships_with_the_package():
-    text = (ROOT / "pyproject.toml").read_text()
+    text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert text.count('"src/sessionmail/mail.schema.json"') == 2   # wheel and sdist

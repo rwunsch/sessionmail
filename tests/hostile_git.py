@@ -33,7 +33,7 @@ def _hostile_keys(tmp_path: Path) -> list[tuple[str, str]]:
     hooks = hooks_dir(tmp_path)
     hook(hooks, refuse=HOOK_SAYS)
     signer = tmp_path / "hostile-signer"
-    signer.write_text("#!/bin/sh\necho 'a foreign signer says no' >&2\nexit 1\n")
+    signer.write_text("#!/bin/sh\necho 'a foreign signer says no' >&2\nexit 1\n", encoding="utf-8")
     os.chmod(signer, 0o755)
     return [("core.hooksPath", str(hooks)), ("commit.gpgsign", "true"),
             ("gpg.format", "ssh"), ("gpg.ssh.program", str(signer)),
@@ -47,7 +47,7 @@ def _config_file(path: Path, pairs: list[tuple[str, str]]) -> Path:
         head, _, sub = section.partition(".")
         lines.append(f'[{head} "{sub}"]' if sub else f"[{head}]")
         lines.append(f"\t{name} = {value}")
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
 
 
@@ -100,7 +100,7 @@ def hook(hooks: Path, *, refuse: str | None = None, mark: Path | None = None) ->
     body = (f"echo {shlex.quote(refuse)} >&2\nexit 1\n" if refuse
             else f"touch {shlex.quote(str(mark))}\nexit 0\n")
     path = hooks / "pre-commit"
-    path.write_text("#!/bin/sh\n" + body)
+    path.write_text("#!/bin/sh\n" + body, encoding="utf-8")
     os.chmod(path, 0o755)
     return path
 

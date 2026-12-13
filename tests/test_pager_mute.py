@@ -63,7 +63,7 @@ def _hold(rig, monkeypatch, pid: int, cmd: str, session: str = SESSION) -> None:
     """Stamp PID as SESSION's listener, and make `ps` say it runs CMD."""
     path = rig.listening(session)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"{pid}\n")
+    path.write_text(f"{pid}\n", encoding="utf-8")
     monkeypatch.setattr(_seat, "_ps_table", lambda: ({pid: CLAUDE}, {pid: cmd}))
     monkeypatch.setattr(_seat, "_ps_one", lambda p: ({pid: CLAUDE}, {pid: cmd}))
 
@@ -82,7 +82,7 @@ def test_mute_on_the_monitor_leaves_it_running_and_writes_off(rig, holder, monke
                                 "still running and pages nothing; `pager unmute` resumes")
     assert _muted()
     assert holder.poll() is None                         # alive: nothing was signalled
-    assert rig.listening().read_text() == f"{holder.pid}\n"
+    assert rig.listening().read_text(encoding="utf-8") == f"{holder.pid}\n"
 
 
 def test_unmute_on_the_monitor_clears_off_and_says_it_pages_again(rig, holder, monkeypatch):
@@ -154,9 +154,9 @@ def test_mute_with_nothing_listening_writes_off_and_says_so_exit_3(rig):
 def test_the_no_monitor_sentence_is_kept_once_in_hook_lines():
     from pathlib import Path
     root = Path(pager.__file__).resolve().parent
-    text = (root / "hook_lines.toml").read_text()
+    text = (root / "hook_lines.toml").read_text(encoding="utf-8")
     assert text.count("can only start when the seat launches") == 1
-    assert "can only start when the seat launches" not in (root / "pager.py").read_text()
+    assert "can only start when the seat launches" not in (root / "pager.py").read_text(encoding="utf-8")
 
 
 # ── `pager off` / `pager stop`: REFUSE on the monitor, stop a hand listener ─
@@ -240,7 +240,7 @@ def test_the_ride_along_names_the_ended_monitor_after_kill(rig, holder, monkeypa
     the ended monitor and the two ways out - never "`pager unmute` resumes",
     since there is nothing left to unmute - and is not a DEAF line."""
     _hold(rig, monkeypatch, holder.pid, MONITOR_CMD)
-    (rig.listening().parent / _seat.MONITOR_ARMED_STAMP).write_text("")
+    (rig.listening().parent / _seat.MONITOR_ARMED_STAMP).write_text("", encoding="utf-8")
     assert pager._state_lines(rig.seat, SESSION) == [pager.LINE_LISTENING_MONITOR]
     assert invoke("stop", "--kill").exit_code == 0
     assert until(lambda: holder.poll() is not None)
@@ -259,9 +259,9 @@ def test_the_ride_along_names_the_ended_monitor_after_kill(rig, holder, monkeypa
 def test_the_monitor_ended_line_is_kept_once_in_hook_lines():
     from pathlib import Path
     root = Path(pager.__file__).resolve().parent
-    text = (root / "hook_lines.toml").read_text()
+    text = (root / "hook_lines.toml").read_text(encoding="utf-8")
     assert text.count("\nmonitor_ended = ") == 1
-    assert "pager monitor was ended, and Claude Code" not in (root / "pager.py").read_text()
+    assert "pager monitor was ended, and Claude Code" not in (root / "pager.py").read_text(encoding="utf-8")
 
 
 # ── the ride-along says muted while a live listener is muted ──────────────
@@ -356,7 +356,7 @@ def child(rig, sid, monkeypatch):
     reaper = threading.Thread(target=proc.wait, daemon=True)
     try:
         assert until(lambda: rig.listening(sid).exists()
-                     and rig.listening(sid).read_text().strip() == str(proc.pid)), \
+                     and rig.listening(sid).read_text(encoding="utf-8").strip() == str(proc.pid)), \
             proc.stderr.read1(65536) if proc.poll() is not None else "never armed"
         monkeypatch.setattr(_seat, "is_monitor",
                             lambda pid, ps=None: True if pid == proc.pid else None)

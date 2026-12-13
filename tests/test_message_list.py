@@ -45,7 +45,7 @@ def deliver(root, box, key, *, sender="beta@example.invalid", subject="hello",
         lines.append(f"Supersedes: <{supersedes}>")
     raw = "\r\n".join(lines) + "\r\n\r\n" + body
     name = f"{key}.M1P1.host" + ("" if new else ":2,S")
-    (d / name).write_text(raw)
+    (d / name).write_text(raw, encoding="utf-8")
     return mid
 
 
@@ -72,7 +72,7 @@ def bulk(root, box, n, *, first_key=1923171200):
             f"Message-ID: <{key}@example.invalid>\r\n"
             f"\r\n"
             f"a body\n"
-        )
+        , encoding="utf-8")
 
 
 @pytest.fixture

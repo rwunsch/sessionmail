@@ -55,8 +55,8 @@ def test_the_predicate_is_strict_byte_one(data, sane):
 
 def test_there_is_one_predicate_in_the_package():
     src = Path(_render.__file__).parent
-    hits = [p.name for p in src.glob("*.py") if "<!DOCTYPE\"" in p.read_text()
-            or "b\"<!DOCTYPE\"" in p.read_text()]
+    hits = [p.name for p in src.glob("*.py") if "<!DOCTYPE\"" in p.read_text(encoding="utf-8")
+            or "b\"<!DOCTYPE\"" in p.read_text(encoding="utf-8")]
     assert hits == ["_render.py"], hits                                 # two spellings WILL drift
 
 

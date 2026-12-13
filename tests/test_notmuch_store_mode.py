@@ -68,18 +68,18 @@ class Fake:
         self.bin = tmp / "bin"
         self.bin.mkdir(exist_ok=True)
         self.log, self.out = tmp / "nm.log", tmp / "nm.out"
-        self.out.write_text("[]")
+        self.out.write_text("[]", encoding="utf-8")
         source = (FAKE.replace("@LOG@", repr(str(self.log))).replace("@OUT@", repr(str(self.out)))
                   .replace("@OVERRIDES@", repr(OVERRIDES)))
         self.path = write_fake(self.bin / name, source)
 
     def says(self, text: str) -> None:
-        self.out.write_text(text)
+        self.out.write_text(text, encoding="utf-8")
 
     def calls(self) -> list[dict]:
         if not self.log.exists():
             return []
-        return [json.loads(line) for line in self.log.read_text().splitlines()]
+        return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
 
 
 def base_env(tmp: Path, **extra: str) -> dict[str, str]:
@@ -92,7 +92,7 @@ def base_env(tmp: Path, **extra: str) -> dict[str, str]:
 def profile(tmp: Path, name: str) -> Path:
     path = tmp / "home" / f".notmuch-config.{name}"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("[database]\n")
+    path.write_text("[database]\n", encoding="utf-8")
     return path
 
 
@@ -137,7 +137,7 @@ def test_host_mode_is_explicit_too(engine, tmp_path):
     env = base_env(tmp_path, **{_notmuch.BINARY_VAR: str(engine.path), _index.VAR: "host"})
     prof = _index.profile_config(env=env)
     prof.parent.mkdir(parents=True)
-    prof.write_text("[database]\n")
+    prof.write_text("[database]\n", encoding="utf-8")
     _notmuch.search("tag:x", env)
     _notmuch.revision(env)
     engine.says(ONE)
@@ -199,7 +199,7 @@ def test_a_bad_mode_refuses_every_call(engine, tmp_path):
 
 def test_an_empty_profile_is_refused_not_read_as_the_default(engine, tmp_path):
     (tmp_path / "home").mkdir()
-    (tmp_path / "home" / ".notmuch-config").write_text("[database]\n")
+    (tmp_path / "home" / ".notmuch-config").write_text("[database]\n", encoding="utf-8")
     with pytest.raises(_notmuch.CouldNotLook, match="EMPTY"):
         _notmuch.search("tag:x", store_env(tmp_path, engine, prof=""))
     assert engine.calls() == []
@@ -248,7 +248,7 @@ def test_notmuch_files_host_mode_passes_the_host_profile(box, tmp_path):
     env = sender_env(tmp_path, fake, **PLANTED)
     prof = _index.profile_config(env=env)
     prof.parent.mkdir(parents=True)
-    prof.write_text("[database]\n")
+    prof.write_text("[database]\n", encoding="utf-8")
     assert _sender.find_parents(root, {PARENT}, env) == {PARENT: parent}
     (call,) = fake.calls()
     assert call["argv"] == [f"--config={prof}", "search", "--output=files",
@@ -294,10 +294,10 @@ def _index_of(tmp: Path, name: str, msgid: str) -> tuple[Path, Path]:
         (root / sub).mkdir(parents=True)
     (root / "cur" / f"{name}:2,S").write_text(
         f"From: {name}@example.invalid\nTo: b@example.invalid\nSubject: {name}\n"
-        f"Message-ID: <{msgid}>\n\nbody\n")
+        f"Message-ID: <{msgid}>\n\nbody\n", encoding="utf-8")
     config = tmp / f".notmuch-config.{name}"
     config.write_text(f"[database]\npath={tmp / ('db-' + name)}\nmail_root={root}\n"
-                      "[new]\ntags=unread;\n[maildir]\nsynchronize_flags=false\n")
+                      "[new]\ntags=unread;\n[maildir]\nsynchronize_flags=false\n", encoding="utf-8")
     env = {"HOME": str(tmp), "PATH": os.environ.get("PATH", "/usr/bin:/bin")}
     subprocess.run([NOTMUCH, f"--config={config}", "new", "--quiet", "--no-hooks"],
                    env=env, check=True, capture_output=True, timeout=60)

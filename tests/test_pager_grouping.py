@@ -47,7 +47,7 @@ def write(root, box, key, *, to=None, header_to=None, delivered_to=None,
               f"Message-ID: <{mid}>"]
     raw = "\r\n".join(lines) + "\r\n\r\n" + "a body\n"
     name = f"{key}.M1P1.host" + ("" if new else ":2,S")
-    (d / ("new" if new else "cur") / name).write_text(raw)
+    (d / ("new" if new else "cur") / name).write_text(raw, encoding="utf-8")
     return mid
 
 

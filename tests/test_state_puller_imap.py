@@ -20,7 +20,7 @@ creates the state folder.
 
 from __future__ import annotations
 
-import fcntl
+import platform_support as fcntl   # flock on any host
 import os
 from pathlib import Path
 
@@ -66,7 +66,7 @@ def lay_puller(account: Path, case: str) -> Path:
 def penv(tmp_path) -> dict[str, str]:
     """A full puller config by variables, `pull.state_dir` UNSET."""
     boxes = tmp_path / "pull.boxes"
-    boxes.write_text("alpha\n")
+    boxes.write_text("alpha\n", encoding="utf-8")
     return {
         "HOME": str(tmp_path / "user"),
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
@@ -140,11 +140,11 @@ def test_an_explicit_state_dir_wins_in_every_case(account, penv, tmp_path, case)
     # From the file too, `~` the settings home, as before.
     f = account / _settings.RELATIVE
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text('{"version": 1, "hooks": false, "pull": {"state_dir": "~/puller-state"}}\n')
+    f.write_text('{"version": 1, "hooks": false, "pull": {"state_dir": "~/puller-state"}}\n', encoding="utf-8")
     assert state_dir(penv) == account / "puller-state"
     # A setting that SPELLS the default is a setting: it wins as given, and
     # the leaf does not follow the state folder.
-    f.write_text('{"version": 1, "hooks": false, "pull": {"state_dir": "~/.sessionmail/puller"}}\n')
+    f.write_text('{"version": 1, "hooks": false, "pull": {"state_dir": "~/.sessionmail/puller"}}\n', encoding="utf-8")
     assert state_dir(penv) == old_puller(account)
     assert state_dir({**penv, "SESSIONMAIL_PULL_STATE_DIR": str(old_puller(account))}) \
         == old_puller(account)
@@ -166,7 +166,7 @@ def ran(monkeypatch):
 
     def fake_run(cfg, args, boxes_file):
         seen["cfg"] = cfg
-        with open(cfg.state_dir / "puller.lock") as other:
+        with open(cfg.state_dir / "puller.lock", encoding="utf-8") as other:
             try:
                 fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 seen["held"] = False
@@ -187,7 +187,7 @@ def test_the_puller_locks_and_keeps_cursors_in_the_folder_it_resolved(account, p
     assert _puller.main([], penv) == 0
     cfg = ran["cfg"]
     assert cfg.state_dir == where and ran["held"] is True
-    assert (where / "puller.lock").read_text().strip() == str(os.getpid())
+    assert (where / "puller.lock").read_text(encoding="utf-8").strip() == str(os.getpid())
     assert _puller.cursor_path(cfg, "alpha").is_relative_to(where)
     if case != "linked":                             # linked: other IS where, by its link
         assert snapshot(other) == other_before
@@ -210,7 +210,7 @@ def test_one_lock_across_a_move_that_leaves_a_symlink_at_the_old_leaf(account, p
     is a symlink to new, a puller started after resolves NEW and finds the
     SAME lock (one inode), so it refuses (exit 3) instead of pulling twice."""
     lay_puller(account, "linked")
-    with open(old_puller(account) / "puller.lock", "a+") as before_the_move:
+    with open(old_puller(account) / "puller.lock", "a+", encoding="utf-8") as before_the_move:
         fcntl.flock(before_the_move, fcntl.LOCK_EX | fcntl.LOCK_NB)
         assert _puller.main([], penv) == _puller.EX_LOCKED
     assert "cfg" not in ran
@@ -264,7 +264,7 @@ def test_pull_imap_reads_its_password_and_writes_its_cursor_in_one_folder(
     where = host.expected(case, "imap")
     pw = where / "alpha@127.0.0.1.pass"
     pw.parent.mkdir(parents=True, exist_ok=True)     # neither, override: the folder the user makes
-    pw.write_text("secret\n")
+    pw.write_text("secret\n", encoding="utf-8")
     pw.chmod(0o600)
     other = {"both": host.new("imap"), "override": host.old("imap")}.get(case)
     other_before = snapshot(other) if other else None

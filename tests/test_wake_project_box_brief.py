@@ -65,7 +65,7 @@ def maildir(d: Path) -> Path:
 
 
 def drop(box: Path, name: str, text: str) -> None:
-    (box / "new" / name).write_text(text)
+    (box / "new" / name).write_text(text, encoding="utf-8")
 
 
 def brief_to_seat() -> str:
@@ -76,7 +76,7 @@ def brief_to_seat() -> str:
 def nested_project_box(root: Path) -> Path:
     store = root / STORE
     store.mkdir(parents=True)
-    (store / ".tm-store").write_text("")
+    (store / ".tm-store").write_text("", encoding="utf-8")
     return maildir(store / PROJECT)
 
 
@@ -100,7 +100,7 @@ def env(tmp_path: Path, rail_bash: str) -> dict[str, str]:
     bin_dir.mkdir()
     (bin_dir / "bash").symlink_to(rail_bash)
     notmuch = bin_dir / "notmuch"
-    notmuch.write_text("#!/bin/sh\nexit 0\n")
+    notmuch.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     notmuch.chmod(0o755)
     home = tmp_path / "home"
     home.mkdir()

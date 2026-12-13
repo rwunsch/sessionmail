@@ -111,7 +111,7 @@ def rig(tmp_path, monkeypatch):
     # all. Hooks-off-by-default is pinned by tests/test_pager_hook.py.
     hooks_on = Path(os.environ["HOME"]) / _settings.RELATIVE
     hooks_on.parent.mkdir(parents=True, exist_ok=True)
-    hooks_on.write_text('{"version": 1, "hooks": true}\n')
+    hooks_on.write_text('{"version": 1, "hooks": true}\n', encoding="utf-8")
 
     class Rig:
         def __init__(self) -> None:
@@ -159,7 +159,7 @@ def rig(tmp_path, monkeypatch):
 
         def marks(self) -> str:
             m = _seat.marks_path(self.seat, SESSION)
-            return m.read_text() if m.exists() else ""
+            return m.read_text(encoding="utf-8") if m.exists() else ""
 
         def queued(self) -> list[str]:
             q = _seat.ride_dir(self.seat, SESSION) / _seat.QUEUE_NEW
@@ -416,7 +416,7 @@ def test_live_layers_reread_a_file_whose_stat_differs_even_when_older(tmp_path):
     home = tmp_path / "home"
     path = _mail(SESSION) / rules.RULES_FILE
     path.parent.mkdir(parents=True)
-    path.write_text("ride from:aa@*\n")
+    path.write_text("ride from:aa@*\n", encoding="utf-8")
     old = path.stat().st_mtime - 3600
     os.utime(path, (old, old))
     live = rules.LiveLayers("alpha", SESSION, {}, home=home, locked=tmp_path / "none")
@@ -424,7 +424,7 @@ def test_live_layers_reread_a_file_whose_stat_differs_even_when_older(tmp_path):
     loads = live.loads
     assert live.current() is live.current() and live.loads == loads, "unchanged: not re-read"
     time.sleep(0.01)
-    path.write_text("ride from:bb@*\n")                  # same size
+    path.write_text("ride from:bb@*\n", encoding="utf-8")                  # same size
     os.utime(path, (old - 60, old - 60))                  # and OLDER
     assert [r.text for r in live.current()[0].rules] == ["ride from:bb@*"]
     assert live.loads == loads + 1
@@ -432,7 +432,7 @@ def test_live_layers_reread_a_file_whose_stat_differs_even_when_older(tmp_path):
 
 def test_live_layers_carry_the_settings(tmp_path):
     locked = tmp_path / "rules.locked"
-    locked.write_text("set operator boss@*\n")
+    locked.write_text("set operator boss@*\n", encoding="utf-8")
     live = rules.LiveLayers("alpha", SESSION, {}, home=tmp_path / "home", locked=locked)
     # SM-727: the loader fills `configured` from the host config (SC6 here)
     assert live.current().settings == replace(SC6_SETTINGS, operator=("boss@*",))

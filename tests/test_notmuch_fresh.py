@@ -130,7 +130,7 @@ class Host:
         assert os.environ["SESSIONMAIL_SENDMAIL"] == "drop"
         assert self.agents.is_relative_to(self.tmp)
         p = self.agents / BOX / "new" / f"{hashlib.sha256(mid.encode()).hexdigest()[:10]}.M1P1.{HOST}"
-        p.write_text(letter(mid, subject))
+        p.write_text(letter(mid, subject), encoding="utf-8")
         return p
 
     def notmuch(self, *args: str) -> str:
@@ -201,7 +201,7 @@ def test_mark_finds_mail_delivered_after_setup(host):
                            prog_name="message")
     assert r.exit_code == 0, r.output + r.stderr
     marks = _leaves.session_mail(SESSION, host.home) / "marks"
-    assert f"{AFTER} seen" in marks.read_text()
+    assert f"{AFTER} seen" in marks.read_text(encoding="utf-8")
 
 
 def test_memory_ls_finds_a_root_delivered_after_setup(host):
@@ -232,6 +232,6 @@ def test_a_hand_notmuch_new_is_the_whole_difference(host):
                            prog_name="message")
     assert r.exit_code == 0, r.output + r.stderr
     marks = _leaves.session_mail(SESSION, host.home) / "marks"
-    assert f"{AFTER} seen" in marks.read_text()
+    assert f"{AFTER} seen" in marks.read_text(encoding="utf-8")
     r = CliRunner().invoke(memory_cli, ["ls", "--box", BOX], prog_name="memory")
     assert r.exit_code == 0, r.output + r.stderr

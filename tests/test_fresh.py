@@ -54,7 +54,7 @@ def fake(tmp_path):
     the engine. `fake.env` is the whole environment `refresh` is handed."""
     engine = tmp_path / "bin" / "notmuch"
     engine.parent.mkdir()
-    engine.write_text(FAKE)
+    engine.write_text(FAKE, encoding="utf-8")
     engine.chmod(0o755)
     xdg = tmp_path / "xdg"
     env = {"HOME": str(tmp_path / "home"), "XDG_CONFIG_HOME": str(xdg),
@@ -62,7 +62,7 @@ def fake(tmp_path):
            "FRESH_LOG": str(tmp_path / "fresh.log")}
     profile = _index.profile_config(env=env)
     profile.parent.mkdir(parents=True)
-    profile.write_text("[database]\npath=/nonexistent\n")
+    profile.write_text("[database]\npath=/nonexistent\n", encoding="utf-8")
 
     class Fake:
         pass
@@ -71,7 +71,7 @@ def fake(tmp_path):
     fx.env, fx.profile, fx.engine, fx.log = env, profile, engine, tmp_path / "fresh.log"
 
     def lines() -> list[str]:
-        return fx.log.read_text().splitlines() if fx.log.exists() else []
+        return fx.log.read_text(encoding="utf-8").splitlines() if fx.log.exists() else []
 
     fx.lines = lines
     _index.clear_cache()
@@ -151,7 +151,7 @@ def test_store_mode_never_refreshes(fake, tmp_path):
     """A store's index is kept by whoever keeps the store."""
     store_profile = tmp_path / "home" / ".notmuch-config.somestore"
     store_profile.parent.mkdir(parents=True, exist_ok=True)
-    store_profile.write_text("[database]\npath=/nonexistent\n")
+    store_profile.write_text("[database]\npath=/nonexistent\n", encoding="utf-8")
     env = {**fake.env, _index.VAR: _index.STORE, "NOTMUCH_PROFILE": "somestore"}
     assert _index.resolve(env).config == store_profile      # a real store profile
     assert _fresh.refresh(env) == ""
@@ -195,7 +195,7 @@ def _letters(new: Path, count: int) -> None:
         (new / f"{n:06d}.M{n}P1.fresh").write_text(
             f"From: beta@example.invalid\nTo: alpha@example.invalid\n"
             f"Date: Sun, 09 Jun 2030 12:00:00 +1000\nSubject: letter {n}\n"
-            f"Message-ID: <fresh-{n}@example.invalid>\n\nbody {n}\n")
+            f"Message-ID: <fresh-{n}@example.invalid>\n\nbody {n}\n", encoding="utf-8")
 
 
 @pytest.mark.skipif(NOTMUCH is None, reason="notmuch is not installed")
@@ -223,7 +223,7 @@ def test_a_refresh_behind_a_live_writer_skips_at_the_bound(tmp_path):
     profile = _index.profile_config(env=env)
     profile.parent.mkdir(parents=True)
     profile.write_text(f"[database]\npath={root}\nautocommit=20\n"
-                       "[new]\ntags=unread;\n[maildir]\nsynchronize_flags=false\n")
+                       "[new]\ntags=unread;\n[maildir]\nsynchronize_flags=false\n", encoding="utf-8")
     assert profile.is_relative_to(tmp_path) and root.is_relative_to(tmp_path)
     child = {"HOME": env["HOME"], "PATH": env["PATH"]}
 

@@ -46,7 +46,7 @@ def place(tmp_path, monkeypatch):
             for name in names:
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(f"{name} from {root.name}\n")
+                path.write_text(f"{name} from {root.name}\n", encoding="utf-8")
 
     p = Place()
     p.env = env
@@ -55,7 +55,7 @@ def place(tmp_path, monkeypatch):
 
 def private(path: Path) -> bool:
     return (path.is_dir() and stat.S_IMODE(path.stat().st_mode) == 0o700
-            and (path / ".gitignore").read_text() == "*\n")
+            and (path / ".gitignore").read_text(encoding="utf-8") == "*\n")
 
 
 def test_the_root_is_the_session_dirs_mail_and_the_old_root_is_named_apart(place):
@@ -79,26 +79,26 @@ def test_a_live_dir_moves_whole_in_one_rename_and_old_code_still_reaches_it(plac
     assert (place.new / "ride" / "new" / "k1").is_file() and private(place.new)
     # The symlink: a writer on code from before the move lands in mail/.
     assert place.old.is_symlink()
-    (place.old / "stamps" / "ride-along").write_text("1\n")
+    (place.old / "stamps" / "ride-along").write_text("1\n", encoding="utf-8")
     assert (place.new / "stamps" / "ride-along").is_file()
     assert not moved.noteworthy and "moved 3 entries" in moved.lines[0]
 
 
 def test_moved_earlier_is_a_no_op_that_says_so(place):
     _seat.move_session_state(SID, place.env)
-    (place.new / "marks").write_text("kept\n")
+    (place.new / "marks").write_text("kept\n", encoding="utf-8")
     again = _seat.move_session_state(SID, place.env)
     assert not again.noteworthy and "moved earlier" in again.lines[0]
-    assert (place.new / "marks").read_text() == "kept\n" and place.old.is_symlink()
+    assert (place.new / "marks").read_text(encoding="utf-8") == "kept\n" and place.old.is_symlink()
 
 
 def test_both_present_folds_in_what_is_missing_keeps_mails_copy_and_names_the_clash(place):
     place.seed("address", "rules")
     place.new.mkdir(parents=True)
-    (place.new / "address").write_text("mail's own\n")
+    (place.new / "address").write_text("mail's own\n", encoding="utf-8")
     moved = _seat.move_session_state(SID, place.env)
-    assert (place.new / "address").read_text() == "mail's own\n"         # never overwritten
-    assert (place.new / "rules").read_text() == "rules from " + SID + "\n"  # folded in
+    assert (place.new / "address").read_text(encoding="utf-8") == "mail's own\n"         # never overwritten
+    assert (place.new / "rules").read_text(encoding="utf-8") == "rules from " + SID + "\n"  # folded in
     assert moved.noteworthy
     assert any("address" in line and "NOT linked" in line for line in moved.lines)
     assert place.old.is_dir() and not place.old.is_symlink()            # keeps its copy
@@ -109,14 +109,14 @@ def test_both_present_folds_in_what_is_missing_keeps_mails_copy_and_names_the_cl
 # ── the deep fold (the Rupert's (a), #9320): only a file can clash ─────────────
 def test_both_present_merges_the_marks_and_verdicts_logs_old_lines_first(place):
     place.old.mkdir(parents=True)
-    (place.old / "marks").write_text("old 1\nold 2\n")
-    (place.old / "verdicts").write_text('{"old": 1}')                  # no last newline
+    (place.old / "marks").write_text("old 1\nold 2\n", encoding="utf-8")
+    (place.old / "verdicts").write_text('{"old": 1}', encoding="utf-8")                  # no last newline
     place.new.mkdir(parents=True)
-    (place.new / "marks").write_text("new 1\n")
-    (place.new / "verdicts").write_text('{"new": 1}\n')
+    (place.new / "marks").write_text("new 1\n", encoding="utf-8")
+    (place.new / "verdicts").write_text('{"new": 1}\n', encoding="utf-8")
     moved = _seat.move_session_state(SID, place.env)
-    assert (place.new / "marks").read_text() == "old 1\nold 2\nnew 1\n"
-    assert (place.new / "verdicts").read_text() == '{"old": 1}\n{"new": 1}\n'
+    assert (place.new / "marks").read_text(encoding="utf-8") == "old 1\nold 2\nnew 1\n"
+    assert (place.new / "verdicts").read_text(encoding="utf-8") == '{"old": 1}\n{"new": 1}\n'
     assert place.old.is_symlink() and not moved.noteworthy
     assert "marks merged (old lines first)" in moved.lines[0]
     assert "verdicts merged (old lines first)" in moved.lines[0]
@@ -144,7 +144,7 @@ def test_a_stamp_on_both_sides_keeps_the_newer(place, newer):
     moved = _seat.move_session_state(SID, place.env)
     kept = place.new / "stamps" / "listening"
     assert kept.stat().st_mtime == late
-    assert kept.read_text() == f"stamps/listening from {SID if newer == 'old' else 'mail'}\n"
+    assert kept.read_text(encoding="utf-8") == f"stamps/listening from {SID if newer == 'old' else 'mail'}\n"
     assert place.old.is_symlink() and not moved.noteworthy
     assert "stamps/listening kept the newer" in moved.lines[0]
 
@@ -155,7 +155,7 @@ def test_a_file_on_both_sides_deeper_down_is_a_clash_named_by_its_path(place):
     moved = _seat.move_session_state(SID, place.env)
     assert moved.noteworthy
     assert any("ride/new/k1" in line and "NOT linked" in line for line in moved.lines)
-    assert (place.new / "ride" / "new" / "k1").read_text() == "ride/new/k1 from mail\n"
+    assert (place.new / "ride" / "new" / "k1").read_text(encoding="utf-8") == "ride/new/k1 from mail\n"
     assert (place.old / "ride" / "new" / "k1").is_file() and not place.old.is_symlink()
 
 
@@ -166,7 +166,7 @@ def test_after_a_fold_the_second_arm_is_moved_earlier(place):
     assert place.old.is_symlink() and not first.noteworthy
     second = _seat.move_session_state(SID, place.env)
     assert not second.noteworthy and len(second.lines) == 1 and "moved earlier" in second.lines[0]
-    assert (place.new / "marks").read_text() == f"marks from {SID}\nmarks from mail\n"
+    assert (place.new / "marks").read_text(encoding="utf-8") == f"marks from {SID}\nmarks from mail\n"
 
 
 # ── the first new-code writer moves (the Rupert's (b), #9320) ─────────────────
@@ -179,7 +179,7 @@ def test_a_hook_stamp_and_a_mark_before_the_first_listen_then_one_arm(place):
     `message mark` both land before the session re-arms. The first of them
     moves the state; the arm finds it moved; both sets of marks read."""
     place.seed("stamps/listening")
-    (place.old / "marks").write_text(_old_mark("old@test", "done"))
+    (place.old / "marks").write_text(_old_mark("old@test", "done"), encoding="utf-8")
     _seat.touch(None, _seat.RIDE_ALONG_STAMP, SID)                     # the hook, new code
     assert place.old.is_symlink()                                       # the first writer moved it
     _seat.write_mark(SimpleNamespace(name="eve"), "new@test", "read", SID,
@@ -197,7 +197,7 @@ def test_the_same_with_no_first_writer_move_the_deep_fold_alone_keeps_both(place
     monkeypatch.setattr(_seat, "ensure_root",
                         lambda session, env=None: _seat.make_root(_seat.session_root(session, env)))
     place.seed("stamps/listening")
-    (place.old / "marks").write_text(_old_mark("old@test", "done"))
+    (place.old / "marks").write_text(_old_mark("old@test", "done"), encoding="utf-8")
     _seat.touch(None, _seat.RIDE_ALONG_STAMP, SID)
     _seat.write_mark(SimpleNamespace(name="eve"), "new@test", "read", SID,
                      "2030-06-09T22:10:00+10:00")
@@ -277,7 +277,7 @@ def test_the_gap_an_old_dir_back_before_the_link_is_folded_and_the_link_retried(
         if len(calls) == 1:
             # A listener on old code recreates the dir in the window.
             (Path(dst) / "stamps").mkdir(parents=True)
-            (Path(dst) / "stamps" / "ride-along").write_text("x\n")
+            (Path(dst) / "stamps" / "ride-along").write_text("x\n", encoding="utf-8")
             raise FileExistsError(errno.EEXIST, "File exists", str(dst))
         return real(src, dst, *a, **k)
 
@@ -321,7 +321,7 @@ def test_unmoved_names_the_old_place_only_while_the_state_sits_there(place):
 def test_the_rules_loader_reads_the_session_layer_from_mail(place):
     from sessionmail import rules
     place.new.mkdir(parents=True)
-    (place.new / rules.RULES_FILE).write_text("ride from:*@delta.chat\n")
+    (place.new / rules.RULES_FILE).write_text("ride from:*@delta.chat\n", encoding="utf-8")
     layers = rules.load_layers("eve", SID, place.env)
     session = [layer for layer in layers if layer.name == rules.SESSION]
     assert session and any("delta.chat" in str(rule) for rule in session[0].rules)
@@ -341,12 +341,12 @@ def test_pager_rule_add_refuses_for_a_session_whose_state_sits_at_the_old_root(p
     assert result.exit_code == 2, result.output + result.stderr
     assert f"not moved; at {place.old}" in result.stderr and "pager listen" in result.stderr
     assert not place.new.exists()                                     # nothing written
-    assert (place.old / "rules").read_text() == f"rules from {SID}\n"  # and the old file untouched
+    assert (place.old / "rules").read_text(encoding="utf-8") == f"rules from {SID}\n"  # and the old file untouched
     # Moved (as the next `pager listen` does), the same add is taken.
     _seat.move_session_state(SID, place.env)
     result = CliRunner().invoke(cli, ["rule", "add", "ride", "from:*@delta.chat"], prog_name="pager")
     assert result.exit_code == 0, result.output + result.stderr
-    assert "from:*@delta.chat" in (place.new / "rules").read_text()
+    assert "from:*@delta.chat" in (place.new / "rules").read_text(encoding="utf-8")
 
 
 # ── at `pager listen`: the move happens first, and the banner says so ─────────
@@ -363,7 +363,7 @@ def _rig_places() -> tuple[Path, Path]:
 def test_pager_listen_moves_the_state_first_and_its_banner_says_what_it_did(rig):
     old, new = _rig_places()
     (old / "stamps").mkdir(parents=True)
-    (old / "stamps" / "ride-along").write_text("1\n")
+    (old / "stamps" / "ride-along").write_text("1\n", encoding="utf-8")
     rig.box()
     result = run("--timeout", "0.1")
     assert f"  state      : {new} - moved 1 entries from {old}" in result.stderr, result.stderr
@@ -375,9 +375,9 @@ def test_pager_listen_moves_the_state_first_and_its_banner_says_what_it_did(rig)
 def test_a_clash_at_listen_is_named_in_the_banner_and_sent_to_the_sessions_box(rig, monkeypatch):
     old, new = _rig_places()
     old.mkdir(parents=True)
-    (old / "rules").write_text("# old\n")
+    (old / "rules").write_text("# old\n", encoding="utf-8")
     new.mkdir(parents=True)
-    (new / "rules").write_text("# new\n")
+    (new / "rules").write_text("# new\n", encoding="utf-8")
     sent = []
     monkeypatch.setattr(pager, "_mta_send",
                         lambda req, env, mint=None: (sent.append(req), "<note@test.invalid>")[1])
@@ -388,5 +388,5 @@ def test_a_clash_at_listen_is_named_in_the_banner_and_sent_to_the_sessions_box(r
     notes = [r for r in sent if (pager.PAGER_NOTE, pager.NOTE_MOVED) in r.headers]
     assert len(notes) == 1 and notes[0].no_body
     assert notes[0].subject.startswith("pager: mail state - ") and "rules" in notes[0].subject
-    assert (new / "rules").read_text() == "# new\n" and (old / "rules").read_text() == "# old\n"
+    assert (new / "rules").read_text(encoding="utf-8") == "# new\n" and (old / "rules").read_text(encoding="utf-8") == "# old\n"
     assert old.is_dir() and not old.is_symlink()

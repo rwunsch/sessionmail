@@ -58,7 +58,7 @@ def rig(tmp_path, monkeypatch):
     monkeypatch.setattr(_seat, "idle_seconds", lambda session, now=None: 75.0)
     hooks_on = Path(os.environ["HOME"]) / _settings.RELATIVE
     hooks_on.parent.mkdir(parents=True, exist_ok=True)
-    hooks_on.write_text('{"version": 1, "hooks": true}\n')
+    hooks_on.write_text('{"version": 1, "hooks": true}\n', encoding="utf-8")
 
     class Rig:
         def __init__(self) -> None:
@@ -84,7 +84,7 @@ def rig(tmp_path, monkeypatch):
 
         def seen(self) -> int:
             m = _seat.marks_path(self.seat, "sess-a")
-            text = m.read_text() if m.exists() else ""
+            text = m.read_text(encoding="utf-8") if m.exists() else ""
             return sum(1 for line in text.splitlines() if " seen " in f" {line} ")
 
         def listening(self, session: str = "sess-a") -> Path:
@@ -394,11 +394,11 @@ def test_a_monitor_waits_for_the_other_listener_then_takes_over(rig):
 
         def script() -> None:
             time.sleep(0.4)
-            assert rig.listening().read_text().strip() == str(other.pid)
+            assert rig.listening().read_text(encoding="utf-8").strip() == str(other.pid)
             other.kill()
             other.wait()
             assert until(lambda: rig.listening().exists()
-                         and rig.listening().read_text().strip() == str(os.getpid()))
+                         and rig.listening().read_text(encoding="utf-8").strip() == str(os.getpid()))
             rig.deliver("after@example.invalid")
             assert until(lambda: rig.seen() >= 1)
             settle()
@@ -474,7 +474,7 @@ def test_a_child_monitor_flushes_its_line_down_a_pipe_and_pager_off_ends_it(rig,
     reaper = threading.Thread(target=proc.wait, daemon=True)
     try:
         assert until(lambda: rig.listening(sid).exists()
-                     and rig.listening(sid).read_text().strip() == str(proc.pid)), \
+                     and rig.listening(sid).read_text(encoding="utf-8").strip() == str(proc.pid)), \
             proc.stderr.read1(65536) if proc.poll() is not None else "never armed"
         rig.deliver("piped@example.invalid", sid)
         ready, _, _ = select.select([proc.stdout], [], [], DEADLINE)
@@ -559,7 +559,7 @@ def test_a_signal_the_instant_the_stamp_is_written_still_clears_it(
     result = monitor()
     assert result.exit_code == 0, result.stderr
     assert lines(result) == [], result.stdout
-    assert not rig.listening().exists(), f"stale stamp: {rig.listening().read_text()!r}"
+    assert not rig.listening().exists(), f"stale stamp: {rig.listening().read_text(encoding="utf-8")!r}"
 
 
 @pytest.mark.parametrize("first", ["a run that returns", "a SIGTERM"])
@@ -609,7 +609,7 @@ def test_a_second_signal_ends_a_shutdown_that_hangs(rig, sid, signame, monkeypat
     flock on `seq`, which has no deadline), so after the FIRST signal the
     child is stuck in its own shutdown - stamp already cleared, process
     still there. The SECOND ends it inside the bound."""
-    import fcntl
+    import platform_support as fcntl   # flock on any host
     import sys
 
     from sessionmail import _injectlog
@@ -630,7 +630,7 @@ def test_a_second_signal_ends_a_shutdown_that_hangs(rig, sid, signame, monkeypat
         assert until(lambda: any(r.get("event") == "start" and r.get("pid") == proc.pid
                                  for r in _injectlog.read_rows(sid))), \
             proc.stderr.read1(65536) if proc.poll() is not None else "never logged start"
-        assert rig.listening(sid).read_text().strip() == str(proc.pid)
+        assert rig.listening(sid).read_text(encoding="utf-8").strip() == str(proc.pid)
         d = _injectlog.log_dir(sid)
         lock = os.open(d / _injectlog.SEQ_FILE, os.O_RDWR | os.O_CREAT, 0o600)
         fcntl.flock(lock, fcntl.LOCK_EX)              # the `exit` row will wait on this
@@ -694,7 +694,7 @@ def _spawn_listen(rig, sid, *argv: str) -> subprocess.Popen:
 def _hold(sid: str, name: str) -> int:
     """Another process's lock on log file NAME, as a hook stalled inside
     its write would hold it (this test process is not the child)."""
-    import fcntl
+    import platform_support as fcntl   # flock on any host
 
     from sessionmail import _injectlog
 
@@ -848,7 +848,7 @@ def write_sidecar(directory: Path, pid: int, body) -> Path:
             data["sessionId"] = body["sessionId"]
         text = json.dumps(data)
     tmp = directory / f".{pid}.json.tmp"
-    tmp.write_text(text)
+    tmp.write_text(text, encoding="utf-8")
     os.replace(tmp, directory / f"{pid}.json")   # never a half-written read
     return directory / f"{pid}.json"
 
@@ -913,7 +913,7 @@ def test_follow_does_nothing_unless_the_id_changed(rig, sidecars, execv, capsys,
     pager.follow_session("sess-a", 4242, rig.seat, tried)
     assert execv.calls == []
     assert tried == set()
-    assert rig.listening().read_text().strip() == str(os.getpid())
+    assert rig.listening().read_text(encoding="utf-8").strip() == str(os.getpid())
     assert capsys.readouterr() == ("", "")
 
 
@@ -949,7 +949,7 @@ def test_follow_an_exec_that_fails_restamps_and_tries_once(rig, sidecars, monkey
     pager.follow_session("sess-a", 4242, rig.seat, tried)     # the next tick
     assert calls == ["sess-b"], "a failing exec is tried once per id, not every tick"
     assert os.environ[pager.FOLLOW_VAR] == "sess-a", "the environment was not put back"
-    assert rig.listening().read_text().strip() == str(os.getpid()), "not re-stamped"
+    assert rig.listening().read_text(encoding="utf-8").strip() == str(os.getpid()), "not re-stamped"
     out, err = capsys.readouterr()
     assert out == ""
     assert "could not start again under sess-b" in err and "still listening under sess-a" in err
@@ -1002,7 +1002,7 @@ def test_a_waiting_monitor_follows_a_clear_and_leaves_the_others_stamp(rig, side
         t.join(DEADLINE)
         assert isinstance(result.exception, Execd), (result.exception, result.stderr)
         assert execv.calls[0]["session"] == "sess-b"
-        assert rig.listening().read_text().strip() == str(other.pid)
+        assert rig.listening().read_text(encoding="utf-8").strip() == str(other.pid)
         assert result.stdout == ""
     finally:
         other.kill()

@@ -51,7 +51,7 @@ def store(seat, tmp_path, monkeypatch):  # noqa: F811
         for sub in ("new", "cur", "tmp"):
             (root / box / sub).mkdir(parents=True, exist_ok=True)
     profile = Path(os.environ["HOME"]) / ".notmuch-config.alpha"
-    profile.write_text("[database]\n")
+    profile.write_text("[database]\n", encoding="utf-8")
     monkeypatch.setenv(_index.VAR, _index.STORE)
     monkeypatch.setenv(_index.PROFILE_VAR, "alpha")
     _index.clear_cache()
@@ -83,7 +83,7 @@ def test_a_message_in_an_own_box_is_marked_when_the_index_is_empty(store, box):
     r = mark(MINE, "done")
     assert r.exit_code == EX_OK, r.output + r.stderr
     assert f"{MINE} done alpha {SESSION}" in store.marks
-    assert f"--config={store.profile}" in store.log.read_text(), "the store index was asked first"
+    assert f"--config={store.profile}" in store.log.read_text(encoding="utf-8"), "the store index was asked first"
 
 
 def test_a_message_only_in_a_foreign_box_is_still_no_such_message(store):
@@ -96,7 +96,7 @@ def test_a_message_only_in_a_foreign_box_is_still_no_such_message(store):
 
 def test_an_index_hit_is_marked_without_the_fallback(store):
     """The index answers: nothing changes, even for mail in no own box."""
-    store.payload.write_text(json.dumps(forest(message(ID, 1, "b@x.invalid", "hi"))))
+    store.payload.write_text(json.dumps(forest(message(ID, 1, "b@x.invalid", "hi"))), encoding="utf-8")
     r = mark(ID, "seen")
     assert r.exit_code == EX_OK, r.output + r.stderr
     assert f"{ID} seen" in store.marks
@@ -241,7 +241,7 @@ def test_host_mode_falls_back_to_the_own_boxes(store, monkeypatch, mode, box):
     r = mark(MINE, "done")
     assert r.exit_code == EX_OK, r.output + r.stderr
     assert f"{MINE} done alpha {SESSION}" in store.marks
-    log = store.log.read_text()
+    log = store.log.read_text(encoding="utf-8")
     assert f"--config={_index.profile_config()}\x1f" in log, \
         "host mode asks the host's sessionkit profile, never a store's"
     assert f"id:{MINE}" in log, "the index was asked first"
@@ -328,7 +328,7 @@ def _index_holds(store, *paths: Path) -> None:
     """The fake store index answers MINE with exactly PATHS as its files."""
     m = message(MINE, 1, "ears@example.invalid", "a turn")
     m["filename"] = [str(p) for p in paths]
-    store.payload.write_text(json.dumps(forest(m)))
+    store.payload.write_text(json.dumps(forest(m)), encoding="utf-8")
 
 
 def test_a_draft_only_index_answer_does_not_hide_the_finished_copy_in_an_own_box(store):

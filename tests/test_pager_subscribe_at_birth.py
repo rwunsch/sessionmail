@@ -106,7 +106,7 @@ def test_the_second_listen_does_nothing(fresh, monkeypatch):
     assert again.exit_code == EX_TIMEOUT, again.output
     assert banner(again) == [], again.stderr
     assert "born box" not in again.stderr
-    assert fresh.runs() == runs, fresh.log.read_text()
+    assert fresh.runs() == runs, fresh.log.read_text(encoding="utf-8")
 
 
 def test_one_rebuild_at_birth_routes_every_box(fresh, monkeypatch):
@@ -114,8 +114,8 @@ def test_one_rebuild_at_birth_routes_every_box(fresh, monkeypatch):
     birth file's boxes: N boxes cost no N extra rebuilds."""
     born_with(fresh, monkeypatch, "atomnote voicemode")
     assert listen().exit_code == EX_TIMEOUT
-    assert fresh.runs() == 1, fresh.log.read_text()
-    assert "--valias-only" not in fresh.log.read_text()
+    assert fresh.runs() == 1, fresh.log.read_text(encoding="utf-8")
+    assert "--valias-only" not in fresh.log.read_text(encoding="utf-8")
 
 
 def test_a_session_with_no_resolvable_seat_still_gets_its_rows(fresh, monkeypatch):
@@ -130,7 +130,7 @@ def test_a_session_with_no_resolvable_seat_still_gets_its_rows(fresh, monkeypatc
     assert result.exit_code == EX_TIMEOUT, result.output
     for box in ("atomnote", "voicemode"):
         assert rows(fresh.valias)[f"{box}@{HOST}"].endswith(f", {NEW}@{HOST}")
-    assert fresh.runs() == 1 and "--valias-only" in fresh.log.read_text()
+    assert fresh.runs() == 1 and "--valias-only" in fresh.log.read_text(encoding="utf-8")
     assert len(banner(result)) == 2, result.stderr
     (line,) = banner(result, "map")
     assert "--valias-only" in line and "generator ran" in line, line
@@ -149,7 +149,7 @@ def test_a_box_that_does_not_resolve_is_refused_named_and_turned_off(fresh, monk
     assert len(refused) == 1 and "nosuchbox" in refused[0], lines
     live = session_live_path(NEW, fresh.userhome)
     assert str(live) in refused[0], refused
-    assert json.loads(live.read_text()) == {"subscriptions": {"nosuchbox": False}}
+    assert json.loads(live.read_text(encoding="utf-8")) == {"subscriptions": {"nosuchbox": False}}
     assert fresh.subscribed(NEW) == ["atomnote"]
 
 
@@ -164,7 +164,7 @@ def test_another_seats_own_address_is_refused_and_never_routed(fresh, monkeypatc
     assert "REFUSED" in line and "ivan's own address" in line and "turned off" in line, line
     assert fresh.subscribed(NEW) == []
     assert NEW not in rows(fresh.valias).get(f"ivan@{HOST}", ""), fresh.valias
-    assert json.loads(session_env_path(NEW, fresh.userhome).read_text()) == {
+    assert json.loads(session_env_path(NEW, fresh.userhome).read_text(encoding="utf-8")) == {
         "subscriptions": {"ivan": True}}                              # the birth file untouched
 
 
@@ -228,8 +228,8 @@ def test_a_box_the_birth_subscribed_can_be_removed_and_stays_removed(fresh, monk
     done = sub("remove", "voicemode")
     assert done.exit_code == 0, done.output
     live = session_live_path(NEW, fresh.userhome)
-    assert json.loads(live.read_text()) == {"subscriptions": {"voicemode": False}}
-    assert json.loads(session_env_path(NEW, fresh.userhome).read_text()) == {
+    assert json.loads(live.read_text(encoding="utf-8")) == {"subscriptions": {"voicemode": False}}
+    assert json.loads(session_env_path(NEW, fresh.userhome).read_text(encoding="utf-8")) == {
         "subscriptions": {"atomnote": True, "voicemode": True}}
     assert fresh.subscribed(NEW) == ["atomnote"]
     assert NEW not in rows(fresh.valias).get(f"voicemode@{HOST}", "")
@@ -248,7 +248,7 @@ def test_a_hands_later_drop_in_wins_and_the_verbs_leave_it_alone(fresh, monkeypa
     born_with(fresh, monkeypatch, "atomnote")
     assert listen().exit_code == EX_TIMEOUT
     hand = session_env_path(NEW, fresh.userhome).with_name("90-judy.json")
-    hand.write_text(json.dumps({"subscriptions": {"atomnote": True}}))
+    hand.write_text(json.dumps({"subscriptions": {"atomnote": True}}), encoding="utf-8")
     done = sub("remove", "atomnote")
     assert done.exit_code != 0 and str(hand) in done.output, done.output
     assert not session_live_path(NEW, fresh.userhome).exists()

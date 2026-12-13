@@ -1,0 +1,182 @@
+"""What a test needs from the host that Windows does not have, said once.
+
+A test that drives a POSIX program (`/bin/sh`, `true`, `sleep`) or a `#!` script
+cannot run on Windows: it is SKIPPED there, with the program named. Nothing here
+acts on a POSIX host.
+
+- `posix_only_reason(args, kwargs)`: why a subprocess call cannot start on
+  Windows because it names a POSIX-only program, or None. `conftest.py` calls it
+  for every `Popen` on Windows and skips the test when it answers.
+- `executable_script_reason(path, mode)`: the same for `os.chmod` making a `#!`
+  stub executable; `conftest.py` skips the test on Windows when it answers.
+- `flock` and `LOCK_*`: `fcntl`'s, from `sessionplatform.locks`.
+- `posix_accounts`: marker for a test that patches the password database.
+- `needs_bash`: marker for a test that runs a real bash.
+- `IS_ROOT`, `MODES_NOT_ENFORCED`: the runner is root; or it is root or the host has
+  no POSIX modes at all. A test that makes a file unreadable or a folder
+  unwritable by its mode and expects the refusal is skipped when the latter holds.
+- `home_of_user()`: the user's real home (the password database where there is
+  one, else `USERPROFILE`), what `pwd.getpwuid(os.getuid()).pw_dir` is on POSIX.
+- `user_name()`: the account's login name, the same way.
+- `posix_modes`: marker for a test that asserts file modes or owners, which
+  Windows has not (`stat` there knows the read-only bit alone).
+- `mkfifo(path)` and `utime_nofollow(path, times)`: `os.mkfifo` (a skip where there
+  is none) and `os.utime(..., follow_symlinks=False)` (without the flag where the
+  host cannot take it).
+- `mkdirs(path)` and `write_text(path, text)`: make a directory tree and write a
+  file at any length, through `sessionplatform.paths.native` (a Windows path
+  of 248 characters or more needs the `\\\\?\\` form).
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+import pytest
+from sessionplatform.locks import LOCK_EX, LOCK_NB, LOCK_SH, LOCK_UN
+from sessionplatform.locks import flock as _flock
+from sessionplatform.paths import native
+
+#: Programs the suite starts by bare name that Windows has not.
+POSIX_TOOLS = frozenset({"sh", "bash", "true", "false", "sleep", "cat", "env", "kill", "chmod"})
+
+posix_modes = pytest.mark.skipif(
+    not hasattr(os, "getuid"),
+    reason="asserts POSIX file modes or owners; Windows has neither")
+
+
+def _argv0(args: Sequence[object], kwargs: Mapping[str, object]) -> str | None:
+    argv = args[0] if args else kwargs.get("args")
+    if isinstance(argv, (str, bytes, os.PathLike)) and not isinstance(argv, (list, tuple)):
+        first = os.fspath(argv)
+        text = first.decode() if isinstance(first, bytes) else first
+        return text.split()[0] if kwargs.get("shell") and text.split() else text
+    if isinstance(argv, Sequence) and argv:
+        first = os.fspath(argv[0]) if isinstance(argv[0], (str, bytes, os.PathLike)) else None
+        return first.decode() if isinstance(first, bytes) else first
+    return None
+
+
+def _shebang(path: str) -> bool:
+    try:
+        with open(path, "rb") as handle:
+            return handle.read(2) == b"#!"
+    except OSError:
+        return False
+
+
+def posix_only_reason(args: Sequence[object], kwargs: Mapping[str, object], *,
+                      windows: bool = os.name == "nt") -> str | None:
+    """Why the subprocess call (ARGS, KWARGS as given to `Popen`) cannot start on
+    Windows, or None. WINDOWS=False (a POSIX host) always answers None."""
+    if not windows or kwargs.get("shell"):
+        return None
+    argv0 = _argv0(args, kwargs)
+    if not argv0:
+        return None
+    env = kwargs.get("env")
+    path = (env if isinstance(env, Mapping) else os.environ).get("PATH", os.defpath)
+    if argv0.startswith("/"):
+        if not os.path.exists(argv0):
+            return f"runs {argv0}, which Windows has not"
+        return f"runs a #! script ({argv0}), which Windows cannot execute" if _shebang(argv0) else None
+    if os.sep in argv0 or "\\" in argv0:
+        return f"runs a #! script ({argv0}), which Windows cannot execute" if _shebang(argv0) else None
+    for folder in path.split(os.pathsep):
+        candidate = os.path.join(folder, argv0)
+        if folder and os.path.isfile(candidate) and _shebang(candidate):
+            return f"runs a #! script ({argv0}), which Windows cannot execute"
+    if argv0 in POSIX_TOOLS and shutil.which(argv0, path=path) is None:
+        return f"runs {argv0}, a POSIX program that Windows has not"
+    return None
+
+
+def flock(handle: int | object, operation: int) -> None:
+    """`fcntl.flock` on any host (`sessionplatform.locks`), taking a file object
+    as well as a descriptor, as `fcntl` does. A test imports this module `as fcntl`."""
+    _flock(handle if isinstance(handle, int) else handle.fileno(), operation)  # type: ignore[attr-defined]
+
+
+#: A test that patches the password database (`pwd.getpwuid`, `os.getuid`) that
+#: `sessionplatform.accounts` reads on POSIX; Windows reads the account another way,
+#: and `sessionplatform`'s own suite covers that.
+posix_accounts = pytest.mark.skipif(
+    os.name == "nt", reason="patches the password database, which Windows has not")
+
+#: A test that runs a real `bash` (a Windows host has none unless Git for Windows is installed).
+needs_bash = pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash, which this host has not")
+
+#: The runner is root: root reads a mode-000 file and writes a 0500 folder.
+IS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
+
+#: A file's mode cannot be what refuses a test's read or write: the runner is
+#: root, or the host (Windows) has no POSIX modes to enforce.
+MODES_NOT_ENFORCED = IS_ROOT or not hasattr(os, "getuid")
+
+
+#: `USERPROFILE`, read when the suite is imported (the conftest moves it per test).
+_PROFILE_AT_IMPORT = os.path.expanduser("~")
+
+
+def home_of_user() -> Path:
+    """The running user's real home: the password database's answer where there
+    is one, else the `USERPROFILE` the run started with (Windows has no password
+    database, and the conftest moves USERPROFILE for every test)."""
+    try:
+        import pwd
+    except ImportError:
+        return Path(_PROFILE_AT_IMPORT)
+    return Path(pwd.getpwuid(os.getuid()).pw_dir)
+
+
+def user_name() -> str:
+    """The running user's login name (the password database's, else `getpass`)."""
+    try:
+        import pwd
+    except ImportError:
+        import getpass
+        return getpass.getuser()
+    return pwd.getpwuid(os.getuid()).pw_name
+
+
+def executable_script_reason(path: object, mode: int, *, windows: bool = os.name == "nt") -> str | None:
+    """Why `os.chmod(PATH, MODE)` is a test making a `#!` script executable, which
+    Windows cannot run (it has no exec bit and no `#!`): the stubs the suite puts
+    on PATH are such scripts. None on a POSIX host or for any other chmod."""
+    if not windows or not mode & 0o111 or not isinstance(path, (str, bytes, os.PathLike)):
+        return None
+    return f"makes a #! script executable ({os.fsdecode(path)}), which Windows cannot run" \
+        if _shebang(os.fsdecode(path)) else None
+
+
+def mkfifo(path: str | os.PathLike[str], mode: int = 0o666) -> None:
+    """`os.mkfifo`, or a SKIP where the host has no named pipes in the file system."""
+    if not hasattr(os, "mkfifo"):
+        pytest.skip("needs os.mkfifo: Windows has no named pipes in the file system")
+    os.mkfifo(path, mode)
+
+
+def utime_nofollow(path: str | os.PathLike[str], times: tuple[float, float]) -> None:
+    """`os.utime(path, times, follow_symlinks=False)` where the host can set a
+    link's own times, else on what the link names (Windows)."""
+    if os.utime in os.supports_follow_symlinks:
+        os.utime(path, times, follow_symlinks=False)
+    else:
+        os.utime(path, times)
+
+
+def mkdirs(path: str | os.PathLike[str]) -> Path:
+    """PATH and its parents, at any length; the Path itself, as given."""
+    os.makedirs(native(path), exist_ok=True)
+    return Path(path)
+
+
+def write_text(path: str | os.PathLike[str], text: str) -> Path:
+    """TEXT (UTF-8) into PATH, its folder made first, at any length."""
+    mkdirs(Path(path).parent)
+    with open(native(path), "w", encoding="utf-8", newline="") as handle:
+        handle.write(text)
+    return Path(path)

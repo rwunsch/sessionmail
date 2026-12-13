@@ -112,7 +112,7 @@ def probe(tmp_path, monkeypatch):
     """The probe group, loaded in-process (its tools are built from it) and
     registered as the program the `probe` server's child runs."""
     source = tmp_path / "probe_cli.py"
-    source.write_text(PROBE)
+    source.write_text(PROBE, encoding="utf-8")
     spec = importlib.util.spec_from_file_location("sm926_probe_cli", source)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -272,7 +272,7 @@ def test_a_clients_cancel_kills_a_blocking_tools_child_and_the_server_still_answ
         while not pidfile.exists() and time.monotonic() < end:
             time.sleep(0.05)
         assert pidfile.exists(), "the child never started"
-        pid = int(pidfile.read_text())
+        pid = int(pidfile.read_text(encoding="utf-8"))
         proc.stdin.write(_req(None, "notifications/cancelled", {"requestId": 2, "reason": "gate"}))
         end = time.monotonic() + 5
         while _alive(pid) and time.monotonic() < end:
@@ -306,7 +306,7 @@ def _mail(root: Path) -> None:
         (box / "new" / f"1907238896.M{k}P926Q0.testhost").write_text(
             f"From: alpha@testhost\nTo: {SID}@testhost\nSubject: {subject}\n"
             f"Date: Sun, 09 Jun 2030 12:34:5{k} +0000\n"
-            f"Message-ID: <{k}.0926@testhost.session-mail>\n\nbody {k}\n")
+            f"Message-ID: <{k}.0926@testhost.session-mail>\n\nbody {k}\n", encoding="utf-8")
 
 
 def _req(i, method, params=None) -> bytes:

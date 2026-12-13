@@ -50,7 +50,7 @@ def _stamp(session: str = SESSION) -> Path:
 def _stamp_as(pid: int, session: str = SESSION) -> Path:
     path = _stamp(session)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"{pid}\n")
+    path.write_text(f"{pid}\n", encoding="utf-8")
     os.utime(path, (1_923_171_200, 1_923_171_200))    # an mtime a rewrite would move
     return path
 
@@ -82,7 +82,7 @@ def test_a_second_listen_refuses_with_exit_3_naming_the_first(rig, first, monkey
     said = [ln for ln in result.stderr.splitlines() if ln.strip()]
     assert len(said) == 1 and str(first) in said[0] and "refused" in said[0], said
     assert result.stdout == ""
-    assert stamp.read_text() == f"{first}\n"                 # its stamp is unchanged
+    assert stamp.read_text(encoding="utf-8") == f"{first}\n"                 # its stamp is unchanged
     assert _tree(tmp_path / "sessionmail", tmp_path / "mail") == before
     assert rig.marks() == ""
 
@@ -207,7 +207,7 @@ def test_a_second_arm_beside_the_monitor_is_calm_and_never_says_stop(
     assert said == [SIGNPOST.format(pid=first)], said
     assert result.stderr == ""
     assert "pager stop" not in result.output and "refused" not in result.output
-    assert stamp.read_text() == f"{first}\n"
+    assert stamp.read_text(encoding="utf-8") == f"{first}\n"
     assert _tree(tmp_path / "sessionmail", tmp_path / "mail") == before
     os.kill(first, 0)                                        # not signalled
 
@@ -236,7 +236,7 @@ def test_a_second_arm_beside_the_monitor_clears_a_deliberate_stop(rig, first, mo
     result = run("--timeout", "5")
     assert result.exit_code == pager.EX_MONITOR_HEARS, result.output
     assert not _seat.stopped_on_purpose(None, SESSION)
-    assert stamp.read_text() == f"{first}\n"
+    assert stamp.read_text(encoding="utf-8") == f"{first}\n"
     # SM-726 do-003 (design.md (l3)): clearing it is an UNMUTE, and says so,
     # under the signpost (which stays the FIRST line).
     said = [ln for ln in result.output.splitlines() if ln.strip()]
@@ -359,7 +359,7 @@ def test_sm758_listen_on_an_unheard_named_box_beside_the_monitor_is_not_calm(
     assert REFUSAL.format(pid=first, box=NAMED) in result.stderr.splitlines(), result.stderr
     assert f"message subscription add {NAMED}" in result.stderr.splitlines()[-1]
     assert "hears for you" not in result.output and "Do not re-run it" not in result.output
-    assert stamp.read_text() == f"{first}\n"                 # the monitor's stamp stands
+    assert stamp.read_text(encoding="utf-8") == f"{first}\n"                 # the monitor's stamp stands
     assert _tree(tmp_path / "sessionmail", tmp_path / "mail") == before
     assert rig.marks() == ""
     os.kill(first, 0)                                        # not signalled
@@ -485,7 +485,7 @@ def test_other_listener_writes_nothing_even_for_a_stale_stamp(rig):
     proc.wait()
     stamp = _stamp_as(proc.pid)
     assert _seat.other_listener(rig.seat, SESSION, ps=lambda: ({}, {})) is None
-    assert stamp.read_text() == f"{proc.pid}\n"
+    assert stamp.read_text(encoding="utf-8") == f"{proc.pid}\n"
 
 
 def test_the_listen_help_names_exit_3():

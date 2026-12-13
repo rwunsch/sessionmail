@@ -91,7 +91,7 @@ def _ps(monkeypatch, ppid: dict[int, int], cmd: dict[int, str]):
 def _stamp_as(pid: int, session: str) -> None:
     path = _seat.stamp_dir(None, session) / _seat.LISTENING_STAMP
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"{pid}\n")
+    path.write_text(f"{pid}\n", encoding="utf-8")
 
 
 def _descendant_tree(listen: int) -> tuple[dict[int, int], dict[int, str]]:
@@ -177,7 +177,7 @@ def test_off_under_a_fake_sid_stops_nothing_under_an_id_less_claude(
     result = CliRunner().invoke(pager.cli, ["off"], prog_name="pager")
     assert listener.poll() is None, f"A's listener was stopped: {result.output!r}"
     assert result.exit_code == pager.EX_NOTHING, result.output
-    assert (_seat.stamp_dir(None, SESSION_A) / _seat.LISTENING_STAMP).read_text() \
+    assert (_seat.stamp_dir(None, SESSION_A) / _seat.LISTENING_STAMP).read_text(encoding="utf-8") \
         == f"{listener.pid}\n"
     assert not _seat.stopped_on_purpose(rig.seat, SESSION_A)
 
@@ -255,7 +255,7 @@ def test_a_dead_pid_in_another_sessions_stamp_excludes_nothing(
     _stamp_as(dead.pid, SESSION_A)
     table = _ps(monkeypatch, *_one_claude_tree("claude", listener.pid))
     assert _seat.is_listening(rig.seat, fresh_session, ps=table) == listener.pid
-    assert (_seat.stamp_dir(None, SESSION_A) / _seat.LISTENING_STAMP).read_text() \
+    assert (_seat.stamp_dir(None, SESSION_A) / _seat.LISTENING_STAMP).read_text(encoding="utf-8") \
         == f"{dead.pid}\n"
 
 
@@ -268,7 +268,7 @@ def test_stamped_elsewhere_names_other_sessions_live_stamps_only(rig, listener):
     assert _seat._stamped_elsewhere(SESSION_A) == {}
     old = _seat.old_session_root(SESSION_W) / _seat.STAMPS_DIR / _seat.LISTENING_STAMP
     old.parent.mkdir(parents=True, exist_ok=True)
-    old.write_text(f"{os.getpid()}\n")
+    old.write_text(f"{os.getpid()}\n", encoding="utf-8")
     assert _seat._stamped_elsewhere(SESSION_A) == {os.getpid(): SESSION_W}
 
 

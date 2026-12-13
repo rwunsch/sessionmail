@@ -51,7 +51,7 @@ def plant(root: Path, n: int = PLANTED, boxes: int = 20) -> None:
             k = b * per + j
             (root / f"box{b:02d}" / ("cur" if j % 2 else "new") / f"1907238896.M{k}P1.{HOST}").write_text(
                 f"From: ivan\nTo: box{b:02d}\nSubject: planted {k}\n"
-                f"Message-ID: <1907238896.{k}.1@{HOST}.session-mail>\n\nbody\n")
+                f"Message-ID: <1907238896.{k}.1@{HOST}.session-mail>\n\nbody\n", encoding="utf-8")
 
 
 def stepping(step: float):
@@ -181,7 +181,7 @@ def notmuch_world(tmp_path, monkeypatch):
     write_fake(b / "notmuch", FAKE_NOTMUCH.format(python=sys.executable))
     profile = tmp_path / ".config" / "notmuch" / "sessionkit" / "config"
     profile.parent.mkdir(parents=True)
-    profile.write_text(f"[database]\npath={mail}\n")
+    profile.write_text(f"[database]\npath={mail}\n", encoding="utf-8")
     asked: list[float | None] = []
     real_run = subprocess.run
 

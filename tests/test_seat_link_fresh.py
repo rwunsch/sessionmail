@@ -54,7 +54,7 @@ def test_a_fresh_host_links_nothing_and_makes_no_old_root(fresh):   # case (a)
     assert not (home / ".sessionkit" / "mail" / "state").exists()
     # The mail dir itself is still made, private, where the session dir is.
     new = _seat.session_root(SID, env)
-    assert new.is_dir() and (new / ".gitignore").read_text() == "*\n"
+    assert new.is_dir() and (new / ".gitignore").read_text(encoding="utf-8") == "*\n"
     # The banner says why; a fresh host is not news for the session's box.
     assert moved.lines == [f"{new} - nothing to move at {old}", _seat._no_old_root(old)]
     assert "no old root" in moved.lines[1] and str(old.parent) in moved.lines[1]
@@ -126,15 +126,15 @@ def test_an_existing_old_dir_is_folded_and_linked_as_before(fresh, tmp_path, mon
     smhome = tmp_path / "smhome"
     old = smhome / "sessions" / SID
     (old / "stamps").mkdir(parents=True)
-    (old / "marks").write_text("old 1\n")
-    (old / "stamps" / "listening").write_text("1\n")
+    (old / "marks").write_text("old 1\n", encoding="utf-8")
+    (old / "stamps" / "listening").write_text("1\n", encoding="utf-8")
     monkeypatch.setenv("SESSIONMAIL_HOME", str(smhome))
     env = {**env, "SESSIONMAIL_HOME": str(smhome)}
     new = _seat.session_root(SID, env)
     new.mkdir(parents=True)
-    (new / "marks").write_text("new 1\n")
+    (new / "marks").write_text("new 1\n", encoding="utf-8")
     moved = _seat.move_session_state(SID, env)
-    assert (new / "marks").read_text() == "old 1\nnew 1\n"
+    assert (new / "marks").read_text(encoding="utf-8") == "old 1\nnew 1\n"
     assert (new / "stamps" / "listening").is_file()
     assert old.is_symlink() and old.resolve() == new.resolve() and not moved.noteworthy
 

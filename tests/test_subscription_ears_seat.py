@@ -114,7 +114,7 @@ def test_remove_of_a_seat_subscription_to_ears_is_not_refused(ears, monkeypatch)
     as_seat(monkeypatch, "ivan", IVAN_SID)
     path = ears.seat_file("ivan", "heard+airpods")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("# added by ivan (message subscription add heard+airpods --seat)\n")
+    path.write_text("# added by ivan (message subscription add heard+airpods --seat)\n", encoding="utf-8")
     done = sub("remove", "heard+airpods", "--seat")
     assert done.exit_code == 0, done.output
     assert not path.exists()

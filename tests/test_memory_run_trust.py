@@ -86,7 +86,7 @@ class Box:
         self.T = root
         for d in ("bin", "keys", "mail", "marks", "registry/certs"):
             (root / d).mkdir(parents=True, exist_ok=True)
-        (root / "bin" / "notmuch").write_text(NOTMUCH.format(T=root))
+        (root / "bin" / "notmuch").write_text(NOTMUCH.format(T=root), encoding="utf-8")
         (root / "bin" / "notmuch").chmod(0o755)
         self.order: list[dict] = []
         self.kids: list[list] = []
@@ -102,11 +102,11 @@ class Box:
 
     def cert(self, key: str, agent: str) -> None:
         """A session-birth-v1 cert in the registry for KEY, naming AGENT."""
-        t, b64 = (self.T / "keys" / f"{key}.pub").read_text().split()[:2]
+        t, b64 = (self.T / "keys" / f"{key}.pub").read_text(encoding="utf-8").split()[:2]
         h = hashlib.sha256(base64.b64decode(b64)).digest()[:16].hex()
         sid = f"{h[0:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:32]}"
         (self.T / "registry" / "certs" / f"{sid}.cert").write_text(
-            f"session-birth-v1\nsession-id: {sid}\npubkey: {t} {b64}\nagent: {agent}\n")
+            f"session-birth-v1\nsession-id: {sid}\npubkey: {t} {b64}\nagent: {agent}\n", encoding="utf-8")
 
     def msg(self, local: str, subject: str, key: str | None = None, v: int = 2,
             run: str | None = None, extra: dict | None = None, frm: str = AGENT,
@@ -135,7 +135,7 @@ class Box:
                 canon = (f"from: {frm}\nto: {AGENT}+memory\nsubject: {subject}\ndate: {date}\n"
                          f"message-id: {mid}\n\n{body}").rstrip("\n") + "\n"
                 hdr = S.format_v1(NS, self._sign(key, canon.encode()))
-        fn.write_text("\n".join(head + ([hdr] if hdr else [])) + "\n\n" + body)
+        fn.write_text("\n".join(head + ([hdr] if hdr else [])) + "\n\n" + body, encoding="utf-8")
         m = {"id": mid.strip("<>"), "timestamp": 2000 + len(self.order), "filename": [str(fn)],
              "headers": {"Subject": subject, "From": frm_h, "To": to, "Date": date},
              "body": [{"id": 1, "content-type": "text/plain", "content": body}]}
@@ -161,8 +161,8 @@ class Box:
         wake[1] = self.kids
         boot[1] = [wake]
         root[1] = [boot]
-        (self.T / "thread.json").write_text(json.dumps([[root]]))
-        (self.T / "root.json").write_text(json.dumps([[[root[0], []]]]))
+        (self.T / "thread.json").write_text(json.dumps([[root]]), encoding="utf-8")
+        (self.T / "root.json").write_text(json.dumps([[[root[0], []]]]), encoding="utf-8")
 
     # running ----------------------------------------------------------------
     def run(self, *argv: str, registry: bool = True, **env: str) -> subprocess.CompletedProcess:
@@ -185,7 +185,7 @@ class Box:
 
     def verify_log(self) -> list[str]:
         p = self.T / "verify.log"
-        return p.read_text().splitlines() if p.exists() else []
+        return p.read_text(encoding="utf-8").splitlines() if p.exists() else []
 
 
 _SIG = []
@@ -231,7 +231,7 @@ def real(tmp_path):
 def stub(tmp_path):
     b = Box(tmp_path)
     v = tmp_path / "bin" / "verify"
-    v.write_text(STUB_VERIFY.format(T=tmp_path))
+    v.write_text(STUB_VERIFY.format(T=tmp_path), encoding="utf-8")
     v.chmod(0o755)
     b.verifier = str(v)
     return b
@@ -317,13 +317,13 @@ def test_real_trust_is_asked_once_per_member_by_subprocess(real, tmp_path):
     log = tmp_path / "argv.log"
     w = tmp_path / "bin" / "verify-log"
     w.write_text(f'#!/usr/bin/env bash\necho "$*" >> "{log}"\n'
-                 f'exec "{Path(_mhs.MHS_DIR) / "session-mail-verify"}" "$@"\n')
+                 f'exec "{Path(_mhs.MHS_DIR) / "session-mail-verify"}" "$@"\n', encoding="utf-8")
     w.chmod(0o755)
     p = real.run(SESSION_MAIL_VERIFY=str(w))
     assert p.returncode == 3
-    trust = sorted(Path(l.split()[0]).name for l in log.read_text().splitlines() if "--trust" in l)
-    assert trust == ["w10", "w20", "w30", "w40"], log.read_text()
-    assert all(l.endswith("--trust --quiet") for l in log.read_text().splitlines() if "--trust" in l)
+    trust = sorted(Path(l.split()[0]).name for l in log.read_text(encoding="utf-8").splitlines() if "--trust" in l)
+    assert trust == ["w10", "w20", "w30", "w40"], log.read_text(encoding="utf-8")
+    assert all(l.endswith("--trust --quiet") for l in log.read_text(encoding="utf-8").splitlines() if "--trust" in l)
     assert real.ran() == ["owner"]
 
 
@@ -427,7 +427,7 @@ def test_stub_a_missing_verifier_is_refused(stub, tmp_path):
     # that membership never takes: only the --trust call can fail here.
     w = tmp_path / "bin" / "half-verify"
     w.write_text(f'#!/usr/bin/env bash\ncase " $* " in *" --trust "*) exec /nonexistent/verify ;; esac\n'
-                 f'exec "{stub.verifier}" "$@"\n')
+                 f'exec "{stub.verifier}" "$@"\n', encoding="utf-8")
     w.chmod(0o755)
     p = stub.run(SESSION_MAIL_VERIFY=str(w))
     assert p.returncode == 3 and stub.ran() == [], p.stdout + p.stderr
@@ -481,7 +481,7 @@ def test_stub_the_toml_shipwreck_is_not_mail_and_is_not_put_to_trust(stub):
     """No /BOOT/WAKE (no thread): the owner's local wake.toml runs as today."""
     (stub.T / f".{AGENT}").mkdir()
     (stub.T / f".{AGENT}" / "wake.toml").write_text(
-        f'[section.a]\norder = 10\ncommand = "touch {stub.T}/marks/toml"\n')
+        f'[section.a]\norder = 10\ncommand = "touch {stub.T}/marks/toml"\n', encoding="utf-8")
     p = stub.run()
     assert p.returncode == 0, p.stdout + p.stderr
     assert "SHIPWRECK fallback" in p.stdout and stub.ran() == ["toml"]
@@ -506,7 +506,7 @@ def _load(text: str | None = None) -> types.ModuleType:
 
 def test_the_threshold_is_one_constant_and_flipping_it_refuses_unblessed(monkeypatch):
     monkeypatch.setenv("CLAUDE_CODE_AGENT", "nobody")
-    text = EXECUTOR.read_text()
+    text = EXECUTOR.read_text(encoding="utf-8")
     assert text.count("\nREQUIRE_BLESSING = False\n") == 1
     m = _load()
     assert m.REQUIRE_BLESSING is False
@@ -522,11 +522,11 @@ def test_strict_mode_refuses_an_unblessed_signer(stub, monkeypatch):
     """Under (B) the verifier's rc 4 would be rc 1 already; even if a
     verifier still answered 4, strict mode does not run it."""
     monkeypatch.setenv("CLAUDE_CODE_AGENT", "nobody")
-    flip = _load(EXECUTOR.read_text().replace("\nREQUIRE_BLESSING = False\n",
+    flip = _load(EXECUTOR.read_text(encoding="utf-8").replace("\nREQUIRE_BLESSING = False\n",
                                               "\nREQUIRE_BLESSING = True\n"))
     pt = types.SimpleNamespace(VERIFY=[stub.verifier], VERIFY_TIMEOUT=5)
     f = stub.T / "mail" / "x"
-    f.write_text("X-Fixture-Sig: good\nX-Fixture-Trust: 4 TRUST: UNBLESSED reason=bless-absent\n\nx\n")
+    f.write_text("X-Fixture-Sig: good\nX-Fixture-Trust: 4 TRUST: UNBLESSED reason=bless-absent\n\nx\n", encoding="utf-8")
     ok, verdict = flip.trust_verdict(pt, {"file": str(f)})
     assert ok is False and "UNBLESSED" in verdict
     assert stub.verify_log()[-1].endswith("--trust --quiet --require-blessing")
@@ -543,7 +543,7 @@ open(os.environ["FAKE_LOG"], "w").write(os.environ.get("SESSION_REGISTRY", "<uns
 @pytest.fixture
 def env_oracle(tmp_path, monkeypatch):
     fake = tmp_path / "fake-mhs"
-    fake.write_text(ENV_ORACLE.format(python=sys.executable))
+    fake.write_text(ENV_ORACLE.format(python=sys.executable), encoding="utf-8")
     fake.chmod(0o755)
     log = tmp_path / "env.log"
     monkeypatch.setenv("SESSIONMAIL_MHS_ORACLE", str(fake))
@@ -558,7 +558,7 @@ def _mail_config(text: str | None) -> None:
     if text is None:
         path.unlink(missing_ok=True)
     else:
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
 
 
 @pytest.mark.parametrize("extra", [[], ["--list"]])
@@ -567,21 +567,21 @@ def test_the_click_door_fills_session_registry_from_config(env_oracle, tmp_path,
     _mail_config(json.dumps({"registry": str(tmp_path / "reg")}))
     r = CliRunner().invoke(memory.cli, ["run", "/BOOT/WAKE", *extra], prog_name="memory")
     assert r.exit_code == 0, r.output
-    assert env_oracle.read_text() == str(tmp_path / "reg")
+    assert env_oracle.read_text(encoding="utf-8") == str(tmp_path / "reg")
 
 
 def test_the_variable_wins_over_config_at_the_click_door(env_oracle, tmp_path, monkeypatch):
     monkeypatch.setenv("SESSION_REGISTRY", str(tmp_path / "from-env"))
     _mail_config(json.dumps({"registry": str(tmp_path / "from-config")}))
     CliRunner().invoke(memory.cli, ["run", "/BOOT/WAKE"], prog_name="memory")
-    assert env_oracle.read_text() == str(tmp_path / "from-env")
+    assert env_oracle.read_text(encoding="utf-8") == str(tmp_path / "from-env")
 
 
 def test_no_config_and_no_variable_leaves_it_unset_for_the_executor_to_refuse(env_oracle, monkeypatch):
     monkeypatch.delenv("SESSION_REGISTRY", raising=False)
     _mail_config(None)
     CliRunner().invoke(memory.cli, ["run", "/BOOT/WAKE"], prog_name="memory")
-    assert env_oracle.read_text() == "<unset>"
+    assert env_oracle.read_text(encoding="utf-8") == "<unset>"
 
 
 def test_trust_env_is_one_definition_shared_with_message_verify():
@@ -638,7 +638,7 @@ def test_the_banner_says_what_a_registry_is_and_that_none_is_made(executor):
 def test_the_page_the_banner_names_exists_and_says_the_same():
     """The pointer is live: the page and its section exist, and the section says the
     same two things the banner does (the shape, and that nothing here creates one)."""
-    text = SEAT_DOC.read_text()
+    text = SEAT_DOC.read_text(encoding="utf-8")
     assert "\n## The trust registry\n" in text
     section = text.split("\n## The trust registry\n", 1)[1]
     flat = " ".join(section.split())
@@ -660,7 +660,7 @@ def test_the_pages_seed_line_is_one_seat_init_accepts_and_is_made_up():
     """The example seed is the shape `seat init` copies namespaces= from, and every
     value in it is synthetic: a zero sid, the example namespace, a placeholder key."""
     from sessionmail import seat_init
-    section = SEAT_DOC.read_text().split("\n## The trust registry\n", 1)[1]
+    section = SEAT_DOC.read_text(encoding="utf-8").split("\n## The trust registry\n", 1)[1]
     block = section.split("```text\n", 1)[1].split("\n```", 1)[0]
     (seed,) = block.splitlines()
     m = seat_init.SESSION_LINE.match(seed)

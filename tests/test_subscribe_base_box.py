@@ -268,8 +268,8 @@ def test_the_supers_birth_subscription_is_not_turned_off(fresh_super):
     result = listen()
     assert result.exit_code == EX_TIMEOUT, result.output
     live = session_live_path(NEW, fresh_super.userhome)
-    assert not live.exists() or FLAT not in json.loads(live.read_text()).get(
-        "subscriptions", {}), live.read_text()
+    assert not live.exists() or FLAT not in json.loads(live.read_text(encoding="utf-8")).get(
+        "subscriptions", {}), live.read_text(encoding="utf-8")
 
 
 @pytest.fixture

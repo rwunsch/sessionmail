@@ -64,7 +64,7 @@ def msg(*argv: str):
 
 def marks() -> list[str]:
     p = _seat.marks_path(_seat.resolve(), _seat.session_id())
-    return p.read_text().splitlines() if p.exists() else []
+    return p.read_text(encoding="utf-8").splitlines() if p.exists() else []
 
 
 def assert_ambiguous(r, code: int) -> None:

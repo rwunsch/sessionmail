@@ -55,7 +55,7 @@ def fake_tailscale(bin_dir: Path, calls: Path) -> Path:
     path.write_text(
         "#!/bin/sh\n"
         f'echo "$*" >> "{calls}"\n'
-        f"printf '{{\"MagicDNSSuffix\": \"{TAILNET}\"}}\\n'\n")
+        f"printf '{{\"MagicDNSSuffix\": \"{TAILNET}\"}}\\n'\n", encoding="utf-8")
     path.chmod(path.stat().st_mode | stat.S_IXUSR)
     return path
 
@@ -163,7 +163,7 @@ def test_print_valias_no_fqdn_is_print_valias_less_every_fqdn_line(
     static.write_text(f"atomnote@{HOST}  beta@{HOST}\n"
                       f"bare  alpha\n"
                       f"fq@{FQDN}  eve@{FQDN}\n"
-                      f"elsewhere@otherhost  alpha\n")
+                      f"elsewhere@otherhost  alpha\n", encoding="utf-8")
 
     def run(*extra: str) -> subprocess.CompletedProcess:
         return _valias(
@@ -189,7 +189,7 @@ def test_a_static_key_under_this_host_is_keyed_short_when_the_suffix_is_unknown(
     """With no suffix asked, `<host>.<anything>` is this host, as the drop
     reads an address: the static key is kept, by its short form only."""
     static = tmp_path / "valias.static"
-    static.write_text(f"fq@{HOST}.{TAILNET}  eve\nfar@otherhost.{TAILNET}  eve\n")
+    static.write_text(f"fq@{HOST}.{TAILNET}  eve\nfar@otherhost.{TAILNET}  eve\n", encoding="utf-8")
     done = _valias(generator, tmp_path, [{"session_id": "s1"}], {}, ["s1"],
                    "--valias-static", str(static), "--no-fqdn",
                    env_over={"MAGICDNS_SUFFIX": None})

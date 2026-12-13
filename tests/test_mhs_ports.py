@@ -108,7 +108,7 @@ def test_the_door_runs_the_stand_in_verifier_end_to_end(ported, monkeypatch, tmp
     """`message verify`'s road: an unsigned file is rc 2 through the stand-in
     exactly as through the wrapper."""
     mail = tmp_path / "m.eml"
-    mail.write_text("From: a@b\nTo: c@d\nSubject: s\n\nbody\n")
+    mail.write_text("From: a@b\nTo: c@d\nSubject: s\n\nbody\n", encoding="utf-8")
     via_port = _mhs.run([*_mhs.oracle("verify"), str(mail)])
     out_port = capsys.readouterr()
     monkeypatch.delenv("SESSIONMAIL_BASH_PORTS")

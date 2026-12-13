@@ -64,7 +64,7 @@ def _empty_index(env) -> dict[str, str]:
 
 def _calls(tmp_path: Path) -> list[str]:
     log = tmp_path / "notmuch.log"
-    return log.read_text().splitlines() if log.exists() else []
+    return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
 
 
 def _news(tmp_path: Path) -> list[str]:
@@ -169,7 +169,7 @@ def test_an_existing_database_is_skipped(env, tmp_path, mailroot):
     key), but a `.notmuch` IS at its `database.path`: setup runs no `new`."""
     database = mailroot / ".notmuch"
     (database / "xapian").mkdir(parents=True)
-    (database / "xapian" / "iamglass").write_text("x")
+    (database / "xapian" / "iamglass").write_text("x", encoding="utf-8")
     before = snapshot(database)
     rc, out, _ = setup({**_empty_index(env), "FAKE_OLD_NOTMUCH": "1"})
     assert rc == _setup.EX_REMAINS, out
@@ -209,14 +209,14 @@ def test_a_strangers_notmuch_config_is_never_read(env, tmp_path, mailroot):
     theirs = tmp_path / "their-mail"
     theirs.mkdir()
     default = Path(env["HOME"]) / ".notmuch-config"
-    default.write_text(f"[database]\npath={theirs}\n")
+    default.write_text(f"[database]\npath={theirs}\n", encoding="utf-8")
     stranger = {**_empty_index(env), "NOTMUCH_CONFIG": str(default),
                 "NOTMUCH_DATABASE": str(theirs), "NOTMUCH_PROFILE": "theirs"}
     rc, out, _ = setup(stranger)
     assert rc == _setup.EX_OK, out
     calls = _calls(tmp_path)
     assert calls and all(c.startswith(f"--config={_profile(env)} ") for c in calls), calls
-    assert default.read_text() == f"[database]\npath={theirs}\n"
+    assert default.read_text(encoding="utf-8") == f"[database]\npath={theirs}\n"
     assert os.listdir(theirs) == []
     assert (mailroot / ".notmuch").is_dir()
 
@@ -329,9 +329,9 @@ def test_setup_output_keeps_the_hold(env, tmp_path, mailroot, case):
 def test_the_touched_docs_keep_the_hold():
     """The setup page and the README's setup lines, as this fix leaves them."""
     root = Path(__file__).resolve().parent.parent
-    page = (root / "docs" / "message-setup.md").read_text()
+    page = (root / "docs" / "message-setup.md").read_text(encoding="utf-8")
     assert not HOLD.search(page), HOLD.search(page)
-    readme = (root / "README.md").read_text()
+    readme = (root / "README.md").read_text(encoding="utf-8")
     setup_part = readme.split("**Then make the host ready**", 1)[1].split("\n\n`message`", 1)[0]
     assert not HOLD.search(setup_part), setup_part
     assert "--no-hooks" in page and "notmuch new" in setup_part

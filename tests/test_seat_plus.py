@@ -66,7 +66,7 @@ BAD = ["heard+", "+airpods", "heard++airpods", "heard+air+pods", "heard+Airpods"
 
 def wrapper_admits(address: str) -> bool:
     """The wrapper's own SEAT_ADDRESS test, run by bash, read from the file."""
-    line = next(ln for ln in WRAPPER.read_text().splitlines() if ln.startswith("SEAT_ADDRESS="))
+    line = next(ln for ln in WRAPPER.read_text(encoding="utf-8").splitlines() if ln.startswith("SEAT_ADDRESS="))
     script = f"{line}\n[[ \"$1\" =~ $SEAT_ADDRESS ]]"
     return subprocess.run(["/bin/bash", "-c", script, "-", address]).returncode == 0
 
@@ -114,10 +114,10 @@ def test_the_key_dir_is_named_by_the_address_plus_and_all(plus_minted, git_env):
 
 
 def test_the_cert_agent_line_is_the_address_exactly(plus_minted):
-    cert = (plus_minted["reg"] / "certs" / f"{plus_minted['sid']}.cert").read_text().splitlines()
+    cert = (plus_minted["reg"] / "certs" / f"{plus_minted['sid']}.cert").read_text(encoding="utf-8").splitlines()
     assert "agent: heard+airpods" in cert
     assert [ln for ln in cert if ln.startswith("agent:")] == ["agent: heard+airpods"]
-    assert (plus_minted["home"] / "birth-cert.txt").read_text().splitlines() == cert
+    assert (plus_minted["home"] / "birth-cert.txt").read_text(encoding="utf-8").splitlines() == cert
 
 
 def test_the_registry_commit_names_the_plus_seat_and_its_paths_are_sid_named(plus_minted, git_env):  # noqa: F811
@@ -183,7 +183,7 @@ def signed_as(sender, env, tmp_path, fake_sendmail, two_seats, cert_for: str,  #
                CLAUDE_SESSION_PUB=str(two_seats["seats"][cert_for]["pub"]),
                PATH=env["PATH"] + os.pathsep + os.path.dirname(shutil.which("ssh-keygen")))
     body = tmp_path / "body.md"
-    body.write_text("heard a turn\n")
+    body.write_text("heard a turn\n", encoding="utf-8")
     rc, _, err = sender.run(["eve", "--from", from_, "--subject", "heard", "--body-file",
                              str(body)], env)
     assert rc == EX_OK, err
@@ -268,7 +268,7 @@ def test_install_and_uninstall_a_plus_seat(plus_seat, launchctl_fake):
     assert launchctl_fake.calls()[-1] == ["bootstrap", f"gui/{os.getuid()}", report["SEAT_PLIST"]]
     held = subprocess.run(["ssh-add", "-L"], capture_output=True, text=True,
                           env={"PATH": "/usr/bin:/bin", "SSH_AUTH_SOCK": plus_seat["sock"]})
-    assert plus_seat["pub"].read_text().split()[1] in held.stdout, "the wrapper ran the plus seat"
+    assert plus_seat["pub"].read_text(encoding="utf-8").split()[1] in held.stdout, "the wrapper ran the plus seat"
     gone = message(env, "seat", "agent", "--uninstall", PLUS)
     assert gone.returncode == 0, gone.stderr
     assert not Path(report["SEAT_PLIST"]).exists() and not os.path.exists(plus_seat["sock"])
@@ -296,17 +296,17 @@ def test_the_wrapper_runs_a_plus_seat_on_its_default_socket(plus_seat):
         # answer: the key answers ssh-add -L a beat before the wrapper says so,
         # and a TERM in that beat (a loaded host) would race the line away.
         for _ in range(300):
-            if started in log.read_text() or proc.poll() is not None:
+            if started in log.read_text(encoding="utf-8") or proc.poll() is not None:
                 break
             time.sleep(0.1)
-        assert proc.poll() is None, log.read_text()
-        assert started in log.read_text(), log.read_text()
+        assert proc.poll() is None, log.read_text(encoding="utf-8")
+        assert started in log.read_text(encoding="utf-8"), log.read_text(encoding="utf-8")
         held = subprocess.run(["ssh-add", "-L"], capture_output=True, text=True,
                               env={"PATH": "/usr/bin:/bin", "SSH_AUTH_SOCK": plus_seat["sock"]})
-        assert plus_seat["pub"].read_text().split()[1] in held.stdout
+        assert plus_seat["pub"].read_text(encoding="utf-8").split()[1] in held.stdout
     finally:
         proc.terminate()
         proc.wait(timeout=15)
-    err = log.read_text()
+    err = log.read_text(encoding="utf-8")
     assert proc.returncode == 0, err
     assert "stopped by a signal" in err and not os.path.exists(plus_seat["sock"])

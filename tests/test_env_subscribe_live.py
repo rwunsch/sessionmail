@@ -50,7 +50,7 @@ def row(fleet, box: str) -> str:
 def not_live(tmp_path: Path, sid: str) -> None:
     """SID's Claude Code sidecar gone: the generator does not see it live."""
     for car in (tmp_path / "claude-sessions").glob("*.json"):
-        if json.loads(car.read_text())["sessionId"] == sid:
+        if json.loads(car.read_text(encoding="utf-8"))["sessionId"] == sid:
             car.unlink()
 
 
@@ -73,7 +73,7 @@ def hook_birth(sid: str) -> _birth.Birth:
     assert birth.regen == "detached", birth
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
-        lines = birth.record.read_text().splitlines()
+        lines = birth.record.read_text(encoding="utf-8").splitlines()
         if len(lines) > 1:
             return birth
         time.sleep(0.05)
@@ -88,7 +88,7 @@ def test_a_plus_box_at_birth_routes_like_a_bare_one(fresh, monkeypatch):
     box's shape is not what drops a row."""
     session_env(NEW, "voicemode+airpods voicemode", fresh.userhome)
     birth = hook_birth(NEW)
-    assert "generator ran" in birth.record.read_text().splitlines()[1]
+    assert "generator ran" in birth.record.read_text(encoding="utf-8").splitlines()[1]
     assert row(fresh, "voicemode+airpods") == f"voicemode+airpods@{HOST}, {NEW}@{HOST}"
     assert row(fresh, "voicemode").endswith(f", {NEW}@{HOST}")
     assert listen().exit_code == EX_TIMEOUT
@@ -110,7 +110,7 @@ def test_a_seatless_env_subscription_missed_at_birth_is_put_in_the_map_by_the_li
     session_env(NEW, "atomnote", fresh.userhome)
     before = fresh.runs()
     birth = hook_birth(NEW)
-    lines = birth.record.read_text().splitlines()
+    lines = birth.record.read_text(encoding="utf-8").splitlines()
     assert "exit 3" in lines[1] and "do not show it live" in lines[1], lines
     # The child said so, and re-ran ONCE (bounded), never a loop.
     assert len(lines) == 3, lines
@@ -165,7 +165,7 @@ def test_a_generator_snapshot_older_than_the_birth_must_not_drop_its_rows(
     while G_old is held, and G_old's write drops the row."""
     real_jq = shutil.which("jq")
     hold = tmp_path / "bin" / "jq"
-    hold.write_text(HOLD_JQ)
+    hold.write_text(HOLD_JQ, encoding="utf-8")
     hold.chmod(0o755)
     mark, go = tmp_path / "g_old.snapshot", tmp_path / "g_old.go"
     monkeypatch.setenv("REAL_JQ", real_jq)          # every run's jq; only G_old is held
@@ -235,7 +235,7 @@ exec "$FLEET_GEN" "$@"
 def front_gen(monkeypatch, tmp_path, name: str, text: str) -> Path:
     """Put TEXT in front of the fleet's generator wrapper."""
     path = tmp_path / "bin" / name
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     path.chmod(0o755)
     monkeypatch.setenv("FLEET_GEN", os.environ[_seat.GEN_VAR])
     monkeypatch.setenv(_seat.GEN_VAR, str(path))
@@ -247,7 +247,7 @@ def drop_from_row(fleet, box: str, sid: str) -> None:
     key, dest = f"{box}@{HOST}", f", {sid}@{HOST}"
     text = "".join(line.replace(dest, "") + "\n" if line.startswith(key + "\t") else line + "\n"
                    for line in fleet.valias.splitlines())
-    (fleet.maps / "valias").write_text(text)
+    (fleet.maps / "valias").write_text(text, encoding="utf-8")
     assert sid not in row(fleet, box)
 
 
@@ -261,8 +261,8 @@ def test_the_birth_file_is_written_before_the_births_generator_runs(fresh, monke
     monkeypatch.setenv("ENV_FILE", str(env_file))
     monkeypatch.setenv("ORDER_LOG", str(order))
     birth = hook_birth(NEW)
-    assert order.read_text().split() == ["present"], "the birth's run found the file"
-    lines = birth.record.read_text().splitlines()
+    assert order.read_text(encoding="utf-8").split() == ["present"], "the birth's run found the file"
+    lines = birth.record.read_text(encoding="utf-8").splitlines()
     assert "generator ran" in lines[1], lines
     assert lines[2] == "subscriptions: 1/1 in map", lines
     assert row(fresh, "atomnote") == f"atomnote@{HOST}, {NEW}@{HOST}"
@@ -273,7 +273,7 @@ def test_a_birth_file_written_after_the_run_is_routed_by_the_first_listen(fresh,
     file, so it routed nothing. The first listen measures the session's
     subscription rows, finds atomnote missing, and rebuilds ONCE."""
     birth = hook_birth(NEW)
-    assert len(birth.record.read_text().splitlines()) == 2, "nothing subscribed: no line 3"
+    assert len(birth.record.read_text(encoding="utf-8").splitlines()) == 2, "nothing subscribed: no line 3"
     session_env(NEW, "atomnote", fresh.userhome)        # written late
     assert NEW not in row(fresh, "atomnote")
     runs = fresh.runs()
@@ -294,7 +294,7 @@ def test_the_detached_child_reruns_once_when_its_run_missed_the_row(fresh, monke
     monkeypatch.setenv("MISS_MARK", str(tmp_path / "missed"))
     before = fresh.runs()
     birth = hook_birth(NEW)
-    lines = birth.record.read_text().splitlines()
+    lines = birth.record.read_text(encoding="utf-8").splitlines()
     assert "generator ran" in lines[1], lines
     assert lines[2].startswith("subscriptions: 1/1 in map (NOT in map after the first run: "
                                "atomnote; ran again: generator ran"), lines
@@ -347,7 +347,7 @@ exec "$REAL_JQ" "$@"
 
 def sidecar_of(tmp_path: Path, sid: str) -> Path:
     for car in (tmp_path / "claude-sessions").glob("*.json"):
-        if json.loads(car.read_text())["sessionId"] == sid:
+        if json.loads(car.read_text(encoding="utf-8"))["sessionId"] == sid:
             return car
     raise AssertionError(f"no sidecar for {sid}")
 
@@ -355,7 +355,7 @@ def sidecar_of(tmp_path: Path, sid: str) -> Path:
 def half_jq(monkeypatch, tmp_path, sid: str) -> Path:
     real_jq = shutil.which("jq")                  # BEFORE the wrapper is on PATH
     hold = tmp_path / "bin" / "jq"
-    hold.write_text(HALF_JQ)
+    hold.write_text(HALF_JQ, encoding="utf-8")
     hold.chmod(0o755)
     monkeypatch.setenv("REAL_JQ", real_jq)
     monkeypatch.setenv("HALF_CAR", str(sidecar_of(tmp_path, sid)))

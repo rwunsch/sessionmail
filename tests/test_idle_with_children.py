@@ -102,7 +102,7 @@ def scratch(tmp_path, monkeypatch):
                 "updatedAt": int((time.time() - updated_ago) * 1000),
                 "procStart": proc_start if proc_start is not None else _proc_start(os.getpid()),
                 "version": "2.1.296",
-            }))
+            }), encoding="utf-8")
             return path
 
         def mark(self, *, ago: float = 5.0, body: dict | None = None) -> Path:
@@ -112,7 +112,7 @@ def scratch(tmp_path, monkeypatch):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(body if body is not None else {
                 "v": 1, "at": time.time() - ago, "harness": "claude-code",
-                "event": "Stop", "background": 1}) + "\n")
+                "event": "Stop", "background": 1}) + "\n", encoding="utf-8")
             return path
 
     return Scratch()
@@ -178,7 +178,7 @@ def test_an_older_sessiontools_ignores_the_mark_exactly_as_today(scratch, monkey
     mark = Path(os.environ["HOME"]) / ".session" / "sessions" / SID / "turn-ended"
     mark.parent.mkdir(parents=True)
     mark.write_text(json.dumps({"v": 1, "at": time.time() - 5, "harness": "claude-code",
-                                "event": "Stop", "background": 1}) + "\n")
+                                "event": "Stop", "background": 1}) + "\n", encoding="utf-8")
     assert _seat.idle_seconds(SID) == 0.0
     assert pager.page_age(None, SID) == RUNNING_AGE
     assert pager.idle_state(SID) == f"busy -> {RUNNING_AGE:g}s"
@@ -349,7 +349,7 @@ def test_kill_a_live_listener_stamp_is_kept_whatever_the_state(seated, no_idlene
     when its pid is dead; an idle-with-children seat's live one stays."""
     stamp = _seat.stamp_dir(seated, SID) / _seat.LISTENING_STAMP
     stamp.parent.mkdir(parents=True, exist_ok=True)
-    stamp.write_text(f"{os.getpid()}\n")
+    stamp.write_text(f"{os.getpid()}\n", encoding="utf-8")
     assert _seat.is_listening(seated, SID, ps=lambda: ({}, {})) == os.getpid()
     assert stamp.exists()
 
@@ -416,7 +416,7 @@ def rig(tmp_path, monkeypatch, harness):
 
         def marks(self) -> str:
             m = _seat.marks_path(self.seat, SID)
-            return m.read_text() if m.exists() else ""
+            return m.read_text(encoding="utf-8") if m.exists() else ""
 
     return Rig()
 

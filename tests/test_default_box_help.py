@@ -127,7 +127,7 @@ def test_a_named_box_wins_over_the_session_box(root, monkeypatch, argv):
 # ── the README's self-test ─────────────────────────────────────────────────
 
 def quick_start() -> str:
-    text = README.read_text()
+    text = README.read_text(encoding="utf-8")
     m = re.search(r"^## Quick start\n(.*?)^## ", text, re.DOTALL | re.MULTILINE)
     assert m, "README has no Quick start section"
     return m.group(1)

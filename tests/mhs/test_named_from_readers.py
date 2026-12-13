@@ -31,7 +31,7 @@ def load(name):
 def load_verifier_local_part():
     """session-mail-verify runs at import (no __main__ guard), so its
     local_part() is lifted from the source text, not imported."""
-    src = open(os.path.join(HERE, "session-mail-verify")).read()
+    src = open(os.path.join(HERE, "session-mail-verify"), encoding="utf-8").read()
     start = src.index("def local_part(")
     end = src.index("\ndef ", start + 1)
     ns = {}
@@ -65,7 +65,7 @@ def test_the_owner_test_reduces_like_the_verifier(frm, want):
 
 
 def test_session_mail_run_verifies_with_the_readers_owner_test():
-    src = open(os.path.join(HERE, "session-mail-run")).read()
+    src = open(os.path.join(HERE, "session-mail-run"), encoding="utf-8").read()
     assert "pt.Members(AGENT)" in src
     assert "def from_local(" not in src
 

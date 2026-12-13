@@ -64,9 +64,9 @@ def _corpus(tmp_path: Path, senders: list[str], to: str = "ivan@hq") -> Path:
         (mail / "cur" / f"{i}:2,S").write_text(
             f"From: {sender}\nTo: {to}\nX-Original-To: {to}\n"
             f"Subject: probe {i}\nDate: Sun, 09 Jun 2030 12:00:00 +0000\n"
-            f"Message-ID: <probe{i}@test>\n\nbody\n")
+            f"Message-ID: <probe{i}@test>\n\nbody\n", encoding="utf-8")
     (tmp_path / "config").write_text(
-        f"[database]\npath={mail}\n[user]\nname=t\nprimary_email=t@hq\n[new]\ntags=\n")
+        f"[database]\npath={mail}\n[user]\nname=t\nprimary_email=t@hq\n[new]\ntags=\n", encoding="utf-8")
     subprocess.run(["notmuch", "new"], check=True, capture_output=True,
                    env={**os.environ, "NOTMUCH_CONFIG": str(tmp_path / "config")})
     return tmp_path / "config"
@@ -79,7 +79,7 @@ def _senders_matching(config: Path, query: str) -> set[str]:
     found = set()
     for path in out.stdout.split("\n"):
         if path.strip():
-            for line in Path(path).read_text().splitlines():
+            for line in Path(path).read_text(encoding="utf-8").splitlines():
                 if line.startswith("From: "):
                     found.add(line[6:].strip())
     return found

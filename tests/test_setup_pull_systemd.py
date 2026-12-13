@@ -86,7 +86,7 @@ def test_first_run_writes_and_enables_the_unit_then_the_second_is_done(host):
     assert host.launchctl.calls() == []
     assert not (host.home / "Library").exists()
     assert json.loads((host.home / ".sessionkit" / "mail" / "services" /
-                       "puller.json").read_text())["label"] == LABEL
+                       "puller.json").read_text(encoding="utf-8"))["label"] == LABEL
 
     host.sd.forget()
     rc2, out2, err2 = setup(host.env, "--pull")
@@ -98,7 +98,7 @@ def test_first_run_writes_and_enables_the_unit_then_the_second_is_done(host):
 
 def test_the_unit_runs_the_module_with_only_path_and_home(host):
     setup(host.env, "--pull")
-    text = host.unit.read_text()
+    text = host.unit.read_text(encoding="utf-8")
     log = _settings.log_dir(host.env) / _pull_agent.LOG_NAME
     assert (f"ExecStart=/usr/bin/env -i HOME={host.home} PATH={_pull_agent.JOB_PATH} "
             f"{sys.executable} -u -m sessionmail._puller\n") in text
@@ -138,13 +138,13 @@ def test_a_changed_unit_is_rewritten_stopped_and_started(host, monkeypatch):
 
 def test_a_foreign_unit_is_blocked_byte_identical_and_never_stopped(host):
     host.unit.parent.mkdir(parents=True)
-    host.unit.write_text("[Service]\nExecStart=/usr/bin/python3 -u /opt/elsewhere/puller.py\n")
+    host.unit.write_text("[Service]\nExecStart=/usr/bin/python3 -u /opt/elsewhere/puller.py\n", encoding="utf-8")
     host.sd.set_unit(UNIT)
     rc, out, _err = setup(host.env, "--pull")
     state, detail = step(out)
     assert state == _setup.BLOCKED, out
     assert "not a sessionmail puller" in detail and "pick another pull.label" in detail
-    assert host.unit.read_text().endswith("/opt/elsewhere/puller.py\n")
+    assert host.unit.read_text(encoding="utf-8").endswith("/opt/elsewhere/puller.py\n")
     assert host.writes() == []
 
 

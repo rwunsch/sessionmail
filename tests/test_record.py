@@ -123,7 +123,7 @@ def test_a_body_line_that_looks_like_a_record_is_not_the_record(repo, project):
     """Only the front matter is read and written; the body's lookalike stays."""
     assert _record.precheck(project).current is None
     _record.record(project, R1)
-    assert project.read_text().endswith('mail_root: "not-front-matter@example.invalid"\n')
+    assert project.read_text(encoding="utf-8").endswith('mail_root: "not-front-matter@example.invalid"\n')
 
 
 def test_crlf_front_matter_stays_crlf(repo):
@@ -135,13 +135,13 @@ def test_crlf_front_matter_stays_crlf(repo):
 def test_empty_front_matter_gets_the_line(repo):
     p = committed(repo, "P.md", "---\n---\nbody\n")
     _record.record(p, R1)
-    assert p.read_text() == f'---\nmail_root: "{R1}"\n---\nbody\n'
+    assert p.read_text(encoding="utf-8") == f'---\nmail_root: "{R1}"\n---\nbody\n'
 
 
 def test_mail_grammar_is_never_written(repo, project):
     """mail_root: only; mail_grammar is FROZEN and the wrapper's."""
     _record.record(project, R1)
-    assert project.read_text().count("mail_grammar") == 1
+    assert project.read_text(encoding="utf-8").count("mail_grammar") == 1
 
 
 # ── the no-op ────────────────────────────────────────────────────────────
@@ -161,7 +161,7 @@ def test_a_file_that_already_names_the_root_is_no_write_and_no_commit(repo, spel
 def test_the_commit_holds_exactly_one_path_and_leaves_others_alone(repo, project):
     """Another seat's STAGED file must not be swept into init's commit."""
     other = committed(repo, "other.md", "one\n")
-    other.write_text("two\n")
+    other.write_text("two\n", encoding="utf-8")
     git(repo, "add", "--", "other.md")
     sha = _record.record(project, R1, box="alpha")
     assert git(repo, "show", "--name-only", "--format=", sha).split() == ["projects/alpha/PROJECT.md"]
@@ -203,7 +203,7 @@ def test_precheck_accepts_a_clean_tracked_file(repo, project):
 def test_an_unfit_front_matter_is_refused_as_usage(repo, text, words):
     p = committed(repo, "P.md", text) if text else (repo / "P.md")
     if not text:
-        p.write_text("")
+        p.write_text("", encoding="utf-8")
         git(repo, "add", "--", "P.md")
         git(repo, "commit", "-q", "-m", "empty", "--", "P.md")
     head = git(repo, "rev-parse", "HEAD")
@@ -212,7 +212,7 @@ def test_an_unfit_front_matter_is_refused_as_usage(repo, text, words):
         assert str(p) in str(err) and words in str(err)
     assert refused(_record.precheck, p).code == 1
     assert refused(_record.precheck, p).kind == "record"
-    assert git(repo, "rev-parse", "HEAD") == head and p.read_text() == text
+    assert git(repo, "rev-parse", "HEAD") == head and p.read_text(encoding="utf-8") == text
 
 
 def test_a_missing_file_is_usage(repo):
@@ -223,17 +223,17 @@ def test_a_missing_file_is_usage(repo):
 def test_a_file_outside_any_repo_is_usage(tmp_path):
     p = tmp_path / "loose" / "P.md"
     p.parent.mkdir()
-    p.write_text("---\nname: x\n---\n")
+    p.write_text("---\nname: x\n---\n", encoding="utf-8")
     err = refused(_record.precheck, p)
     assert (err.code, err.kind) == (1, "record") and "not in a git work tree" in str(err)
 
 
 def test_an_untracked_file_is_usage(repo, project):
     p = repo / "new.md"
-    p.write_text("---\nname: x\n---\n")
+    p.write_text("---\nname: x\n---\n", encoding="utf-8")
     err = refused(_record.precheck, p)
     assert (err.code, err.kind) == (1, "record") and "untracked" in str(err)
-    assert p.read_text() == "---\nname: x\n---\n"
+    assert p.read_text(encoding="utf-8") == "---\nname: x\n---\n"
 
 
 def test_a_file_in_a_repository_with_no_commit_yet_is_usage(repo):
@@ -241,16 +241,16 @@ def test_a_file_in_a_repository_with_no_commit_yet_is_usage(repo):
     HEAD` exits 128, and precheck refuses as usage rather than guess
     (verify-001 round 2: the exit table did not name this cause)."""
     p = repo / "projects" / "alpha" / "PROJECT.md"
-    p.write_text(PROJECT)
+    p.write_text(PROJECT, encoding="utf-8")
     git(repo, "add", "--", "projects/alpha/PROJECT.md")
     err = refused(_record.precheck, p)
     assert (err.code, err.kind) == (1, "record") and "cannot compare it with HEAD" in str(err)
-    assert p.read_text() == PROJECT
+    assert p.read_text(encoding="utf-8") == PROJECT
 
 
 @pytest.mark.parametrize("stage", [False, True])
 def test_a_file_with_uncommitted_changes_is_usage(repo, project, stage):
-    project.write_text(PROJECT.replace("name: alpha", "name: beta"))
+    project.write_text(PROJECT.replace("name: alpha", "name: beta"), encoding="utf-8")
     if stage:
         git(repo, "add", "--", "projects/alpha/PROJECT.md")
     err = refused(_record.precheck, project)
@@ -325,7 +325,7 @@ def test_a_failed_pointer_move_names_both_ids_and_restores_the_old_one(repo, pro
 def test_a_file_that_changed_since_its_precheck_fails_as_record_not_usage(repo, project):
     """After a mint, even an 'unfit FILE' is exit 2 carrying the result."""
     _record.precheck(project)
-    project.write_text("no front matter any more\n")
+    project.write_text("no front matter any more\n", encoding="utf-8")
     err = refused(_record.record, project, R2, result=MINTED)
     assert (err.code, err.kind, err.result) == (2, "record", MINTED)
 
@@ -334,7 +334,7 @@ def test_a_file_that_changed_since_its_precheck_fails_as_record_not_usage(repo, 
 def test_an_id_that_cannot_be_written_back_is_refused(repo, project, bad):
     err = refused(_record.record, project, bad, result=MINTED)
     assert (err.code, err.kind, err.result) == (2, "record", MINTED)
-    assert project.read_text() == PROJECT
+    assert project.read_text(encoding="utf-8") == PROJECT
 
 
 def test_the_exit_code_stays_on_the_closed_table():
@@ -360,7 +360,7 @@ def linked(repo, project) -> Path:
 def test_a_symlink_is_followed_and_the_link_stays_a_link(repo, project, linked):
     sha = _record.record(linked, R1, box="alpha")
     assert linked.is_symlink() and linked.readlink() == Path("PROJECT.md")
-    assert f'mail_root: "{R1}"\n' in project.read_text()
+    assert f'mail_root: "{R1}"\n' in project.read_text(encoding="utf-8")
     assert git(repo, "show", "--name-only", "--format=", sha).split() == ["projects/alpha/PROJECT.md"]
     assert git(repo, "ls-files", "-s", "--", "projects/alpha/LINK.md").split()[0] == "120000"
     assert git(repo, "status", "--porcelain").strip() == ""
@@ -396,12 +396,12 @@ def test_a_link_into_another_repository_is_usage_naming_both(repo, project, tmp_
     err = refused(_record.precheck, link)
     assert (err.code, err.kind) == (1, "record")
     assert str(link) in str(err) and "its target is in" in str(err)
-    assert git(other, "rev-parse", "HEAD") == head and "mail_root" not in target.read_text()
+    assert git(other, "rev-parse", "HEAD") == head and "mail_root" not in target.read_text(encoding="utf-8")
 
 
 def test_a_link_to_a_file_outside_any_repository_is_usage(repo, project, tmp_path):
     loose = tmp_path / "loose.md"
-    loose.write_text("---\nname: x\n---\n")
+    loose.write_text("---\nname: x\n---\n", encoding="utf-8")
     link = repo / "LOOSE.md"
     link.symlink_to(loose)
     err = refused(_record.precheck, link)
@@ -423,7 +423,7 @@ def test_a_path_through_a_symlinked_directory_commits_in_the_real_repo(repo, pro
 def test_a_late_failure_names_the_id_the_file_still_holds(repo, project):
     _record.record(project, R1)
     _record.precheck(project)
-    project.write_text(project.read_text().replace("name: alpha", "name: dirty"))
+    project.write_text(project.read_text(encoding="utf-8").replace("name: alpha", "name: dirty"), encoding="utf-8")
     err = refused(_record.record, project, R2, result=MINTED)
     assert (err.code, err.kind) == (2, "record")
     assert f"still names {R1}" in str(err) and R2 in str(err)
@@ -442,7 +442,7 @@ def stranger_store(tmp_path) -> Path:
     (r / "projects" / "alpha").mkdir(parents=True)
     git(r, "init", "-q")
     p = r / "projects" / "alpha" / "PROJECT.md"
-    p.write_text(PROJECT)
+    p.write_text(PROJECT, encoding="utf-8")
     git(r, "add", "--", "projects/alpha/PROJECT.md")
     git(r, "-c", "user.name=Seed", "-c", "user.email=seed@example.invalid",
         "-c", "commit.gpgsign=false", "commit", "-q", "-m", "seed")
@@ -509,7 +509,7 @@ def test_the_record_keeps_an_env_identity_under_a_hostile_config(tmp_path, monke
 def identity_only(tmp_path) -> dict[str, str]:
     """A plain user config: an identity and nothing hostile."""
     cfg = tmp_path / "identity-only.gitconfig"
-    cfg.write_text(f"[user]\n\tname = {hostile_git.USER_NAME}\n\temail = {hostile_git.USER_EMAIL}\n")
+    cfg.write_text(f"[user]\n\tname = {hostile_git.USER_NAME}\n\temail = {hostile_git.USER_EMAIL}\n", encoding="utf-8")
     return {"GIT_CONFIG_GLOBAL": str(cfg)}
 
 

@@ -47,7 +47,7 @@ def _copy_suite(dest: Path) -> Path:
     shutil.copy2(ROOT / "pyproject.toml", dest / "pyproject.toml")
     shutil.copytree(ROOT / "tests", dest / "tests",
                     ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", "*.pyc"))
-    (dest / PROBE).write_text(PROBE_SOURCE)
+    (dest / PROBE).write_text(PROBE_SOURCE, encoding="utf-8")
     return dest
 
 

@@ -21,7 +21,7 @@ REMOVED = "sessionmail_subject_chars_removed_total"
 def series(path) -> dict[str, int]:
     """The file's samples, as a scraper reads them (comments skipped)."""
     out = {}
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if line and not line.startswith("#"):
             name, value = line.rsplit(" ", 1)
             out[name] = int(value)
@@ -59,7 +59,7 @@ def test_a_folded_send_has_its_own_series(textfile):
 def test_the_file_is_a_textfile_the_collector_reads(textfile):
     """HELP and TYPE for each metric, and both are counters."""
     _metrics.count("subject_folded", 0)
-    text = (textfile / _metrics.FILE).read_text()
+    text = (textfile / _metrics.FILE).read_text(encoding="utf-8")
     for name in ("sessionmail_send_total", REMOVED):
         assert f"# HELP {name} " in text and f"# TYPE {name} counter\n" in text
     assert text.endswith("\n")
@@ -106,7 +106,7 @@ def test_the_directory_falls_back_in_order(tmp_path, monkeypatch):
     assert _metrics.textfile_dir({}) == _metrics.HOMEBREW_DIR
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root writes anywhere")
+@pytest.mark.skipif(MODES_NOT_ENFORCED, reason="root writes anywhere")
 def test_an_unwritable_directory_is_a_notice_not_a_failure(textfile):
     textfile.chmod(stat.S_IRUSR | stat.S_IXUSR)
     try:
@@ -119,10 +119,10 @@ def test_an_unwritable_directory_is_a_notice_not_a_failure(textfile):
 
 def test_a_garbled_file_is_a_notice_and_is_left_alone(textfile):
     path = textfile / _metrics.FILE
-    path.write_text(f"{SHORTENED} not-a-number\n")
+    path.write_text(f"{SHORTENED} not-a-number\n", encoding="utf-8")
     said = _metrics.count("subject_shortened", 1)
     assert said.startswith("message send: counter not written: "), said
-    assert path.read_text() == f"{SHORTENED} not-a-number\n"
+    assert path.read_text(encoding="utf-8") == f"{SHORTENED} not-a-number\n"
 
 
 def test_concurrent_counts_lose_nothing(textfile):

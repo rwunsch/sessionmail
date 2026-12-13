@@ -18,10 +18,10 @@ the end of the module asserts that nothing was written there.
 
 from __future__ import annotations
 
+from platform_support import MODES_NOT_ENFORCED, home_of_user
 import errno
 import json
 import os
-import pwd
 import subprocess
 import time
 from pathlib import Path
@@ -31,7 +31,7 @@ import pytest
 from sessionmail import _settings
 
 KEYS = _settings.SWITCH_KEYS
-AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
+AS_ROOT = MODES_NOT_ENFORCED   # root, or a host whose modes refuse nothing
 NOT_AS_ROOT = pytest.mark.skipif(AS_ROOT, reason="root reads a mode-000 file")
 
 ALL_ON = _settings.Switches()
@@ -415,7 +415,7 @@ def test_the_old_settings_homes_are_never_read(tmp_path):
 # ── nothing reached the real home ──────────────────────────────────────────
 
 def _real_home() -> Path:
-    return Path(pwd.getpwuid(os.getuid()).pw_dir)
+    return Path(str(home_of_user()))
 
 
 @pytest.fixture(scope="module", autouse=True)

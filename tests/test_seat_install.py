@@ -137,7 +137,7 @@ def test_install_loads_the_agent_reinstall_is_idempotent_uninstall_takes_it_away
     # the effect: the agent answers, holding seat.pub's key
     held = subprocess.run(["ssh-add", "-L"], capture_output=True, text=True,
                           env={"PATH": "/usr/bin:/bin", "SSH_AUTH_SOCK": seat["sock"]})
-    assert seat["pub"].read_text().split()[1] in held.stdout
+    assert seat["pub"].read_text(encoding="utf-8").split()[1] in held.stdout
     # the plist: 0644, our Label, launchd's arguments
     assert stat.S_IMODE(seat["plist"].stat().st_mode) == 0o644
     job = plistlib.loads(seat["plist"].read_bytes())
@@ -397,7 +397,7 @@ def test_a_job_already_holding_the_label_is_refused(seat, launchctl_fake):
     """Loaded, but by another plist (here: none at our path): never replaced."""
     jobs = launchctl_fake.state / "jobs"
     jobs.mkdir(exist_ok=True)
-    (jobs / f"{LABEL}.json").write_text('{"plist": "/elsewhere.plist", "pid": null}')
+    (jobs / f"{LABEL}.json").write_text('{"plist": "/elsewhere.plist", "pid": null}', encoding="utf-8")
     done = message(seat["env"], "seat", "agent", "--install", ADDRESS)
     assert done.returncode == 2 and "a job already holds" in done.stderr
     assert not seat["plist"].exists()
@@ -436,7 +436,7 @@ def test_an_agent_that_never_answers_is_booted_out_and_rolled_back(seat, launchc
     monkeypatch.setattr(_launchd, "ANSWER_SECONDS", 0.5)
     launchctl_fake.knob("no-start")
     seat["log"].parent.mkdir(parents=True)
-    seat["log"].write_text("message seat agent: FAILED - something the agent said\n")
+    seat["log"].write_text("message seat agent: FAILED - something the agent said\n", encoding="utf-8")
     rc, out, err = in_process("install", ADDRESS, env=seat["env"])
     assert rc == 1 and out == ""
     assert "did not answer" in err and "booted it out" in err
@@ -569,12 +569,12 @@ def test_uninstall_never_deletes_or_moves_a_log_old_or_new(seat, launchctl_fake)
     byte for byte, mode for mode, as found."""
     env = seat["env"]
     assert message(env, "seat", "agent", "--install", ADDRESS).returncode == 0
-    seat["log"].write_text("the new log\n")
+    seat["log"].write_text("the new log\n", encoding="utf-8")
     old = seat["old_log"].parent
     (old / "Other.app").mkdir(parents=True)
-    seat["old_log"].write_text("the pre-0.3.2 log\n")
-    (old / "seat-agent.bot.bob.log").write_text("a sibling seat's log\n")
-    (old / "Other.app" / "x.log").write_text("somebody else's\n")
+    seat["old_log"].write_text("the pre-0.3.2 log\n", encoding="utf-8")
+    (old / "seat-agent.bot.bob.log").write_text("a sibling seat's log\n", encoding="utf-8")
+    (old / "Other.app" / "x.log").write_text("somebody else's\n", encoding="utf-8")
     new_before, old_before = _tree(seat["log"].parent), _tree(old)
     gone = message(env, "seat", "agent", "--uninstall", ADDRESS)
     assert gone.returncode == 0, gone.stderr
@@ -625,9 +625,9 @@ def test_every_test_file_that_installs_carries_the_fake():
     flags must name the fake too."""
     tests = Path(__file__).resolve().parent
     users = [p for p in tests.rglob("*.py")
-             if re.search(r"--(un)?install\b", p.read_text(errors="replace"))
+             if re.search(r"--(un)?install\b", p.read_text(errors="replace", encoding="utf-8"))
              and p.name != "conftest.py"]
     assert Path(__file__).resolve() in users, "the grep would find nothing: it is broken"
     for path in users:
-        text = path.read_text(errors="replace")
+        text = path.read_text(errors="replace", encoding="utf-8")
         assert "launchctl_fake" in text or _launchd.LAUNCHCTL_VAR in text, path

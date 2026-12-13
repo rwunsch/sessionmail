@@ -306,7 +306,7 @@ def _box(root, name: str, count: int, cur_every: int = 3) -> list[str]:
         n = f"{1923171200 + i}.M{i}P1.test"
         where, fname = ("cur", n + ":2,S") if i % cur_every == 0 else ("new", n)
         (root / name / where / fname).write_text(
-            f"From: beta@example.invalid\nSubject: {i}\nMessage-ID: <{i}@example.invalid>\n\nx\n")
+            f"From: beta@example.invalid\nSubject: {i}\nMessage-ID: <{i}@example.invalid>\n\nx\n", encoding="utf-8")
         names.append(n)
     return names
 
@@ -513,7 +513,7 @@ def scoop(tmp_path, monkeypatch):
     for d in ("tmp", "new", "cur"):
         (mail / SESSION / d).mkdir(parents=True)
     payload = tmp_path / "answer.json"
-    payload.write_text(json.dumps(forest()))
+    payload.write_text(json.dumps(forest()), encoding="utf-8")
     monkeypatch.setenv("SESSIONMAIL_ROOT", str(mail.parent))
     monkeypatch.setenv("SESSIONMAIL_HOME", str(home))
     monkeypatch.setenv("TM_AGENT_ADDRESS", "alpha")
@@ -546,7 +546,7 @@ def _arrive(mail, raw: str, *, before: int = 0) -> str:
     for _ in range(before):
         _n += 1
         (box / "cur" / f"{1907238896 + _n}.M{_n}P1.test:2,S").write_text(
-            f"From: beta@example.invalid\nSubject: old\nMessage-ID: <old{_n}@example.invalid>\n\nx\n")
+            f"From: beta@example.invalid\nSubject: old\nMessage-ID: <old{_n}@example.invalid>\n\nx\n", encoding="utf-8")
     _n += 1
     name = f"{1923171200 + _n}.M{_n}P1.test"
     (box / "new" / name).write_bytes(raw.encode())

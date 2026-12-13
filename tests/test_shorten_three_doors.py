@@ -59,10 +59,10 @@ def _setup(world, monkeypatch, *, host_on=True):  # noqa: F811
     locked = world.tmp / "locked" / "rules.locked"
     locked.parent.mkdir()
     if host_on:
-        locked.write_text("set subject-shorten on\n")
+        locked.write_text("set subject-shorten on\n", encoding="utf-8")
     monkeypatch.setenv("VERIFY_LOCKED", str(locked))
     wrapper = world.tmp / "message-wrapper.py"
-    wrapper.write_text(WRAPPER)
+    wrapper.write_text(WRAPPER, encoding="utf-8")
     return wrapper
 
 
@@ -106,11 +106,11 @@ def test_the_mcp_child_reads_the_locked_file_not_the_parents_seam(world, monkeyp
     send is refused exactly as today (kind subject, exit 2). Since SM-978 no
     file is ON, so the wrapper's file says `off` aloud; the parent's says on."""
     wrapper = _setup(world, monkeypatch, host_on=False)
-    (world.tmp / "locked" / "rules.locked").write_text("set subject-shorten off\n")
+    (world.tmp / "locked" / "rules.locked").write_text("set subject-shorten off\n", encoding="utf-8")
     monkeypatch.setattr("sessionmail.rules.locked_path",
                         lambda: world.tmp / "parent-only" / "rules.locked")
     (world.tmp / "parent-only").mkdir()
-    (world.tmp / "parent-only" / "rules.locked").write_text("set subject-shorten on\n")
+    (world.tmp / "parent-only" / "rules.locked").write_text("set subject-shorten on\n", encoding="utf-8")
     code, out, err, wire = _door(world, monkeypatch, wrapper, "mcp")
     assert code == 1 and not wire, (out, err)
     assert "subject" in out + err, (out, err)

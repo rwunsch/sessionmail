@@ -143,7 +143,7 @@ def test_the_macos_names_seam_reaches_a_tools_child_by_reference(monkeypatch, tm
     `scutil`, which the package's real seam falls back to when the PATH has none."""
     fake = tmp_path / "bin" / "scutil"
     fake.parent.mkdir()
-    fake.write_text("#!/bin/sh\nexit 0\n")
+    fake.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     fake.chmod(0o755)
     host_dir = os.path.dirname(_host.SCUTIL)
     monkeypatch.setenv("PATH", f"{fake.parent}{os.pathsep}{host_dir}")

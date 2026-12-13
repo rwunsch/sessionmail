@@ -10,14 +10,19 @@ from __future__ import annotations
 import datetime
 import subprocess
 from pathlib import Path
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import pytest
 
 from conftest import ANCHOR, ANCHOR_SUMMER
+from platform_support import needs_bash
 
 SH = Path(__file__).parent / "mhs" / "anchor.sh"
-SYDNEY = ZoneInfo("Australia/Sydney")
+try:
+    SYDNEY = ZoneInfo("Australia/Sydney")
+except ZoneInfoNotFoundError:   # Windows has no system tz database, and `tzdata` is no dependency
+    SYDNEY = None
+needs_tzdata = pytest.mark.skipif(SYDNEY is None, reason="no tz database on this host (Windows ships none)")
 PAIR = {"ANCHOR": ANCHOR, "ANCHOR_SUMMER": ANCHOR_SUMMER}
 
 
@@ -28,6 +33,7 @@ def sourced(name: str) -> str:
     return out.stdout
 
 
+@needs_bash
 @pytest.mark.parametrize("name", sorted(PAIR))
 def test_the_shell_anchor_equals_the_python_one(name):
     text = sourced(name)
@@ -40,9 +46,16 @@ def test_each_anchor_is_an_aware_utc_sunday_in_2030(name):
     value = PAIR[name]
     assert value.utcoffset() == datetime.timedelta(0)
     assert value.year == 2030
-    assert value.weekday() == value.astimezone(SYDNEY).weekday() == 6
+    assert value.weekday() == 6
 
 
+@needs_tzdata
+@pytest.mark.parametrize("name", sorted(PAIR))
+def test_each_anchor_is_a_sunday_in_sydney_too(name):
+    assert PAIR[name].astimezone(SYDNEY).weekday() == 6
+
+
+@needs_tzdata
 def test_anchor_is_sydney_standard_time_and_summer_is_daylight_time():
     assert ANCHOR.astimezone(SYDNEY).utcoffset() == datetime.timedelta(hours=10)
     assert ANCHOR_SUMMER.astimezone(SYDNEY).utcoffset() == datetime.timedelta(hours=11)

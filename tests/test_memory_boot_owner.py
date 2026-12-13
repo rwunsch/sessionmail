@@ -119,7 +119,7 @@ def rig(tmp_path_factory):
         (new.parent / "cur").mkdir()
         (new / f"1.{case}").write_text(mail(keys, f"shelf-{case}@{HOST}", frm, to, "BOOT letter",
                                             body_of(case), key, extra=[f"X-Original-To: {to}"],
-                                            **kw))
+                                            **kw), encoding="utf-8")
     # the memory tree for cat and --boot: [ROOT] -> [BOOT] -> items 1..4
     md = T / "maildir"
     md.mkdir()
@@ -129,7 +129,7 @@ def rig(tmp_path_factory):
         mto = f"{AGENT}+memory@{HOST}"
         body = subject if body is None else body
         fn = md / local
-        fn.write_text(mail(keys, f"{local}@{HOST}", frm, mto, subject, body, key))
+        fn.write_text(mail(keys, f"{local}@{HOST}", frm, mto, subject, body, key), encoding="utf-8")
         m = {"id": f"{local}@{HOST}", "timestamp": ts or (2000 + len(order)), "filename": [str(fn)],
              "headers": {"Subject": subject, "From": frm, "To": mto, "Date": DATE},
              "body": [{"id": 1, "content-type": "text/plain", "content": body}]}
@@ -142,8 +142,8 @@ def rig(tmp_path_factory):
                item("b3", "3 unsigned letter", key=None, body="UNSIGNED", ts=3003),
                item("b4", "4 intruder letter", key="attacker", frm=INTRUDER, body="INTRUDER", ts=3004)]
     root[1] = [boot]
-    (T / "thread.json").write_text(json.dumps([[root]]))
-    (T / "root.json").write_text(json.dumps([[[root[0], []]]]))
+    (T / "thread.json").write_text(json.dumps([[root]]), encoding="utf-8")
+    (T / "root.json").write_text(json.dumps([[[root[0], []]]]), encoding="utf-8")
     stub = T / "bin" / "notmuch"
     stub.parent.mkdir()
     stub.write_text(f"""#!/usr/bin/env bash
@@ -157,7 +157,7 @@ for a in "$@"; do
   case "$a" in --body=false|--body=true) cat "{T}/thread.json"; exit 0 ;; esac
 done
 exit 0
-""")
+""", encoding="utf-8")
     stub.chmod(0o755)
     home = T / "home"
     home.mkdir()
@@ -168,7 +168,7 @@ exit 0
     xdg = T / "xdg"
     profile = xdg / "notmuch" / "sessionkit" / "config"
     profile.parent.mkdir(parents=True)
-    profile.write_text(f"[database]\npath={T / 'no-notmuch-database'}\n")
+    profile.write_text(f"[database]\npath={T / 'no-notmuch-database'}\n", encoding="utf-8")
     # The child's environment is built from named keys only, never a copy
     # of the runner's: this module-scoped rig is built before the hermetic
     # fixture runs, so a copy would carry the runner's real environment.
@@ -302,9 +302,9 @@ def refusing(tmp_path_factory):
     dst = tmp_path_factory.mktemp("sm762r") / "sessionmail"
     shutil.copytree(PKG, dst, ignore=shutil.ignore_patterns("__pycache__"))
     sig = dst / "_sig.py"
-    text = sig.read_text()
+    text = sig.read_text(encoding="utf-8")
     assert text.count("\nREFUSE_UNPINNED = False\n") == 1
-    sig.write_text(text.replace("\nREFUSE_UNPINNED = False\n", "\nREFUSE_UNPINNED = True\n"))
+    sig.write_text(text.replace("\nREFUSE_UNPINNED = False\n", "\nREFUSE_UNPINNED = True\n"), encoding="utf-8")
     return dst
 
 

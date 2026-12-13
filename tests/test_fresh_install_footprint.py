@@ -174,7 +174,7 @@ def new_user_path(home: Path, sid: str, registry: Path) -> list[str]:
     said.append(f"$ message setup --box {BOX} -> {rc}\n{out.getvalue()}{err.getvalue()}")
     assert rc == 0, said[-1]
     body = home.parent / "body.md"
-    body.write_text("hello from a fresh host\n")
+    body.write_text("hello from a fresh host\n", encoding="utf-8")
 
     terminal = {"CLAUDE_CODE_AGENT": SEAT, "CLAUDE_CODE_SESSION_ID": None}
     session = {"CLAUDE_CODE_AGENT": None, "CLAUDE_CODE_SESSION_ID": sid}

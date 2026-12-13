@@ -299,10 +299,10 @@ def test_message_send_in_a_plain_pane_refuses_and_sends_nothing(tmp_path, siblin
     The MTA is a recorder under tmp_path, asserted untouched."""
     sent = tmp_path / "sendmail.log"
     fake = tmp_path / "fake-sendmail"
-    fake.write_text(f"#!/bin/sh\necho \"$@\" >>{shlex.quote(str(sent))}\ncat >/dev/null\n")
+    fake.write_text(f"#!/bin/sh\necho \"$@\" >>{shlex.quote(str(sent))}\ncat >/dev/null\n", encoding="utf-8")
     fake.chmod(0o755)
     body = tmp_path / "body.md"
-    body.write_text("probe\n")
+    body.write_text("probe\n", encoding="utf-8")
     env = run_env(tmp_path, sibling, EMAIL="proj+t-1.foreman@hq",
                   SESSIONMAIL_SENDMAIL=str(fake))
     assert env["SESSIONMAIL_SENDMAIL"] == str(fake)
@@ -312,7 +312,7 @@ def test_message_send_in_a_plain_pane_refuses_and_sends_nothing(tmp_path, siblin
     assert p.returncode != 0, p.stdout + p.stderr
     assert "no seat in the environment to send From" in p.stderr, p.stderr
     assert f"inherited from claude pid {sibling}" in p.stderr, p.stderr
-    assert not sent.exists(), sent.read_text()
+    assert not sent.exists(), sent.read_text(encoding="utf-8")
 
 
 def test_message_list_in_a_plain_pane_lists_no_box_of_the_seat(tmp_path, sibling):
@@ -415,12 +415,12 @@ def test_a_pane_on_a_tmux_server_started_under_claude_resolves_no_seat(tmp_path)
         subprocess.run([*tmux, "new-session", "-d", "-s", "p", "/bin/sh", "-c", script],
                        env=env, check=True, timeout=30, capture_output=True)
         deadline = time.monotonic() + 30
-        while "exit=" not in (out.read_text() if out.exists() else ""):
+        while "exit=" not in (out.read_text(encoding="utf-8") if out.exists() else ""):
             assert time.monotonic() < deadline, "the pane never finished"
             time.sleep(0.05)
     finally:
         subprocess.run([*tmux, "kill-server"], env=env, timeout=30, capture_output=True)
         shutil.rmtree(sockdir, ignore_errors=True)
-    text = out.read_text()
+    text = out.read_text(encoding="utf-8")
     assert "exit=2" in text, text
     assert f"inherited from claude pid {os.getpid()}" in text, text

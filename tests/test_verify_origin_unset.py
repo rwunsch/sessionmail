@@ -67,17 +67,17 @@ class World:
                         "-f", str(self.key)], check=True, stdin=subprocess.DEVNULL)
         self.registry = root / "registry"
         (self.registry / "certs").mkdir(parents=True)
-        t, b64 = (root / "k.pub").read_text().split()[:2]
+        t, b64 = (root / "k.pub").read_text(encoding="utf-8").split()[:2]
         h = hashlib.sha256(base64.b64decode(b64)).digest()[:16].hex()
         sid = f"{h[0:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:32]}"
         (self.registry / "certs" / f"{sid}.cert").write_text(
-            f"session-birth-v1\nsession-id: {sid}\npubkey: {t} {b64}\nagent: {SEAT}\n")
+            f"session-birth-v1\nsession-id: {sid}\npubkey: {t} {b64}\nagent: {SEAT}\n", encoding="utf-8")
 
     def postconf(self, origin: str) -> None:
         """A `postconf` that answers `-xh myorigin` with ORIGIN, as postfix would."""
         fake = self.bin / "postconf"
         fake.write_text('#!/bin/sh\n[ "$1 $2" = "-xh myorigin" ] && '
-                        f'echo {origin} && exit 0\nexit 1\n')
+                        f'echo {origin} && exit 0\nexit 1\n', encoding="utf-8")
         fake.chmod(0o755)
 
     def mail(self, origin: str) -> Path:
@@ -97,7 +97,7 @@ class World:
                                 capture_output=True, check=True).stdout.decode()
         armor = "".join(line for line in signed.split("\n") if line and "SSH SIGNATURE" not in line)
         out = self.root / f"mail-{origin}.eml"
-        out.write_text("\n".join(head + [_sig.format_header(NS, h, p, armor)]) + "\n\n" + body)
+        out.write_text("\n".join(head + [_sig.format_header(NS, h, p, armor)]) + "\n\n" + body, encoding="utf-8")
         return out
 
     def env(self, **extra: str) -> dict[str, str]:

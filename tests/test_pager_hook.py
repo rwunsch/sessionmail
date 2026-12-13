@@ -12,6 +12,7 @@ pointing at it, no notmuch, fixtures `alpha` at `example.invalid`.
 
 from __future__ import annotations
 
+from platform_support import MODES_NOT_ENFORCED
 import json
 import re
 import subprocess
@@ -103,13 +104,13 @@ def arm(root: Path) -> None:
     """A listening stamp holding a live pid (our own) = armed."""
     d = stamps(root)
     d.mkdir(parents=True, exist_ok=True)
-    (d / _seat.LISTENING_STAMP).write_text(str(os.getpid()))
+    (d / _seat.LISTENING_STAMP).write_text(str(os.getpid()), encoding="utf-8")
 
 
 # ── the lines: one file, both hooks ──────────────────────────────────────
 
 def test_the_lines_live_in_one_file():
-    lines = tomllib.loads((ROOT / "src/sessionmail/hook_lines.toml").read_text())
+    lines = tomllib.loads((ROOT / "src/sessionmail/hook_lines.toml").read_text(encoding="utf-8"))
     # SM-450: plus the settings file's two lines (design.md D5)
     # SM-706: plus the not-yet line (`pager status` before claude starts),
     # and the listening line for the pager monitor (amendment 3)
@@ -169,7 +170,7 @@ def test_pager_stop_is_pager_off():
 # ── the plugin's registration ────────────────────────────────────────────
 
 def test_hooks_json_registers_both_events_through_the_shim():
-    spec = json.loads((ROOT / "hooks/hooks.json").read_text())
+    spec = json.loads((ROOT / "hooks/hooks.json").read_text(encoding="utf-8"))
     events = spec["hooks"]
     # PreToolUse is mail-guard's, not the pager's: tests/test_mail_guard_wiring.py
     assert set(events) == {"SessionStart", "Stop", "PostToolBatch", "UserPromptSubmit",
@@ -180,7 +181,7 @@ def test_hooks_json_registers_both_events_through_the_shim():
         assert cmds == [f'"${{CLAUDE_PLUGIN_ROOT}}/hooks/pager-hook" {verb}'], cmds
     shim = ROOT / "hooks/pager-hook"
     assert shim.stat().st_mode & stat.S_IXUSR, "the shim must be executable"
-    body = shim.read_text()
+    body = shim.read_text(encoding="utf-8")
     assert 'exec "$PAGER_CMD" hook "$@"' in body
     assert "command -v sessionpager" in body, "prefer the name no OS ships (Debian: /usr/bin/pager is less)"
     assert "CLAUDE_CODE_SESSION_ID" not in body, "no second copy of the seat rule in shell"
@@ -190,9 +191,9 @@ def test_user_prompt_submit_runs_the_very_same_command_as_post_tool_batch():
     """SM-640 R6: the same code, run by both hooks without duplication.
     The UserPromptSubmit registration is PostToolBatch's, byte for byte:
     command, type and timeout. No second script, no second verb, no matcher."""
-    events = json.loads((ROOT / "hooks/hooks.json").read_text())["hooks"]
+    events = json.loads((ROOT / "hooks/hooks.json").read_text(encoding="utf-8"))["hooks"]
     assert events["UserPromptSubmit"] == events["PostToolBatch"]
-    raw = (ROOT / "hooks/hooks.json").read_text()
+    raw = (ROOT / "hooks/hooks.json").read_text(encoding="utf-8")
     assert raw.count('/hooks/pager-hook\\" batch"') == 2, "batch is wired to exactly two events"
 
 
@@ -200,7 +201,7 @@ def test_the_hooks_json_description_says_what_user_prompt_submit_does():
     """SM-640 do-004: the description says what UPS does - it notifies and
     stamps only when it carries; a typed prompt only with carry-prompt on;
     a subagent never; the hooks off, silent."""
-    text = json.loads((ROOT / "hooks/hooks.json").read_text())["description"]
+    text = json.loads((ROOT / "hooks/hooks.json").read_text(encoding="utf-8"))["description"]
     ups = text[text.index("UserPromptSubmit (wake carry)"):text.index("PreToolUse (Bash)")]
     for needle in ("SAME command as PostToolBatch", "<task-notification>", "carry stamp",
                    "set carry-prompt on", "default off", "set carry off",
@@ -364,7 +365,7 @@ def test_batch_finds_a_stampless_monitor_by_ancestry_from_the_same_table(seat, m
 def test_batch_gives_queued_mail_once_and_the_state_line_once(seat, tmp_path):
     arm(seat)
     mail = tmp_path / "1907540800.1.hq:2,"
-    mail.write_text("From: beta@example.invalid\nSubject: hello alpha\nMessage-ID: <1@example.invalid>\n\nbody\n")
+    mail.write_text("From: beta@example.invalid\nSubject: hello alpha\nMessage-ID: <1@example.invalid>\n\nbody\n", encoding="utf-8")
     q = _seat.queue_new(_seat.resolve(), SESSION)
     os.link(mail, q / mail.name)
     r = CliRunner().invoke(cli, ["hook", "batch"], input="{}")
@@ -387,10 +388,10 @@ def test_the_first_hook_after_the_merge_moves_before_it_reads_the_marks(seat, tm
     (old / "ride" / "new").mkdir(parents=True)
     mail = tmp_path / "1907540800.2.hq:2,"
     mail.write_text("From: beta@example.invalid\nSubject: handled already\n"
-                    "Message-ID: <2@example.invalid>\n\nbody\n")
+                    "Message-ID: <2@example.invalid>\n\nbody\n", encoding="utf-8")
     os.link(mail, old / "ride" / "new" / mail.name)
     (old / "marks").write_text(_seat.Mark("2030-06-09T22:34:56+10:00", "2@example.invalid",
-                                          "done", "alpha", SESSION).line + "\n")
+                                          "done", "alpha", SESSION).line + "\n", encoding="utf-8")
     r = CliRunner().invoke(cli, ["hook", "batch"], input="{}")
     assert r.exit_code == 0
     assert old.is_symlink() and (_seat.session_root(SESSION) / "marks").is_file()
@@ -417,7 +418,7 @@ def test_batch_on_a_seat_with_no_subscriptions_folder_still_scoops(seat):
     q.mkdir(parents=True)
     (q / "1923171201.M1P1.host").write_text(
         "From: beta@example.invalid\nTo: alpha@example.invalid\n"
-        "Subject: queued anyway\nMessage-ID: <q1@example.invalid>\n\nbody\n")
+        "Subject: queued anyway\nMessage-ID: <q1@example.invalid>\n\nbody\n", encoding="utf-8")
     r = CliRunner().invoke(cli, ["hook", "batch"], input="{}")
     assert r.exit_code == 0
     lines = context(r)
@@ -476,7 +477,7 @@ def test_sm378_a_subagents_batch_never_marks_the_seats_mail_given(seat, tmp_path
     arm(seat)
     mail = tmp_path / "2000000000.M100000P11111.hq:2,"
     mail.write_text("From: judy@example.invalid\nSubject: please read the clipboard\n"
-                    "Message-ID: <2000000000.11111.11111@example.invalid>\n\nEOM\n")
+                    "Message-ID: <2000000000.11111.11111@example.invalid>\n\nEOM\n", encoding="utf-8")
     s = _seat.resolve()
     os.link(mail, _seat.queue_new(s, SESSION) / mail.name)
     mid = "2000000000.11111.11111@example.invalid"
@@ -496,7 +497,7 @@ def test_sm378_a_subagents_batch_never_marks_the_seats_mail_given(seat, tmp_path
 def _queue_one(s, tmp_path) -> tuple[Path, str]:
     mail = tmp_path / "2000000060.M1P1.hq:2,"
     mail.write_text("From: judy@example.invalid\nSubject: speak\n"
-                    "Message-ID: <2000000060.22222.22222@example.invalid>\n\nEOM\n")
+                    "Message-ID: <2000000060.22222.22222@example.invalid>\n\nEOM\n", encoding="utf-8")
     link = _seat.queue_new(s, SESSION) / mail.name
     os.link(mail, link)
     return link, "2000000060.22222.22222@example.invalid"
@@ -703,12 +704,12 @@ def doc_surfaces() -> dict[str, str]:
     or a clone of the export) it is left out here, so only its own param
     skips; in a checkout that tracks it, a missing diagram still fails."""
     surfaces = {
-        "hooks/hooks.json description": json.loads((ROOT / "hooks/hooks.json").read_text())["description"],
-        "skills/pager/SKILL.md": (ROOT / "skills/pager/SKILL.md").read_text(),
+        "hooks/hooks.json description": json.loads((ROOT / "hooks/hooks.json").read_text(encoding="utf-8"))["description"],
+        "skills/pager/SKILL.md": (ROOT / "skills/pager/SKILL.md").read_text(encoding="utf-8"),
         "pager hook --help": _help("hook"),
     }
     if not export_absent(DIAGRAM):
-        surfaces[DIAGRAM] = (ROOT / DIAGRAM).read_text()
+        surfaces[DIAGRAM] = (ROOT / DIAGRAM).read_text(encoding="utf-8")
     return surfaces
 
 
@@ -772,7 +773,7 @@ def skill_description() -> str:
     into every agent context that lists the skill. Read by hand (a `>-`
     block: the indented lines after `description:`), so the test needs no
     YAML library the project does not declare."""
-    lines = (ROOT / "skills/pager/SKILL.md").read_text().splitlines()
+    lines = (ROOT / "skills/pager/SKILL.md").read_text(encoding="utf-8").splitlines()
     assert lines[0] == "---", lines[:1]
     front = lines[1:lines.index("---", 1)]
     at = next(i for i, ln in enumerate(front) if ln.startswith("description:"))
@@ -804,7 +805,7 @@ def test_the_skill_listen_bullet_agrees_with_listen_help():
     message-subscriptions design D10's page (tests/test_pager_listen_help.py):
     BOX and --timeout are honoured but no longer named, and the internals
     moved to the README. So the bullet says what D10 says, and names neither."""
-    skill = " ".join((ROOT / "skills/pager/SKILL.md").read_text().split())
+    skill = " ".join((ROOT / "skills/pager/SKILL.md").read_text(encoding="utf-8").split())
     listen = " ".join(_help("listen").split())
     assert "Reads every subscription" not in skill
     assert "takes no arguments" not in skill
@@ -902,7 +903,7 @@ def test_the_skill_and_the_off_help_say_exit_3_after_a_124_still_writes_the_stam
     """The trap, documented where a standing-down seat will look: the skill
     and `pager off --help` both say that exit 3 after a 124 is expected and
     the stamp is written."""
-    skill = (ROOT / "skills/pager/SKILL.md").read_text()
+    skill = (ROOT / "skills/pager/SKILL.md").read_text(encoding="utf-8")
     for text in (skill, _help("off")):
         flat = " ".join(text.split())
         low = flat.lower()
@@ -915,7 +916,7 @@ def test_a_listener_that_died_without_pager_stop_is_still_nagged(seat):
     """No off stamp, a stale listening stamp (dead pid): the nag, as today."""
     d = stamps(seat)
     d.mkdir(parents=True, exist_ok=True)
-    (d / _seat.LISTENING_STAMP).write_text("999999\n")
+    (d / _seat.LISTENING_STAMP).write_text("999999\n", encoding="utf-8")
     r = CliRunner().invoke(cli, ["hook", "stop"], input="{}")
     assert r.exit_code == 2 and r.stderr.strip() == pager.LINE_NOT_LISTENING
 
@@ -980,7 +981,7 @@ import sys  # noqa: E402
 
 from sessionmail import _settings  # noqa: E402
 
-AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
+AS_ROOT = MODES_NOT_ENFORCED   # root, or a host whose modes refuse nothing
 
 
 def note_for(p: Path) -> str:
@@ -1125,7 +1126,7 @@ def test_a_stranded_host_is_said_once_and_nothing_is_written(seat, tmp_path):
     shutil.rmtree(home / _settings.ROOT)
     old = home / ".settings" / "mail" / "mail.json"
     old.parent.mkdir(parents=True)
-    old.write_text(HOOKS_ON)
+    old.write_text(HOOKS_ON, encoding="utf-8")
     old.chmod(0o000)              # never read: a read would be a fault, not this line
     try:
         before = {p: (p.lstat().st_mode, p.lstat().st_mtime_ns) for p in (home / ".settings").rglob("*")}
@@ -1176,7 +1177,7 @@ def _old_folder(home: Path, *, mail_json: bool = True) -> Path:
     old = home / _settings.LEGACY_DIR / "mail.json"
     old.parent.mkdir(parents=True)
     if mail_json:
-        old.write_text(HOOKS_ON)
+        old.write_text(HOOKS_ON, encoding="utf-8")
         old.chmod(0o000)
     return old
 
@@ -1253,7 +1254,7 @@ def test_an_unsearchable_old_settings_folder_is_a_fault_never_a_crash(seat, tmp_
             assert _beside_the_sessions_leaf(home) == [], "nothing under the new tree"
         else:
             assert not any(ln.startswith("sessionmail:") for ln in said), said
-            assert settings_path().read_text() == HOOKS_ON
+            assert settings_path().read_text(encoding="utf-8") == HOOKS_ON
             assert sorted(os.listdir(settings_path().parent)) == ["mail.json"], "nothing installed"
     finally:
         locked.chmod(0o755)
@@ -1385,9 +1386,9 @@ def test_success_criterion_1_a_home_with_no_settings_file(seat):
     first = batch()
     assert first.exit_code == 0
     p = settings_path()
-    assert json.loads(p.read_text()) == {"version": 1, "hooks": False, "sendmail": "drop",
+    assert json.loads(p.read_text(encoding="utf-8")) == {"version": 1, "hooks": False, "sendmail": "drop",
                                          "host": _host.live()}      # the pin (SM-941)
-    assert p.read_text() == _settings.fresh_body().decode()
+    assert p.read_text(encoding="utf-8") == _settings.fresh_body().decode()
     lines = context(first)
     assert lines == [note_for(p)], "the note is the batch's ONLY output"
     assert str(p) in lines[0] and '"hooks": true' in lines[0]
@@ -1445,7 +1446,7 @@ def test_two_sessions_race_to_create_it_and_exactly_one_says_the_note(seat, tmp_
             people += 1
     assert notes == 1, "exactly one racer hands its agent the note"
     assert people == 1, "exactly one racer shows the person the line, the same one"
-    assert settings_path().read_text() == _settings.fresh_body().decode(), "created once, and whole"
+    assert settings_path().read_text(encoding="utf-8") == _settings.fresh_body().decode(), "created once, and whole"
     assert [n for n in os.listdir(settings_path().parent)
             if n not in ("mail.json", _settings.SCHEMA, _settings.INSTALLED_TEMPLATE)] == []
 
@@ -1512,19 +1513,19 @@ def test_the_file_cannot_be_written(seat):
     import shutil
     dot = Path(os.environ["HOME"]) / _settings.ROOT
     shutil.rmtree(dot)
-    dot.write_text("not a directory\n")
+    dot.write_text("not a directory\n", encoding="utf-8")
     r = batch()
     assert r.exit_code == 0
     (line,) = context(r)
     assert str(settings_path()) in line and "treated as off" in line
     assert "Not a directory" in line or "File exists" in line, line
     assert stop().exit_code == 0 and stop().stdout == ""
-    assert dot.read_text() == "not a directory\n", "never replaced"
+    assert dot.read_text(encoding="utf-8") == "not a directory\n", "never replaced"
 
     dot.unlink()
     again = batch()
     assert context(again) == [note_for(settings_path())]
-    assert settings_path().read_text() == _settings.fresh_body().decode()
+    assert settings_path().read_text(encoding="utf-8") == _settings.fresh_body().decode()
 
 
 @pytest.mark.skipif(AS_ROOT, reason="root writes into a read-only HOME")
@@ -1570,7 +1571,7 @@ def test_listening_is_said_once(seat):
     assert all(r.exit_code == 0 for r in runs)
     assert context(runs[0]) == [pager.LINE_LISTENING]
     assert runs[1].stdout == "" and runs[2].stdout == ""
-    assert said_path().read_text() == pager.LINE_LISTENING, "the record holds the text said"
+    assert said_path().read_text(encoding="utf-8") == pager.LINE_LISTENING, "the record holds the text said"
 
 
 @pytest.mark.parametrize("how", ["returned", "SIGTERM"])
@@ -1717,7 +1718,7 @@ def old_settings_path() -> Path:
 def write_old_settings(data: str) -> Path:
     p = old_settings_path()
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(data)
+    p.write_text(data, encoding="utf-8")
     return p
 
 
@@ -1834,14 +1835,14 @@ def test_a_host_on_the_old_path_is_converted_and_its_mail_rides(seat, tmp_path):
     shutil.rmtree(Path(os.environ["HOME"]) / _settings.ROOT, ignore_errors=True)
     old = Path(os.environ["HOME"]) / ".session" / "mail" / "settings.json"
     old.parent.mkdir(parents=True, exist_ok=True)
-    old.write_text('{"version": 1, "hooks": true}\n')
+    old.write_text('{"version": 1, "hooks": true}\n', encoding="utf-8")
     queued(seat, tmp_path)
     r = batch()
     assert r.exit_code == 0, r.output
     lines = context(r)
     assert note_for(settings_path()) not in lines, "a conversion is not a creation"
     assert any("speak" in ln for ln in lines), lines
-    assert settings_path().read_text() == '{"version": 1, "hooks": true}\n'
+    assert settings_path().read_text(encoding="utf-8") == '{"version": 1, "hooks": true}\n'
     assert old.is_symlink() and old.resolve() == settings_path().resolve()
 
 
@@ -1902,7 +1903,7 @@ def locked(tmp_path, monkeypatch):
 
     def write(text: str) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
         return path
     return write
 
@@ -2274,7 +2275,7 @@ def test_the_session_layer_opts_a_print_seat_in(seat, monkeypatch):
     host_required()
     p = _layer.session_settings_dir(SESSION) / "mail.json"
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text('{"pager_required": true}\n')
+    p.write_text('{"pager_required": true}\n', encoding="utf-8")
     claude_runs(monkeypatch, ONE_SHOT)
     r = stop()
     assert r.exit_code == 2 and r.stderr.startswith("pager: DEAF"), r.output

@@ -111,7 +111,7 @@ def clone(tmp_path: Path) -> Path:
 
 
 def version_of(repo: Path) -> str:
-    return tomllib.loads((repo / "pyproject.toml").read_text())["project"]["version"]
+    return tomllib.loads((repo / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
 
 
 def root_line(lock: str) -> str:
@@ -161,7 +161,7 @@ def test_uv_version_is_frozen_on_both_paths(monkeypatch, dry: bool) -> None:
 
 @needs_uv_git
 def test_real_release_changes_only_the_root_lock_line(clone: Path) -> None:
-    before = (clone / "uv.lock").read_text()
+    before = (clone / "uv.lock").read_text(encoding="utf-8")
     old = version_of(clone)
     new = next_patch(old)
 
@@ -170,7 +170,7 @@ def test_real_release_changes_only_the_root_lock_line(clone: Path) -> None:
     assert "--frozen" in out.stdout
 
     assert version_of(clone) == new
-    after = (clone / "uv.lock").read_text()
+    after = (clone / "uv.lock").read_text(encoding="utf-8")
     a, b = before.splitlines(keepends=True), after.splitlines(keepends=True)
     assert len(a) == len(b), "uv.lock gained or lost lines: something re-locked"
     changed = [(x, y) for x, y in zip(a, b) if x != y]
@@ -192,20 +192,20 @@ def test_release_with_a_floor_no_index_has(clone: Path) -> None:
     """The family cut: a dependency floored at a release not yet on any
     index. A re-lock is unsatisfiable here; the release must not need one."""
     pyproject = clone / "pyproject.toml"
-    text = pyproject.read_text()
+    text = pyproject.read_text(encoding="utf-8")
     floored = re.sub(r'"sessiontools>=[^"]+"', '"sessiontools>=99.0.0"', text, count=1)
     assert floored != text
-    pyproject.write_text(floored)
+    pyproject.write_text(floored, encoding="utf-8")
     git(clone, "commit", "-q", "-am", "test: floor a dep at an unreleased version")
-    before = (clone / "uv.lock").read_text()
+    before = (clone / "uv.lock").read_text(encoding="utf-8")
     old = version_of(clone)
     new = next_patch(old)
 
     out = run(clone, sys.executable, "scripts/release.py", new)
     assert out.returncode == 0, out.stdout + out.stderr
 
-    assert (clone / "uv.lock").read_text() == with_root(before, old, new)
-    assert root_line((clone / "uv.lock").read_text()) == f'version = "{new}"'
+    assert (clone / "uv.lock").read_text(encoding="utf-8") == with_root(before, old, new)
+    assert root_line((clone / "uv.lock").read_text(encoding="utf-8")) == f'version = "{new}"'
     assert git(clone, "status", "--porcelain").strip() == ""
     assert not (clone / ".venv").exists(), "something synced an environment"
 
@@ -222,7 +222,7 @@ def test_release_needs_no_index(clone: Path) -> None:
     )
     assert out.returncode == 0, out.stdout + out.stderr
     assert version_of(clone) == new
-    assert root_line((clone / "uv.lock").read_text()) == f'version = "{new}"'
+    assert root_line((clone / "uv.lock").read_text(encoding="utf-8")) == f'version = "{new}"'
 
 
 @needs_uv_git
@@ -300,9 +300,9 @@ def not_the_root_source(lock: str) -> str:
 @needs_uv_git
 def test_a_bad_lock_is_refused_before_anything_is_written(clone: Path, mangle, says: str, dry: bool) -> None:
     lock = clone / "uv.lock"
-    mangled = mangle(lock.read_text())
-    assert mangled != lock.read_text()
-    lock.write_text(mangled)
+    mangled = mangle(lock.read_text(encoding="utf-8"))
+    assert mangled != lock.read_text(encoding="utf-8")
+    lock.write_text(mangled, encoding="utf-8")
     git(clone, "commit", "-q", "-am", "test: a lock release.py must refuse")
     files = ("pyproject.toml", "uv.lock", "CHANGELOG.md", ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json")
     before = {f: (clone / f).read_bytes() for f in files}
@@ -337,7 +337,7 @@ def test_missing_lock_is_refused_before_anything_is_written(clone: Path) -> None
 
 def test_lock_root_finds_the_one_version_value() -> None:
     release = load_release()
-    lock = (ROOT / "uv.lock").read_text()
+    lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
     start, end = release.lock_root(lock, "sessionmail")
     assert lock[start:end] == version_of(ROOT)
     assert lock[:start].endswith('[[package]]\nname = "sessionmail"\nversion = "')
@@ -353,7 +353,7 @@ def test_lock_root_accepts_a_virtual_root() -> None:
 def test_set_lock_root_edits_that_value_only(tmp_path: Path, monkeypatch) -> None:
     release = load_release()
     monkeypatch.chdir(tmp_path)
-    lock = (ROOT / "uv.lock").read_text()
+    lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
     span = release.lock_root(lock, "sessionmail")
     old = lock[span[0] : span[1]]
 
@@ -361,14 +361,14 @@ def test_set_lock_root_edits_that_value_only(tmp_path: Path, monkeypatch) -> Non
     assert not (tmp_path / "uv.lock").exists(), "the dry path wrote uv.lock"
 
     release.set_lock_root(lock, span, "9.8.7", dry=False)
-    assert (tmp_path / "uv.lock").read_text() == with_root(lock, old, "9.8.7")
+    assert (tmp_path / "uv.lock").read_text(encoding="utf-8") == with_root(lock, old, "9.8.7")
 
 
 # --- make release ----------------------------------------------------------------
 
 
 def release_recipe() -> list[str]:
-    lines = (ROOT / "Makefile").read_text().splitlines()
+    lines = (ROOT / "Makefile").read_text(encoding="utf-8").splitlines()
     start = next(i for i, line in enumerate(lines) if line.startswith("release:"))
     recipe = []
     for line in lines[start + 1 :]:

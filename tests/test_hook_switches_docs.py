@@ -98,7 +98,7 @@ def surfaces() -> dict[str, str]:
     return {
         "docs/settings.md": SETTINGS_DOC.read_text(encoding="utf-8"),
         "CHANGELOG.md switch notes": _changelog_notes(),
-        "hooks/hooks.json description": json.loads(HOOKS_JSON.read_text())["description"],
+        "hooks/hooks.json description": json.loads(HOOKS_JSON.read_text(encoding="utf-8"))["description"],
         "skills/pager/SKILL.md": SKILL.read_text(encoding="utf-8"),
         "pager settings hooks --help": _help("settings", "hooks"),
         "pager hook --help": _help("hook"),
@@ -111,7 +111,7 @@ def surfaces() -> dict[str, str]:
 
 @pytest.mark.parametrize("key", _settings.SWITCH_KEYS)
 def test_every_switch_is_a_boolean_in_the_schema(key):
-    props = json.loads(SCHEMA.read_text())["properties"]
+    props = json.loads(SCHEMA.read_text(encoding="utf-8"))["properties"]
     assert key in props, f"{key} is not in mail.schema.json"
     assert props[key]["type"] == "boolean"
     said = props[key]["description"]
@@ -125,7 +125,7 @@ def test_the_schema_accepts_a_file_that_sets_every_switch_and_refuses_a_string()
     declare would make a valid file invalid: the four are declared, and a
     value that is not a boolean is not valid (the reader ignores it; the
     schema names it wrong)."""
-    schema = json.loads(SCHEMA.read_text())
+    schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     assert schema["additionalProperties"] is False
     body = {"version": 1, "hooks": True, **{k: False for k in _settings.SWITCH_KEYS}}
     jsonschema.validate(body, schema)
@@ -134,7 +134,7 @@ def test_the_schema_accepts_a_file_that_sets_every_switch_and_refuses_a_string()
 
 
 def test_the_schema_hooks_description_names_what_it_gates_and_what_it_does_not():
-    said = json.loads(SCHEMA.read_text())["properties"]["hooks"]["description"]
+    said = json.loads(SCHEMA.read_text(encoding="utf-8"))["properties"]["hooks"]["description"]
     for key in (_settings.RIDE_ALONG, _settings.STOP_NAG, _settings.BIRTH):
         assert key in said, key
     assert "SessionStart box line" in said
@@ -432,7 +432,7 @@ def _switch_passages() -> list[tuple[str, str]]:
     texts = {**surfaces(), "hooks/mail-guard/README.md": GUARD_README.read_text(encoding="utf-8")}
     for name, text in texts.items():
         out += [(name, p) for p in _passages(text)]
-    props = json.loads(SCHEMA.read_text())["properties"]
+    props = json.loads(SCHEMA.read_text(encoding="utf-8"))["properties"]
     out += [(f"schema {k}", v["description"]) for k, v in props.items()
             if k == "hooks" or k in _settings.SWITCH_KEYS]
     out += [("hook_lines.toml", p) for p in _passages(HOOK_LINES.read_text(encoding="utf-8"))]
@@ -487,7 +487,7 @@ LOOSE_IGNORED = (
 
 
 def test_only_a_value_that_is_not_a_boolean_is_said_to_be_ignored_and_said():
-    props = json.loads(SCHEMA.read_text())["properties"]
+    props = json.loads(SCHEMA.read_text(encoding="utf-8"))["properties"]
     texts = {**surfaces(), "schema ride_along": props[_settings.RIDE_ALONG]["description"]}
     for name, text in texts.items():
         flat = " ".join(text.split())

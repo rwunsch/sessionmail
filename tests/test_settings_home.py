@@ -68,7 +68,7 @@ def absent(h: Path) -> None:
 def write_new(h: Path, data: dict) -> Path:
     p = h / NEW_DIR / "mail.json"
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(data) + "\n")
+    p.write_text(json.dumps(data) + "\n", encoding="utf-8")
     return p
 
 
@@ -93,7 +93,7 @@ def test_read_never_reads_the_old_path(home):
     """No fallback: a file at the old path decides nothing."""
     old = home / OLD_ROOT / "mail" / "mail.json"
     old.parent.mkdir(parents=True)
-    old.write_text('{"hooks": true, "monitor": false}\n')
+    old.write_text('{"hooks": true, "monitor": false}\n', encoding="utf-8")
     assert _settings.read().state == _settings.MISSING
     assert _settings.monitor_host().off is False
 
@@ -110,7 +110,7 @@ def test_install_makes_the_new_folder_only(home):
     wrote = _settings.install(make=True)
     d = home / NEW_DIR
     assert sorted(wrote) == [d / "mail.schema.json", d / "mail.template.json"]
-    assert (d / "mail.schema.json").read_text() == _settings.schema()
+    assert (d / "mail.schema.json").read_text(encoding="utf-8") == _settings.schema()
     absent(home)
 
 
@@ -126,8 +126,8 @@ def test_pager_settings_install_installs_under_sessionkit(home):
     result = CliRunner().invoke(cli, ["settings", "install"], prog_name="pager")
     assert result.exit_code == 0, result.output
     d = home / NEW_DIR
-    assert (d / "mail.schema.json").read_text() == _settings.schema()
-    assert (d / "mail.template.json").read_text() == _settings.template()
+    assert (d / "mail.schema.json").read_text(encoding="utf-8") == _settings.schema()
+    assert (d / "mail.template.json").read_text(encoding="utf-8") == _settings.template()
     assert str(d / "mail.schema.json") in result.output
     absent(home)
 
@@ -143,7 +143,7 @@ def test_the_sessionstart_birth_installs_under_sessionkit(home, tmp_path, monkey
            "MAGICDNS_SUFFIX": os.environ["MAGICDNS_SUFFIX"]}
     birth = _birth.ensure_session_box(SID, SimpleNamespace(address=PLUS), env=env)
     assert birth.error is None and birth.born is True
-    assert (home / NEW_DIR / "mail.schema.json").read_text() == _settings.schema()
+    assert (home / NEW_DIR / "mail.schema.json").read_text(encoding="utf-8") == _settings.schema()
     absent(home)
 
 
@@ -235,7 +235,7 @@ NAMES_IT = ("src/sessionmail/mhs/session-mail-run", "src/sessionmail/mhs/session
 
 @pytest.mark.parametrize("rel", NAMES_IT)
 def test_the_shipped_text_names_the_new_home(rel):
-    text = (ROOT / rel).read_text()
+    text = (ROOT / rel).read_text(encoding="utf-8")
     assert _settings.SHOWN in text, rel
 
 
@@ -253,7 +253,7 @@ def test_no_source_names_the_old_mail_home():
             if not p.is_file() or "__pycache__" in p.parts:
                 continue
             try:
-                text = p.read_text()
+                text = p.read_text(encoding="utf-8")
             except UnicodeDecodeError:
                 continue
             rel = p.relative_to(ROOT).as_posix()
@@ -261,7 +261,7 @@ def test_no_source_names_the_old_mail_home():
             bad += [f"{rel}:{n}" for n, line in enumerate(text.splitlines(), 1)
                     if old.search(line) and not line.startswith("LEGACY_DIR = ")]
     bad += [f"pyproject.toml:{n}" for n, line in
-            enumerate((ROOT / "pyproject.toml").read_text().splitlines(), 1) if old.search(line)]
+            enumerate((ROOT / "pyproject.toml").read_text(encoding="utf-8").splitlines(), 1) if old.search(line)]
     assert {"src/sessionmail/_settings.py", "src/sessionmail/mhs/session-mail-verify",
             "hooks/hooks.json"} <= seen, sorted(seen)
     assert bad == [], bad
@@ -298,10 +298,10 @@ def stranded(home):
     file is mode 000 for the test."""
     d = home / OLD_DIR
     d.mkdir(parents=True)
-    (d / "mail.schema.json").write_text(_settings.schema())
-    (d / "mail.template.json").write_text(_settings.template())
+    (d / "mail.schema.json").write_text(_settings.schema(), encoding="utf-8")
+    (d / "mail.template.json").write_text(_settings.template(), encoding="utf-8")
     old = d / "mail.json"
-    old.write_text(json.dumps(OLD_DATA) + "\n")
+    old.write_text(json.dumps(OLD_DATA) + "\n", encoding="utf-8")
     old.chmod(0o000)
     yield home
     old.chmod(0o600)
@@ -366,7 +366,7 @@ def test_branch_2_neither_path_writes_the_template_at_the_new_path(home):
     assert _settings.stranded() is False
     settings, created = _settings.ensure()
     assert (settings.state, created) == (_settings.OFF, True)
-    assert (home / NEW_DIR / "mail.json").read_text() == _settings.fresh_body().decode()
+    assert (home / NEW_DIR / "mail.json").read_text(encoding="utf-8") == _settings.fresh_body().decode()
     absent(home)
 
 
@@ -399,7 +399,7 @@ def test_an_old_folder_with_no_mail_json_is_stranded_too(home):
     with the move: the folder decides, not the file."""
     d = home / OLD_DIR
     d.mkdir(parents=True)
-    (d / "mail.schema.json").write_text(_settings.schema())
+    (d / "mail.schema.json").write_text(_settings.schema(), encoding="utf-8")
     before = tree(home)
     assert _settings.ensure()[0].state == _settings.STRANDED
     assert _settings.install(make=True) == []

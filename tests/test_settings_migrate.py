@@ -26,10 +26,10 @@ def seat_map_path(seat: str) -> Path:
 def seat_subscribe(seat: str, *boxes: str) -> Path:
     """Add BOXES to SEAT's map, `true` each, keeping what is there."""
     p = seat_map_path(seat)
-    data = json.loads(p.read_text()) if p.is_file() else {}
+    data = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
     data.setdefault("subscriptions", {}).update({b: True for b in boxes})
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(data, indent=2) + "\n")
+    p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return p
 
 
@@ -40,7 +40,7 @@ def smhome() -> Path:
 def old(seat: str, name: str, body: str = "# added by judy 2030-06-09: why\n") -> Path:
     p = smhome() / "seats" / seat / "subscriptions" / name
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(body)
+    p.write_text(body, encoding="utf-8")
     return p
 
 
@@ -51,12 +51,12 @@ def born(seat: str) -> None:
 
 def mapped(seat: str) -> dict:
     p = seat_map_path(seat)
-    return json.loads(p.read_text()) if p.is_file() else {}
+    return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
 
 
 def log_lines(seat: str) -> list[dict]:
     p = seat_map_path(seat).parent.parent / _layer.LOG
-    return [json.loads(x) for x in p.read_text().splitlines()] if p.is_file() else []
+    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines()] if p.is_file() else []
 
 
 def test_a_seat_with_only_saved_queries_gets_no_file_and_no_dir():
@@ -126,7 +126,7 @@ def test_a_box_already_true_in_the_map_only_removes_the_file():
 def test_the_maps_false_wins_and_the_file_is_left_and_named():
     p = seat_map_path("ears+super")
     p.parent.mkdir(parents=True)
-    p.write_text(json.dumps({"subscriptions": {"alerts+critical": False}}))
+    p.write_text(json.dumps({"subscriptions": {"alerts+critical": False}}), encoding="utf-8")
     f = old("ears+super", "alerts+critical")
     r = _migrate.migrate()
     assert f.is_file() and mapped("ears+super")["subscriptions"] == {"alerts+critical": False}
@@ -137,7 +137,7 @@ def test_the_maps_false_wins_and_the_file_is_left_and_named():
 def test_a_map_that_is_not_json_fails_that_box_and_not_the_run():
     p = seat_map_path("ears+super")
     p.parent.mkdir(parents=True)
-    p.write_text("{not json")
+    p.write_text("{not json", encoding="utf-8")
     f = old("ears+super", "alerts+critical")
     g = old("uma+super", "events")
     r = _migrate.migrate()
@@ -167,9 +167,9 @@ def test_a_session_ids_folder_is_listed_only():
 def test_a_seat_rules_file_is_left_and_named():
     born("ears+super")
     rules = smhome() / "seats/ears+super/rules"
-    rules.write_text("wake from:judy@*\n")
+    rules.write_text("wake from:judy@*\n", encoding="utf-8")
     r = _migrate.migrate()
-    assert r.rules == [rules] and rules.read_text() == "wake from:judy@*\n"
+    assert r.rules == [rules] and rules.read_text(encoding="utf-8") == "wake from:judy@*\n"
     assert any("seat rules move with the seat rules reader" in ln for ln in _migrate.lines(r))
 
 

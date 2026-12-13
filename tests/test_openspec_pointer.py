@@ -79,7 +79,7 @@ def test_nothing_tracked_points_into_the_old_layout():
         if rel in DATA or not (ROOT / rel).is_file():
             continue
         try:
-            text = (ROOT / rel).read_text()
+            text = (ROOT / rel).read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
         if found := stale_hits(text):
@@ -104,7 +104,7 @@ def test_the_stale_guard_finds_a_path_and_passes_pinned_history():
 
 @pytest.mark.parametrize("capability", SPECS)
 def test_each_spec_resolves_through_the_pointer(capability):
-    text = spec_file(f"specs/{capability}/spec.md").read_text()
+    text = spec_file(f"specs/{capability}/spec.md").read_text(encoding="utf-8")
     assert re.search(r"^### Requirement: ", text, re.M), capability
 
 
@@ -123,9 +123,9 @@ def fake_cli(tmp_path: Path, monkeypatch, stores: list[dict] | None, rc: int = 0
     bin_.mkdir()
     if stores is not None:
         out = tmp_path / "stores.json"
-        out.write_text(json.dumps({"stores": stores, "status": []}))
+        out.write_text(json.dumps({"stores": stores, "status": []}), encoding="utf-8")
         fake = bin_ / "openspec"
-        fake.write_text(f'#!/bin/sh\ncat "{out}"\nexit {rc}\n')
+        fake.write_text(f'#!/bin/sh\ncat "{out}"\nexit {rc}\n', encoding="utf-8")
         fake.chmod(0o755)
     monkeypatch.setenv("PATH", str(bin_))
     _openspec._store_root.cache_clear()
@@ -153,11 +153,11 @@ def test_an_unregistered_store_skips_naming_it(tmp_path, monkeypatch):
 def test_a_registered_store_resolves_and_a_missing_file_fails(tmp_path, monkeypatch):
     store = tmp_path / "store"
     (store / "openspec" / "specs" / "x").mkdir(parents=True)
-    (store / "openspec" / "specs" / "x" / "spec.md").write_text("### Requirement: R\n")
+    (store / "openspec" / "specs" / "x" / "spec.md").write_text("### Requirement: R\n", encoding="utf-8")
     fake_cli(tmp_path, monkeypatch, [{"id": "demo", "root": str(store)}])
-    assert _openspec.spec_file("specs/x/spec.md").read_text() == "### Requirement: R\n"
+    assert _openspec.spec_file("specs/x/spec.md").read_text(encoding="utf-8") == "### Requirement: R\n"
     with pytest.raises(FileNotFoundError):
-        _openspec.spec_file("specs/y/spec.md").read_text()
+        _openspec.spec_file("specs/y/spec.md").read_text(encoding="utf-8")
 
 
 def test_a_cli_that_errors_fails_and_never_skips(tmp_path, monkeypatch):
@@ -173,7 +173,7 @@ def test_a_path_under_the_old_layout_is_refused():
 
 def test_a_pointer_that_says_more_fails(tmp_path, monkeypatch):
     bad = tmp_path / "config.yaml"
-    bad.write_text("store: sessionmail\nschema: spec-driven\n")
+    bad.write_text("store: sessionmail\nschema: spec-driven\n", encoding="utf-8")
     monkeypatch.setattr(_openspec, "export_ignored", lambda rel: bad)
     with pytest.raises(AssertionError, match="exactly 'store: <id>'"):
         pointer_store()

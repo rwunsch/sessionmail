@@ -44,7 +44,7 @@ ITEM_KEYS = {"id", "kind", "view", "given", "in_mail", "cut"}
 def write_settings(text: str) -> Path:
     p = _settings.path()
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(text)
+    p.write_text(text, encoding="utf-8")
     return p
 
 
@@ -110,7 +110,7 @@ def queue(tmp_path: Path, n: int, *, subject: str, sender: str = "beta@example.i
         head = f"From: {sender}\nSubject: {subject} {i}\nMessage-ID: <{mid}>\n"
         if to:
             head += f"X-Original-To: {to}\n"
-        mail.write_text(head + "\n" + body)
+        mail.write_text(head + "\n" + body, encoding="utf-8")
         os.link(mail, q / mail.name)
         # Distinct mtimes keep queue order = i order.
         os.utime(q / mail.name, (1908540800 + i, 1908540800 + i))
@@ -183,7 +183,7 @@ def test_a_row_is_one_compact_json_line_with_the_envelope(seat):
 def test_seq_counts_up_and_is_not_the_files_length(seat):
     for _ in range(3):
         _injectlog.write(SESSION, via="batch", s="x")
-    (log_dir() / _injectlog.FILE).write_text("")            # a reader truncated it
+    (log_dir() / _injectlog.FILE).write_text("", encoding="utf-8")            # a reader truncated it
     _injectlog.write(SESSION, via="batch", s="x")
     assert [r["seq"] for r in rows()] == [4]
 
@@ -199,25 +199,25 @@ def test_the_roll_renames_to_one_generation(seat, monkeypatch):
     monkeypatch.setattr(_injectlog, "ROLL_AT", 200)
     _injectlog.write(SESSION, via="batch", s="first")
     d = log_dir()
-    (d / _injectlog.FILE).write_text((d / _injectlog.FILE).read_text() + "z" * 300 + "\n")
+    (d / _injectlog.FILE).write_text((d / _injectlog.FILE).read_text(encoding="utf-8") + "z" * 300 + "\n", encoding="utf-8")
     _injectlog.write(SESSION, via="batch", s="second")
     assert (d / _injectlog.ROLLED).exists()
     assert (d / _injectlog.ROLLED).as_posix().endswith(f"/{SESSION}/log/mail/pager.1.jsonl")
     assert [r["seq"] for r in rows()] == [2], "the new file holds only the row after the roll"
-    old = (d / _injectlog.ROLLED).read_text()
+    old = (d / _injectlog.ROLLED).read_text(encoding="utf-8")
     assert '"seq":1' in old
     # a second roll replaces the one generation
-    (d / _injectlog.FILE).write_text((d / _injectlog.FILE).read_text() + "y" * 300 + "\n")
+    (d / _injectlog.FILE).write_text((d / _injectlog.FILE).read_text(encoding="utf-8") + "y" * 300 + "\n", encoding="utf-8")
     _injectlog.write(SESSION, via="batch", s="third")
-    assert '"seq":2' in (d / _injectlog.ROLLED).read_text()
-    assert '"seq":1' not in (d / _injectlog.ROLLED).read_text()
+    assert '"seq":2' in (d / _injectlog.ROLLED).read_text(encoding="utf-8")
+    assert '"seq":1' not in (d / _injectlog.ROLLED).read_text(encoding="utf-8")
     assert stat.S_IMODE((d / _injectlog.FILE).stat().st_mode) == 0o600
 
 
 def test_the_roll_happens_inside_the_seq_lock(seat, monkeypatch):
     """§18.1: two unlocked rollers could move a fresh file onto pager.1.jsonl.
     While the rename runs, a second open of `seq` cannot take the lock."""
-    import fcntl
+    import platform_support as fcntl   # flock on any host
     monkeypatch.setattr(_injectlog, "ROLL_AT", 1)
     _injectlog.write(SESSION, via="batch", s="first")
     seen = []
@@ -241,13 +241,13 @@ def test_the_roll_happens_inside_the_seq_lock(seat, monkeypatch):
 def test_a_write_that_fails_costs_the_row_and_never_raises(seat):
     d = log_dir()
     d.parent.mkdir(parents=True, exist_ok=True)
-    d.write_text("a FILE where the log dir goes")
+    d.write_text("a FILE where the log dir goes", encoding="utf-8")
     assert _injectlog.write(SESSION, via="batch", s="hello") is None
 
 
 def test_a_torn_seq_file_restarts_rather_than_raises(seat):
     _injectlog.write(SESSION, via="batch", s="x")
-    (log_dir() / _injectlog.SEQ_FILE).write_text("garbage")
+    (log_dir() / _injectlog.SEQ_FILE).write_text("garbage", encoding="utf-8")
     assert _injectlog.write(SESSION, via="batch", s="x") == 1
 
 
@@ -284,9 +284,9 @@ def test_three_writers_get_distinct_seq(seat, tmp_path, monkeypatch, capture):
     rows are size-only (do-005), so they name none."""
     monkeypatch.setenv(_injectlog.CAPTURE_VAR, capture)
     script = tmp_path / "writer.py"
-    script.write_text(WRITER)
+    script.write_text(WRITER, encoding="utf-8")
     deny_script = tmp_path / "deny_writer.py"
-    deny_script.write_text(DENY_WRITER)
+    deny_script.write_text(DENY_WRITER, encoding="utf-8")
     hook = Path(__file__).resolve().parents[1] / "hooks" / "mail-guard" / "hook.py"
     env = dict(os.environ)
     env["PYTHONPATH"] = str(Path(_injectlog.__file__).resolve().parents[1])
@@ -356,7 +356,7 @@ def test_a_carrying_batch_writes_one_row_sized_on_the_string_it_printed(seat, tm
         assert it["in_mail"] == len("hello there\nsecond line")
         assert 0 < it["given"] < len(s)
     assert (row["superseded"], row["held"], row["past_budget"], row["capped"]) == (0, 0, 0, None)
-    raw = (log_dir() / _injectlog.FILE).read_text()
+    raw = (log_dir() / _injectlog.FILE).read_text(encoding="utf-8")
     assert "UNIQUESUBJ" not in raw and "UNIQUESENDER" not in raw, "no subject, no sender"
     assert "hello there" not in raw, "no body text"
 
@@ -408,7 +408,7 @@ def test_a_mail_with_no_text_part_is_cut_but_not_capped(seat, tmp_path):
     q = _seat.queue_new(seat, SESSION)
     mail = tmp_path / "1908540801.M1P1.html:2,"
     mail.write_text("From: b@example.invalid\nSubject: html only\nMessage-ID: <html@example.invalid>\n"
-                    "Content-Type: text/html\n\n<p>hi</p>\n")
+                    "Content-Type: text/html\n\n<p>hi</p>\n", encoding="utf-8")
     os.link(mail, q / mail.name)
     r = batch()
     [row] = rows()
@@ -460,10 +460,10 @@ def test_a_burst_is_one_count_line_and_each_mail_an_item(seat, tmp_path, monkeyp
 def test_a_superseded_mail_is_counted(seat, tmp_path):
     q = _seat.queue_new(seat, SESSION)
     old = tmp_path / "1908540801.M1P1.a:2,"
-    old.write_text("From: b@example.invalid\nSubject: v1\nMessage-ID: <old@example.invalid>\n\nx\n")
+    old.write_text("From: b@example.invalid\nSubject: v1\nMessage-ID: <old@example.invalid>\n\nx\n", encoding="utf-8")
     new = tmp_path / "1908540802.M2P1.a:2,"
     new.write_text("From: b@example.invalid\nSubject: v2\nMessage-ID: <new@example.invalid>\n"
-                   "Supersedes: <old@example.invalid>\n\ny\n")
+                   "Supersedes: <old@example.invalid>\n\ny\n", encoding="utf-8")
     os.link(old, q / old.name)
     os.link(new, q / new.name)
     r = batch()
@@ -531,7 +531,7 @@ def test_could_not_look_is_a_row(seat, monkeypatch):
 def test_a_drift_line_alone_past_give_by_is_a_row_that_says_give_by(seat, monkeypatch, tmp_path):
     old = _settings.old_path()
     old.parent.mkdir(parents=True, exist_ok=True)
-    old.write_text('{"version": 1, "hooks": false}\n')            # a real file, differing
+    old.write_text('{"version": 1, "hooks": false}\n', encoding="utf-8")            # a real file, differing
     monkeypatch.setattr(pager, "HOOK_GIVE_BY", -1.0)
     queue(tmp_path, 1, subject="late")
     r = batch()
@@ -562,13 +562,13 @@ def test_a_failed_write_never_touches_the_injection(seat, tmp_path):
     and the exit code are what they would have been."""
     d = log_dir()
     d.parent.mkdir(parents=True, exist_ok=True)
-    d.write_text("a FILE where the log dir goes")
+    d.write_text("a FILE where the log dir goes", encoding="utf-8")
     queue(tmp_path, 1, subject="safe")
     r = batch()
     assert r.exit_code == 0 and r.exception is None
     lines = context(r).splitlines()
     assert any("safe 0" in ln for ln in lines) and lines[-1] == pager.LINE_NOT_LISTENING
-    assert d.read_text() == "a FILE where the log dir goes"
+    assert d.read_text(encoding="utf-8") == "a FILE where the log dir goes"
 
 
 # ── UserPromptSubmit: `prompt` ───────────────────────────────────────────
@@ -628,7 +628,7 @@ def test_stop_deaf_on_a_required_seat_is_a_stop_row(seat, monkeypatch):
 def test_a_quiet_stop_writes_nothing(seat):
     d = _seat.stamp_dir(None, SESSION)
     d.mkdir(parents=True, exist_ok=True)
-    (d / _seat.LISTENING_STAMP).write_text(str(os.getpid()))
+    (d / _seat.LISTENING_STAMP).write_text(str(os.getpid()), encoding="utf-8")
     r = stop()
     assert r.exit_code == 0
     assert not log_dir().exists()
@@ -686,7 +686,7 @@ def test_the_real_start_birth_is_logged_on_its_string(seat, monkeypatch, tmp_pat
     """The real `_start_birth`, not a stub: whatever it says, the row is
     sized on it. Its doorbell and generator are faked (never the live map)."""
     gen = tmp_path / "fake-gen"
-    gen.write_text("#!/bin/sh\nexit 0\n")
+    gen.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     gen.chmod(0o755)
     monkeypatch.setenv(_seat.GEN_VAR, str(gen))
     monkeypatch.setattr(_seat, "doorbell", lambda address, session, env=None: (False, "NOT COPIED: test"))

@@ -113,7 +113,7 @@ def test_one_message_on_a_hooks_off_rig_is_named_on_the_monitors_line(rig):
     stamp, so the line's tail is the stale one. It names the sender and the
     subject, and pages once, as the quiet line paged."""
     hooks = Path(os.environ["HOME"]) / _settings.RELATIVE
-    hooks.write_text('{"version": 1, "hooks": false}\n')
+    hooks.write_text('{"version": 1, "hooks": false}\n', encoding="utf-8")
     assert os.environ["SESSIONMAIL_SENDMAIL"].endswith("no-mta-here")
     assert pager._mta_send.__name__ == "_no_send"
     b = rig.box()

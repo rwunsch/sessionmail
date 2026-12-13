@@ -47,7 +47,7 @@ def committed(repo: Path, files: dict[str, str]) -> Path:
     git(repo, "init", "-q")
     for rel, text in files.items():
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
-        (repo / rel).write_text(text)
+        (repo / rel).write_text(text, encoding="utf-8")
     git(repo, "add", "--", *files)
     git(repo, "commit", "-q", "-m", "x")
     return repo
@@ -98,7 +98,7 @@ def tarball(tmp_path, root):
     tree = tmp_path / "tarball"
     tree.mkdir()
     for rel, text in EXPORTED.items():
-        (tree / rel).write_text(text)
+        (tree / rel).write_text(text, encoding="utf-8")
     return root(tree)
 
 
@@ -124,7 +124,7 @@ def test_a_tracked_file_that_was_deleted_is_handed_back_so_the_read_fails(reques
     path = handed_back(rel)
     assert path == tree / rel
     with pytest.raises(FileNotFoundError):
-        path.read_text()
+        path.read_text(encoding="utf-8")
 
 
 # --- absent and untracked SKIPS ----------------------------------------------
@@ -147,7 +147,7 @@ def test_in_the_tarball_an_absent_file_skips_naming_the_export(tarball):
 def test_a_fake_dotgit_that_is_no_repo_decides_nothing_it_skips(tarball, dotgit):
     """`.git` alone is not a checkout: with no repo behind it, nothing is
     tracked, and the absent file skips."""
-    (tarball / ".git").mkdir() if dotgit == "dir" else (tarball / ".git").write_text("gitdir: x\n")
+    (tarball / ".git").mkdir() if dotgit == "dir" else (tarball / ".git").write_text("gitdir: x\n", encoding="utf-8")
     assert not _export.tracked("CLAUDE.md")
     with pytest.raises(pytest.skip.Exception):
         _export.export_ignored("CLAUDE.md")
@@ -174,14 +174,14 @@ def test_with_no_git_installed_an_absent_file_skips(request, shape, tmp_path, mo
 def test_a_present_file_is_handed_back_in_every_shape(request, shape):
     tree = request.getfixturevalue(shape)
     (tree / "openspec").mkdir(exist_ok=True)
-    (tree / "openspec" / "spec.md").write_text("x\n")
-    assert handed_back("openspec/spec.md").read_text() == "x\n"
+    (tree / "openspec" / "spec.md").write_text("x\n", encoding="utf-8")
+    assert handed_back("openspec/spec.md").read_text(encoding="utf-8") == "x\n"
 
 
 def test_tracked_reads_the_index_not_the_disk(checkout):
     """A directory counts when a file under it is tracked; an untracked file
     on disk does not count."""
-    (checkout / "scratch.md").write_text("u\n")
+    (checkout / "scratch.md").write_text("u\n", encoding="utf-8")
     assert _export.tracked("openspec") and _export.tracked("CLAUDE.md")
     assert not _export.tracked("scratch.md") and not _export.tracked("nowhere.md")
 

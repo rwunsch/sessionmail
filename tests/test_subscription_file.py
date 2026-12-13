@@ -13,6 +13,7 @@ a synthetic root under `tmp_path`, never the real `~/.sessionmail`.
 """
 from __future__ import annotations
 
+from platform_support import MODES_NOT_ENFORCED
 import os
 from pathlib import Path
 
@@ -170,9 +171,9 @@ def test_folders_hidden_files_and_bad_names_are_skipped_and_counted(tmp_path):
     _write(home, "seats", "ivan", "atomnote")
     folder = home / "seats" / "ivan" / "subscriptions"
     (folder / "retired-2030-12-08").mkdir()             # tasks 6.3's dated folder
-    (folder / "retired-2030-12-08" / "old-query").write_text("query: x\n")
-    (folder / ".atomnote.tmp.123").write_text(NOTE)     # an atomic write in flight
-    (folder / "a----b").write_text(NOTE)                # not a stored box
+    (folder / "retired-2030-12-08" / "old-query").write_text("query: x\n", encoding="utf-8")
+    (folder / ".atomnote.tmp.123").write_text(NOTE, encoding="utf-8")     # an atomic write in flight
+    (folder / "a----b").write_text(NOTE, encoding="utf-8")                # not a stored box
     scan = sub.scan(home, live=set())
     assert {(e.subscriber, e.box) for e in scan.entries} == {("ivan", "atomnote")}
     skipped = {p.name: why for p, why in scan.skipped}
@@ -356,9 +357,9 @@ def test_an_old_saved_query_file_is_skipped_with_its_reason_not_read_as_a_box(tm
     only mentions query: does not."""
     folder = tmp_path / "seats" / "ivan" / "subscriptions"
     folder.mkdir(parents=True)
-    (folder / "seat").write_text(OLD_QUERY)
-    (folder / "session").write_text("  query: to:$SEAT\n")
-    (folder / "atomnote").write_text("# why: replaces the old query: file\n")
+    (folder / "seat").write_text(OLD_QUERY, encoding="utf-8")
+    (folder / "session").write_text("  query: to:$SEAT\n", encoding="utf-8")
+    (folder / "atomnote").write_text("# why: replaces the old query: file\n", encoding="utf-8")
     scan = sub.scan(tmp_path, live=())
     assert scan.pairs == {("ivan", "atomnote")}
     skipped = {p.name: why for p, why in scan.skipped}
@@ -368,14 +369,14 @@ def test_an_old_saved_query_file_is_skipped_with_its_reason_not_read_as_a_box(tm
 
 def test_an_unreadable_file_is_skipped_since_it_could_be_a_saved_query(tmp_path):
     """In an AGENT's folder (since 3.3b a session's boxes are map keys)."""
-    if os.geteuid() == 0:
+    if MODES_NOT_ENFORCED:
         pytest.skip("root reads a mode-000 file")
     folder = tmp_path / "seats" / "ivan" / "subscriptions"
     folder.mkdir(parents=True)
     locked = folder / "kith"
-    locked.write_text("")
+    locked.write_text("", encoding="utf-8")
     locked.chmod(0o000)
-    (folder / "atomnote").write_text("")
+    (folder / "atomnote").write_text("", encoding="utf-8")
     try:
         scan = sub.scan(tmp_path, live=())
     finally:

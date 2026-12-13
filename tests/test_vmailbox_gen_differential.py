@@ -112,10 +112,10 @@ class Rig:
         self.bin.mkdir()
         for name, text in (("ps", FAKE_PS), ("session", FAKE_SESSION),
                            ("postmap", FAKE_POSTMAP)):
-            (self.bin / name).write_text(text)
+            (self.bin / name).write_text(text, encoding="utf-8")
             (self.bin / name).chmod(0o755)
         self.ps_table = tmp / "ps.txt"
-        self.ps_table.write_text("")
+        self.ps_table.write_text("", encoding="utf-8")
         self.maps = tmp / "maps"
         self.env = {
             "PATH": f"{self.bin}:{os.environ.get('PATH', '/usr/bin:/bin')}",
@@ -144,7 +144,7 @@ class Rig:
         car = {"pid": pid, "sessionId": sid, "procStart": start, **extra}
         if agent is not None:
             car["agent"] = agent
-        (self.sidecars / f"{pid}.json").write_text(raw if raw is not None else json.dumps(car))
+        (self.sidecars / f"{pid}.json").write_text(raw if raw is not None else json.dumps(car), encoding="utf-8")
         if ps_start is not None:
             with self.ps_table.open("a") as f:
                 f.write(f"{pid:>5} {ps_start}    \n")
@@ -154,7 +154,7 @@ class Rig:
         if isinstance(text, bytes):
             path.write_bytes(text)
         else:
-            path.write_text(text)
+            path.write_text(text, encoding="utf-8")
         return path
 
     def tools(self, kind: str, name: str, data, file: str = "mail.json") -> Path:
@@ -223,7 +223,7 @@ def tree_flat(r: Rig) -> None:
                  "UPPER_case.9", "tab\there"):
         r.box(f"agents/{name}")
     (r.root / "agents" / ".notmuch").mkdir()
-    (r.root / "agents" / "README.txt").write_text("not a box\n")
+    (r.root / "agents" / "README.txt").write_text("not a box\n", encoding="utf-8")
     (r.root / "agents" / "only-dir").mkdir()
     (r.root / "agents" / "linked").symlink_to(r.root / "agents" / "alice")
     (r.root / "agents" / "dangling").symlink_to(r.root / "agents" / "nowhere")
@@ -234,21 +234,21 @@ def tree_nested(r: Rig) -> None:
     a = r.root / "agents"
     r.box("agents/flat")
     (a / "tm").mkdir(parents=True)
-    (a / "tm" / ".tm-store").write_text("")
+    (a / "tm" / ".tm-store").write_text("", encoding="utf-8")
     r.box("agents/tm/widget")
     (a / "tm" / "gadget").mkdir()
     (a / "tm" / ".hidden").mkdir()
     (a / "tm" / "Proj Two").mkdir()
     r.box("agents/bx")
-    (a / "bx" / ".tm-store").write_text("")
+    (a / "bx" / ".tm-store").write_text("", encoding="utf-8")
     (a / "bx" / "p1").mkdir()
     (a / "half").mkdir()
-    (a / "half" / ".tm-store").write_text("")
+    (a / "half" / ".tm-store").write_text("", encoding="utf-8")
     (a / "half" / "new").mkdir()
     (a / "half" / "cur").mkdir()
     (a / "half" / "proj").mkdir()
     (a / "empty-store").mkdir()
-    (a / "empty-store" / ".tm-store").write_text("")
+    (a / "empty-store" / ".tm-store").write_text("", encoding="utf-8")
     (a / "marker-dir").mkdir()
     (a / "marker-dir" / ".tm-store").mkdir()
     (a / "marker-dir" / "child").mkdir()
@@ -497,8 +497,8 @@ def _live(r: Rig) -> None:
 LIVE_CASES = {
     "no-sidecar-dir": ({"SESSION_SIDECAR_DIR": "/nonexistent/sidecars"}, None),
     "ps-fails": ({"FAKE_PS_EXIT": "1"}, None),
-    "ps-silent": ({}, lambda r: r.ps_table.write_text("")),
-    "ps-garbage": ({}, lambda r: r.ps_table.write_text("pid start\n  x\n40000\n")),
+    "ps-silent": ({}, lambda r: r.ps_table.write_text("", encoding="utf-8")),
+    "ps-garbage": ({}, lambda r: r.ps_table.write_text("pid start\n  x\n40000\n", encoding="utf-8")),
     "self-live": ({"CLAUDE_CODE_SESSION_ID": "s1"}, None),
     "self-gone": ({"CLAUDE_CODE_SESSION_ID": "s-gone"}, None),
     "numeric-start": ({}, lambda r: r.session(40001, "s2", "alice", start=12345)),
@@ -539,7 +539,7 @@ def test_live_session_edges(gens, tmp_path, case, mode):
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="clock-tick procStart is Linux's")
 def test_a_clock_tick_procstart_is_read_alike(gens, tmp_path):
     """Linux writes procStart as ticks since boot: btime + ticks // HZ."""
-    btime = int(next(line.split()[1] for line in open("/proc/stat") if line.startswith("btime")))
+    btime = int(next(line.split()[1] for line in open("/proc/stat", encoding="utf-8") if line.startswith("btime")))
     hz = os.sysconf("SC_CLK_TCK")
     r = Rig(tmp_path / "t")
     _live(r)
@@ -587,14 +587,14 @@ def test_a_writing_run_into_an_existing_map_dir_replaces_both_maps(gens, tmp_pat
 
 def test_a_failing_postmap_stops_the_run_with_its_code(gens, tmp_path):
     r = _rig(tmp_path, "nested")
-    (r.bin / "postmap").write_text("#!/bin/sh\necho 'postmap: fatal: no' >&2\nexit 7\n")
+    (r.bin / "postmap").write_text("#!/bin/sh\necho 'postmap: fatal: no' >&2\nexit 7\n", encoding="utf-8")
     assert_same(r.both(gens, ["--host", HOST, "--root", str(r.root), "--out",
                               str(r.maps / "vmailbox")]))
 
 
 def test_a_postmap_that_makes_no_db_stops_at_the_chmod(gens, tmp_path):
     r = _rig(tmp_path, "nested")
-    (r.bin / "postmap").write_text("#!/bin/sh\nexit 0\n")
+    (r.bin / "postmap").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     got = r.both(gens, ["--host", HOST, "--root", str(r.root), "--out", str(r.maps / "vmailbox"),
                         "--no-valias"])
     # chmod's own words differ by platform; the code and the files must not.
@@ -613,7 +613,7 @@ def test_no_postmap_on_path_dies_before_the_map(gens, tmp_path):
                               str(r.maps / "vmailbox")], env_over={"PATH": path}))
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root can make any dir")
+@pytest.mark.skipif(MODES_NOT_ENFORCED, reason="root can make any dir")
 def test_a_map_dir_that_cannot_be_made(gens, tmp_path):
     r = _rig(tmp_path, "nested")
     locked = r.tmp / "locked"
@@ -891,7 +891,7 @@ def _learn_key(gen: Path, r: Rig, env: dict[str, str], args: list[str]) -> str:
         assert time.monotonic() < deadline, "the run filed no request"
         time.sleep(0.02)
     name = next(req.iterdir()).name
-    (r.maps / ".vmailbox-gen.done" / name).write_text("0 learned\n")
+    (r.maps / ".vmailbox-gen.done" / name).write_text("0 learned\n", encoding="utf-8")
     assert proc.wait(timeout=20) == 0
     lock.rmdir()
     return name.split(".", 1)[0]
@@ -915,15 +915,15 @@ def test_a_holder_answers_the_requests_it_listed_alike(gens, tmp_path, own, vali
         req = r.maps / ".vmailbox-gen.req"
         for i, (maps, sid) in enumerate([("ma", "s1"), ("a", "s-ghost"), ("m", "-"), ("a", "-"),
                                          ("ma", "s.dotted"), ("m", "s1")]):
-            (req / f"{key}.{maps}.{sid}.{900 + i}.{i}").write_text("")
-        (req / "0-0.ma.-.999.9").write_text("")              # another key: not served
+            (req / f"{key}.{maps}.{sid}.{900 + i}.{i}").write_text("", encoding="utf-8")
+        (req / "0-0.ma.-.999.9").write_text("", encoding="utf-8")              # another key: not served
         if own != "none":
             env["CLAUDE_CODE_SESSION_ID"] = own
         done = subprocess.run([str(gens[impl]), *args], env=env, capture_output=True, text=True,
                               check=False, timeout=60)
         def norm(text: str) -> str:
             return re.sub(r"run \d+", "run PID", text).replace(str(r.tmp), "TMP")
-        result = {p.name.replace(key, "KEY"): norm(p.read_text())
+        result = {p.name.replace(key, "KEY"): norm(p.read_text(encoding="utf-8"))
                   for p in (r.maps / ".vmailbox-gen.done").iterdir()}
         left = sorted(p.name.replace(key, "KEY") for p in req.iterdir())
         out = norm(done.stdout)
@@ -953,7 +953,7 @@ def test_a_waiter_reads_its_answer_alike(gens, tmp_path, answer):
             assert time.monotonic() < deadline
             time.sleep(0.02)
         name = next(req.iterdir()).name
-        (r.maps / ".vmailbox-gen.done" / name).write_text(answer + "\n")
+        (r.maps / ".vmailbox-gen.done" / name).write_text(answer + "\n", encoding="utf-8")
         out, err = proc.communicate(timeout=20)
         got[impl] = (proc.returncode, out, err, sorted(p.name for p in req.iterdir()),
                      lock.is_dir())

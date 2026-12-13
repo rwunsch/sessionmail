@@ -15,6 +15,7 @@ Fixtures are `alpha` and `beta` on `testhost` (convention 9).
 
 from __future__ import annotations
 
+from platform_support import user_name
 import io
 import json
 import os
@@ -105,7 +106,7 @@ def env(tmp_path: Path, mailroot: Path, hooks: Path, stranger) -> dict[str, str]
     # a hook dir the profile itself names.
     profile = tmp_path / ".config" / "notmuch" / "sessionkit" / "config"
     profile.parent.mkdir(parents=True)
-    profile.write_text(f"[database]\npath={mailroot}\nhook_dir={hooks}\n")
+    profile.write_text(f"[database]\npath={mailroot}\nhook_dir={hooks}\n", encoding="utf-8")
     return {
         "HOME": str(tmp_path),
         "PATH": f"{bin_dir}{os.pathsep}/usr/bin{os.pathsep}/bin",
@@ -295,12 +296,12 @@ def test_a_re_run_plans_the_operator_the_kit_wrote_not_the_legacy_one(
     monkeypatch.setattr(_operator, "settings_home", lambda: home)
     drop_in = home / ".sessionkit" / "tools" / "settings" / "session.d" / "10-operator.json"
     drop_in.parent.mkdir(parents=True)
-    drop_in.write_text(json.dumps({"operator": {"mailbox": WALK_OPERATOR}}) + "\n")
+    drop_in.write_text(json.dumps({"operator": {"mailbox": WALK_OPERATOR}}) + "\n", encoding="utf-8")
     decoy = json.dumps({"operator": {"mailbox": WALK_DECOY}}) + "\n"
     for under in (home, Path(env["HOME"])):
         legacy = under / ".settings" / "session" / "session.json"
         legacy.parent.mkdir(parents=True, exist_ok=True)
-        legacy.write_text(decoy)
+        legacy.write_text(decoy, encoding="utf-8")
     rc, out, err = setup(env, *(["--dry-run"] if dry_run else []))
     assert f"box:{WALK_OPERATOR}" in out, out + err
     assert WALK_DECOY not in out + err
@@ -314,7 +315,7 @@ def test_an_existing_box_is_done_and_left_alone(env, mailroot):
     box = mailroot / "stores" / "alpha"
     for sub in ("cur", "new", "tmp"):
         (box / sub).mkdir(parents=True)
-    (box / "new" / "1.mail").write_text("kept")
+    (box / "new" / "1.mail").write_text("kept", encoding="utf-8")
     before = snapshot(box)
     rc, out, _ = setup(env, "--box", "alpha", "--dry-run")
     assert state(out, "box:alpha") == "DONE"
@@ -330,10 +331,10 @@ def test_on_a_postfix_host_a_made_box_runs_the_generator_once(env, tmp_path, mai
     rc, out, _ = setup({**env, "SESSIONMAIL_SENDMAIL": str(mta), "SESSIONMAIL_VMAILBOX_GEN": str(gen),
                         "MAGICDNS_SUFFIX": "example.invalid"}, "--box", "alpha")
     assert rc == _setup.EX_OK, out
-    assert log.read_text().splitlines() == [f"--root {mailroot}"]
+    assert log.read_text(encoding="utf-8").splitlines() == [f"--root {mailroot}"]
     rc, out, _ = setup({**env, "SESSIONMAIL_SENDMAIL": str(mta), "SESSIONMAIL_VMAILBOX_GEN": str(gen),
                         "MAGICDNS_SUFFIX": "example.invalid"}, "--box", "alpha")
-    assert rc == _setup.EX_OK and len(log.read_text().splitlines()) == 1   # nothing made, not run
+    assert rc == _setup.EX_OK and len(log.read_text(encoding="utf-8").splitlines()) == 1   # nothing made, not run
 
 
 def test_a_failed_rebuild_leaves_the_boxes_and_says_so(env, tmp_path, mailroot):
@@ -393,7 +394,7 @@ def test_the_seam_reads_the_carrier_through_the_resolver(tmp_path):
 def _installed_template() -> Path:
     t = _operator.settings_home() / _settings.DIR / _settings.INSTALLED_TEMPLATE
     t.parent.mkdir(parents=True, exist_ok=True)
-    t.write_text(_settings.template())
+    t.write_text(_settings.template(), encoding="utf-8")
     return t
 
 
@@ -491,10 +492,10 @@ def test_a_file_with_no_host_gains_the_live_name_and_nothing_else(env, monkeypat
     rc, out, _ = setup(env, "--dry-run")
     assert host_steps(out) == ("TODO", f'write "host": "macbook-air" in {_settings.SHOWN} '
                                        f"($SESSIONMAIL_HOST={HOST} still wins while it is set)")
-    assert path.read_text() == text
+    assert path.read_text(encoding="utf-8") == text
     rc, out, _ = setup(env)
     assert rc == _setup.EX_OK, out
-    got = path.read_text()
+    got = path.read_text(encoding="utf-8")
     assert json.loads(got) == {**json.loads(text), "host": "macbook-air"}
     assert list(json.loads(got))[-1] == "host"
     assert got.replace(', "host": "macbook-air"', "").replace(',\n  "host": "macbook-air"', "") \
@@ -526,7 +527,7 @@ def test_a_host_already_set_is_never_overwritten(env, monkeypatch, given):
     rc, out, _ = setup(env)
     assert rc == _setup.EX_OK, out
     assert host_steps(out) == ("DONE", f"{given.strip().lower()!r}, from {_settings.SHOWN}")
-    assert path.read_text() == text
+    assert path.read_text(encoding="utf-8") == text
 
 
 @pytest.mark.parametrize("value", ["", "  ", 42, None])
@@ -537,7 +538,7 @@ def test_a_host_that_is_not_a_name_is_manual_and_never_rewritten(env, value):
     assert rc == _setup.EX_REMAINS, out
     assert state(out, "host") == "MANUAL", out
     assert f'"host": {json.dumps(value)} in {_settings.SHOWN} is not a host name' in out
-    assert path.read_text() == text
+    assert path.read_text(encoding="utf-8") == text
 
 
 @pytest.mark.parametrize("text", ["{not json", "[1, 2]", "\xff"])
@@ -571,7 +572,7 @@ def test_no_hook_dir_yet_builds_the_index_once_then_links(env, tmp_path, mailroo
     assert rc == _setup.EX_OK, out
     assert state(out, "notmuch-index") == "TODO" and state(out, "notmuch-hook") == "TODO"
     profile = _index.profile_config(env=env)
-    calls = (tmp_path / "notmuch.log").read_text().splitlines()
+    calls = (tmp_path / "notmuch.log").read_text(encoding="utf-8").splitlines()
     assert calls.count(f"--config={profile} new --no-hooks") == 1, calls
     for name in _setup.HOOK_NAMES:
         assert os.readlink(mailroot / ".notmuch" / "hooks" / name) == str(_setup.PACKAGED_HOOK)
@@ -588,7 +589,7 @@ def test_no_notmuch_is_blocked(env, tmp_path):
 
 def test_setup_only_reads_notmuch(env, tmp_path):
     setup(env)
-    calls = (tmp_path / "notmuch.log").read_text().splitlines()
+    calls = (tmp_path / "notmuch.log").read_text(encoding="utf-8").splitlines()
     profile = _index.profile_config(env=env)
     assert calls and set(calls) == {f"--config={profile} count *",
                                      f"--config={profile} config get database.hook_dir",
@@ -597,17 +598,17 @@ def test_setup_only_reads_notmuch(env, tmp_path):
 
 def test_a_foreign_file_is_never_replaced(env, hooks):
     hooks.mkdir(parents=True)
-    (hooks / "post-new").write_text("#!/bin/sh\n# someone else's\n")
+    (hooks / "post-new").write_text("#!/bin/sh\n# someone else's\n", encoding="utf-8")
     rc, out, _ = setup(env)
     assert rc == _setup.EX_REMAINS, out
     assert state(out, "notmuch-hook:post-new") == "BLOCKED"
-    assert (hooks / "post-new").read_text() == "#!/bin/sh\n# someone else's\n"
+    assert (hooks / "post-new").read_text(encoding="utf-8") == "#!/bin/sh\n# someone else's\n"
     assert os.readlink(hooks / "post-insert") == str(_setup.PACKAGED_HOOK)
 
 
 def test_a_foreign_link_is_never_replaced(env, hooks, tmp_path):
     other = tmp_path / "theirs"
-    other.write_text("#!/bin/sh\n")
+    other.write_text("#!/bin/sh\n", encoding="utf-8")
     hooks.mkdir(parents=True)
     (hooks / "post-new").symlink_to(other)
     rc, out, _ = setup(env)
@@ -621,7 +622,7 @@ def test_a_checkout_or_other_wheel_hook_is_done_and_left_as_is(env, hooks, tmp_p
     wheel = tmp_path / "venv" / "site-packages" / "sessionmail" / "notmuch" / "post-new"
     for f in (checkout, wheel):
         f.parent.mkdir(parents=True)
-        f.write_text("#!/bin/sh\n")
+        f.write_text("#!/bin/sh\n", encoding="utf-8")
     hooks.mkdir(parents=True)
     (hooks / "post-new").symlink_to(checkout)
     (hooks / "post-insert").symlink_to(wheel)
@@ -691,7 +692,7 @@ def test_a_chained_link_says_where_it_resolves(hooks):
 
 def test_a_chain_of_links_ending_at_a_foreign_file_is_blocked(env, hooks, tmp_path):
     other = tmp_path / "theirs"
-    other.write_text("#!/bin/sh\n")
+    other.write_text("#!/bin/sh\n", encoding="utf-8")
     hooks.mkdir(parents=True)
     os.symlink(str(other), hooks / "post-new")
     os.symlink("post-new", hooks / "post-insert")
@@ -792,7 +793,7 @@ def test_at_a_tty_the_privileged_step_runs_through_sudo(tmp_path):
     rc = _setup.run_plan(steps, {"PATH": f"{bin_dir}:/usr/bin:/bin"}, out, dry_run=False, tty=True)
     assert rc == _setup.EX_OK, out.getvalue()
     assert target.exists()
-    assert log.read_text().splitlines() == [f"-- touch {target}"]
+    assert log.read_text(encoding="utf-8").splitlines() == [f"-- touch {target}"]
 
 
 def test_a_failed_step_stops_the_run_and_keeps_what_ran(tmp_path):
@@ -828,7 +829,7 @@ def test_a_drop_host_birth_runs_no_generator(tmp_path):
     ok, _ = _seat._run_generator(agents, {"SESSIONMAIL_SENDMAIL": "/usr/sbin/sendmail",
                                           _seat.GEN_VAR: str(gen),
                                           "MAGICDNS_SUFFIX": "example.invalid"}, ())
-    assert log.read_text() == "ran\n"           # not the drop: it runs, as before
+    assert log.read_text(encoding="utf-8") == "ran\n"           # not the drop: it runs, as before
 
 
 # ── end to end: repro-001 gaps 1 and 2 inverted ──────────────────────────────
@@ -850,7 +851,7 @@ def test_on_a_fresh_root_setup_then_send_lands_with_no_suffix(env, tmp_path, mai
                 PATH=f"{Path(env['SESSIONMAIL_NOTMUCH']).parent}{os.pathsep}/usr/bin"
                      f"{os.pathsep}/bin{os.pathsep}{only}")
     body = tmp_path / "body.md"
-    body.write_text("hello\n")
+    body.write_text("hello\n", encoding="utf-8")
     argv = ["alpha", "--from", "beta", "--subject", "after setup", "--body-file", str(body)]
     rc, _, err = _sender.run(argv, real)
     assert rc == 3 and "'alpha'" in err, err          # before: no box, refused
@@ -932,7 +933,7 @@ if args[:1] == ["-q"] and len(args) >= 3:
 sys.stderr.write("postmap: fatal: fake: unexpected argv " + repr(args) + "\\n")
 sys.exit(64)
 """
-ME = __import__("pwd").getpwuid(os.getuid()).pw_name
+ME = user_name()
 
 
 def insert_host(env: dict[str, str], tmp_path: Path, *, argv: str | None = None,
@@ -948,7 +949,7 @@ def insert_host(env: dict[str, str], tmp_path: Path, *, argv: str | None = None,
     target = folder / "nm-deliver"
     master = tmp_path / "master.txt"
     master.write_text("nminsert unix - n n - - pipe flags=DORhu "
-                      f"user={user} argv={argv or target} ${{recipient}}\n")
+                      f"user={user} argv={argv or target} ${{recipient}}\n", encoding="utf-8")
     return {**env, "NM_DELIVER_POSTCONF": str(postconf), "FAKE_MASTER": str(master),
             _setup.NM_DELIVER_DIR_VAR: str(folder)}, target
 
@@ -987,7 +988,7 @@ def test_the_step_installs_the_wrapper_with_the_kit_profile_then_is_done(env, tm
     rc, out, err = setup(run, "--box", "alpha")
     assert rc == _setup.EX_OK, out + err
     assert target.read_bytes() == _setup.render_nm_deliver(kit_profile(run))
-    assert f"KIT_NOTMUCH_CONFIG='{kit_profile(run)}'" in target.read_text()
+    assert f"KIT_NOTMUCH_CONFIG='{kit_profile(run)}'" in target.read_text(encoding="utf-8")
     assert target.stat().st_mode & 0o777 == 0o755
     assert f"installed {target}, NOTMUCH_CONFIG={kit_profile(run)}" in out
     before = snapshot(target.parent)
@@ -1027,7 +1028,7 @@ def with_maps(run: dict[str, str], tmp_path: Path, *maps: dict[str, str]
     specs = []
     for i, entries in enumerate(maps):
         path = tmp_path / f"vmap-{chr(ord('a') + i)}"
-        path.write_text("".join(f"{k} {v}\n" for k, v in entries.items()))
+        path.write_text("".join(f"{k} {v}\n" for k, v in entries.items()), encoding="utf-8")
         specs.append(f"hash:{path}")
     return {**run, "NM_DELIVER_POSTMAP": str(postmap), "FAKE_VMAPS": ", ".join(specs)}
 
@@ -1124,7 +1125,7 @@ def test_the_guard_runs_again_at_apply(env, tmp_path):
     run = with_maps(run, tmp_path, {"alice@host": "agents/alice/"})
     target.write_bytes(HAND_MADE)
     kit_profile(run).parent.mkdir(parents=True, exist_ok=True)
-    kit_profile(run).write_text("[database]\n")
+    kit_profile(run).write_text("[database]\n", encoding="utf-8")
     profile = _setup.Step("notmuch-profile", "p", check=lambda: (_setup.DONE, "p"))
     profile.read()
     step = _setup.delivery_step(run, profile)
@@ -1153,14 +1154,14 @@ def test_a_service_that_runs_another_path_is_reported_never_edited(env, tmp_path
     of master.cf is the human's."""
     elsewhere = str(_setup.PACKAGED_NM_DELIVER)
     run, target = insert_host(env, tmp_path, argv=elsewhere)
-    master = Path(run["FAKE_MASTER"]).read_text()
+    master = Path(run["FAKE_MASTER"]).read_text(encoding="utf-8")
     rc, out, _ = setup(run)
     assert f"nminsert/unix runs {elsewhere}, not {target}: repoint its argv= by hand" in out
     assert target.read_bytes() == _setup.render_nm_deliver(kit_profile(run))
     rc, out, _ = setup(run)
     assert rc == _setup.EX_REMAINS
     assert state(out, "delivery") == "MANUAL", out
-    assert Path(run["FAKE_MASTER"]).read_text() == master
+    assert Path(run["FAKE_MASTER"]).read_text(encoding="utf-8") == master
 
 
 def test_a_service_run_as_another_user_is_blocked(env, tmp_path):
@@ -1196,7 +1197,7 @@ def test_a_profile_path_it_cannot_bake_is_blocked_at_install(env, tmp_path, monk
     assert not target.exists()
 
 
-@pytest.mark.skipif(os.getuid() == 0, reason="root writes any folder")
+@pytest.mark.skipif(MODES_NOT_ENFORCED, reason="root writes any folder")
 def test_a_folder_it_cannot_write_is_a_privileged_step_printed_first(env, tmp_path):
     """Never sudo silently: the install is printed in the privileged block
     with its exact line; without a tty it is not run. Setup stages the
@@ -1313,7 +1314,7 @@ def test_the_apply_checks_the_profile_again(env, tmp_path, monkeypatch):
     assert not target.exists()
 
 
-@pytest.mark.skipif(os.getuid() == 0, reason="root writes any folder")
+@pytest.mark.skipif(MODES_NOT_ENFORCED, reason="root writes any folder")
 def test_the_privileged_stage_checks_the_profile_again(env, tmp_path, monkeypatch):
     """The same on the privileged path: run_plan treats a Left from the
     stage (the apply that prepares the sudo line) as BLOCKED. Nothing is
@@ -1351,7 +1352,7 @@ def test_a_profile_written_in_the_same_run_is_baked_in(env, tmp_path):
     assert target.read_bytes() == _setup.render_nm_deliver(config), out + err
 
 
-@pytest.mark.skipif(os.getuid() == 0, reason="root writes any folder")
+@pytest.mark.skipif(MODES_NOT_ENFORCED, reason="root writes any folder")
 def test_the_privileged_install_waits_on_the_profile_too(env, tmp_path, mailroot):
     """Nothing is staged and no sudo line is offered for a wrapper that
     would defer every delivery."""
@@ -1375,7 +1376,7 @@ def test_the_privileged_install_waits_on_the_profile_too(env, tmp_path, mailroot
         target.parent.chmod(0o755)
 
 
-@pytest.mark.skipif(os.getuid() == 0, reason="root writes any folder")
+@pytest.mark.skipif(MODES_NOT_ENFORCED, reason="root writes any folder")
 def test_a_stale_staged_copy_is_never_offered_while_blocked(env, tmp_path, mailroot):
     """A copy staged by an earlier run (its sudo line never run) is still on
     disk. While the profile's file is missing, the plan must not print the

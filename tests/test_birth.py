@@ -121,13 +121,13 @@ def test_an_existing_box_is_not_born_again_and_LIVE_runs_no_generator(tmp_path, 
     doorbell already LIVE cost the next caller no regen."""
     rig = Rig(tmp_path, monkeypatch, rings=(LIVE,))
     maildir(rig.box)
-    (rig.box / "new" / "1.mail").write_text("kept")
+    (rig.box / "new" / "1.mail").write_text("kept", encoding="utf-8")
     birth = rig.ensure()
     assert birth.born is False and birth.error is None
     assert rig.calls == ["doorbell"]
     assert (birth.live, birth.regen, birth.regen_line) == (True, "", "")
     assert birth.bell_lines == [f"  doorbell   : LIVE: {LIVE[1]}"]
-    assert (rig.box / "new" / "1.mail").read_text() == "kept"
+    assert (rig.box / "new" / "1.mail").read_text(encoding="utf-8") == "kept"
 
 
 def test_NOT_COPIED_on_an_existing_box_runs_the_generator_and_measures_again(tmp_path,
@@ -319,7 +319,7 @@ def test_detach_starts_the_generator_and_does_not_wait_or_measure_again(tmp_path
     assert rig.calls == ["doorbell"]                     # no regen_maps, no second ring
     assert birth.regen == "detached" and birth.live is False
     assert started == [(rig.root, birth.record)]
-    assert birth.record.read_text().split()[1:] == ["startup", "regen=detached"]
+    assert birth.record.read_text(encoding="utf-8").split()[1:] == ["startup", "regen=detached"]
     assert birth.bell_lines[-1].endswith("; generator started in the background (pid 1)")
 
 
@@ -347,7 +347,7 @@ def test_a_seatless_detaching_birth_that_subscribed_detaches_instead_of_rebuildi
 def test_a_seatless_birth_with_nothing_to_route_records_regen_skipped(tmp_path, monkeypatch):
     rig = Rig(tmp_path, monkeypatch)
     birth = rig.ensure(seat=None, regen="detach", record_source="startup")
-    assert birth.record.read_text().split()[1:] == ["startup", "regen=skipped"]
+    assert birth.record.read_text(encoding="utf-8").split()[1:] == ["startup", "regen=skipped"]
 
 
 def test_the_listen_writes_no_born_record(tmp_path, monkeypatch):
@@ -437,9 +437,9 @@ def test_the_detached_child_without_a_suffix_runs_no_generator_and_records_why(t
     _no_suffix(monkeypatch)
     monkeypatch.setattr(_seat, "regen_maps", lambda *a, **kw: pytest.fail("generator ran"))
     record = tmp_path / "born"
-    record.write_text("2030-12-08T23:34:56+11:00 startup regen=detached\n")
+    record.write_text("2030-12-08T23:34:56+11:00 startup regen=detached\n", encoding="utf-8")
     assert _birth._main(["--regen", str(tmp_path), "--record", str(record)]) == 0
-    assert record.read_text().splitlines()[1] == ("generator NOT run (MagicDNS suffix unknown: "
+    assert record.read_text(encoding="utf-8").splitlines()[1] == ("generator NOT run (MagicDNS suffix unknown: "
                                                   "no tailscale here)")
 
 
@@ -474,9 +474,9 @@ def test_on_the_drop_the_detached_child_without_a_suffix_names_the_carrier(tmp_p
     monkeypatch.setenv("SESSIONMAIL_SENDMAIL", "drop")
     monkeypatch.setattr(_seat, "regen_maps", lambda *a, **kw: pytest.fail("generator ran"))
     record = tmp_path / "born"
-    record.write_text("2030-12-08T23:34:56+11:00 startup regen=detached\n")
+    record.write_text("2030-12-08T23:34:56+11:00 startup regen=detached\n", encoding="utf-8")
     assert _birth._main(["--regen", str(tmp_path), "--record", str(record)]) == 0
-    assert record.read_text().splitlines()[1] == _birth.DROP_REGEN
+    assert record.read_text(encoding="utf-8").splitlines()[1] == _birth.DROP_REGEN
 
 
 def test_drop_regen_is_what_the_generator_runner_says_on_the_drop(tmp_path):
@@ -489,6 +489,6 @@ def test_the_detached_child_with_a_suffix_runs_the_generator(tmp_path, monkeypat
     ran = []
     monkeypatch.setattr(_seat, "regen_maps", lambda root, env=None: ran.append(root) or "ran ok")
     record = tmp_path / "born"
-    record.write_text("x startup regen=detached\n")
+    record.write_text("x startup regen=detached\n", encoding="utf-8")
     _birth._main(["--regen", str(tmp_path), "--record", str(record)])
-    assert ran == [tmp_path] and record.read_text().splitlines()[1] == "ran ok"
+    assert ran == [tmp_path] and record.read_text(encoding="utf-8").splitlines()[1] == "ran ok"

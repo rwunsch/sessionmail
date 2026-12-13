@@ -52,13 +52,13 @@ def seat(tmp_path: Path):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     notmuch = bin_dir / "notmuch"
-    notmuch.write_text("#!/bin/sh\nexit 0\n")
+    notmuch.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     notmuch.chmod(0o755)
     session = bin_dir / "session"
-    session.write_text(FAKE)
+    session.write_text(FAKE, encoding="utf-8")
     session.chmod(0o755)
-    (bin_dir / "mode").write_text("ok")
-    (bin_dir / "block").write_text(BLOCK)
+    (bin_dir / "mode").write_text("ok", encoding="utf-8")
+    (bin_dir / "block").write_text(BLOCK, encoding="utf-8")
     home = tmp_path / "home"
     home.mkdir()
     root = tmp_path / "mail" / "stores"
@@ -91,7 +91,7 @@ def test_exit_0_prints_the_block_verbatim_under_the_banner(seat):
     assert out.startswith(BANNER + "\n" + BLOCK), out
     assert "— identity shown · ≈" in out
     # SID explicit: argv is exactly `identity <sid>`
-    assert (bin_dir / "argv").read_text() == f"identity\n{SID}\n"
+    assert (bin_dir / "argv").read_text(encoding="utf-8") == f"identity\n{SID}\n"
 
 
 def test_sid_is_the_environments_never_the_box(seat, tmp_path):
@@ -101,7 +101,7 @@ def test_sid_is_the_environments_never_the_box(seat, tmp_path):
         (other / sub).mkdir(parents=True)
     r = wake(env, "someone-else")
     assert r.returncode == 0, r.stderr
-    assert (bin_dir / "argv").read_text() == f"identity\n{SID}\n"
+    assert (bin_dir / "argv").read_text(encoding="utf-8") == f"identity\n{SID}\n"
 
 
 def test_claude_session_id_is_the_fallback(seat):
@@ -109,7 +109,7 @@ def test_claude_session_id_is_the_fallback(seat):
     env = {k: v for k, v in env.items() if k != "CLAUDE_CODE_SESSION_ID"}
     r = wake(env, SID, CLAUDE_SESSION_ID=SID)
     assert r.returncode == 0, r.stderr
-    assert (bin_dir / "argv").read_text() == f"identity\n{SID}\n"
+    assert (bin_dir / "argv").read_text(encoding="utf-8") == f"identity\n{SID}\n"
 
 
 def test_no_sid_is_one_note_and_runs_nothing(seat):
@@ -124,7 +124,7 @@ def test_no_sid_is_one_note_and_runs_nothing(seat):
 
 def test_exit_3_omits_the_section_with_one_note(seat):
     env, bin_dir, _ = seat
-    (bin_dir / "mode").write_text("none")
+    (bin_dir / "mode").write_text("none", encoding="utf-8")
     r = wake(env)
     assert r.returncode == 0, r.stderr
     assert head(r.stdout) == ["identity: no identity block for this session "
@@ -142,7 +142,7 @@ def test_absent_from_path_is_one_note(seat):
 
 def test_other_exit_is_could_not_look(seat):
     env, bin_dir, _ = seat
-    (bin_dir / "mode").write_text("other")
+    (bin_dir / "mode").write_text("other", encoding="utf-8")
     r = wake(env)
     assert r.returncode == 0, r.stderr
     assert head(r.stdout) == ["identity: could not look (session identity exit 2)"]
@@ -152,7 +152,7 @@ def test_other_exit_is_could_not_look(seat):
 
 def test_timeout_kills_the_group_and_is_could_not_look(seat):
     env, bin_dir, _ = seat
-    (bin_dir / "mode").write_text("hang")
+    (bin_dir / "mode").write_text("hang", encoding="utf-8")
     t0 = time.monotonic()
     r = wake(env)
     took = time.monotonic() - t0
@@ -164,7 +164,7 @@ def test_timeout_kills_the_group_and_is_could_not_look(seat):
     # `sleep 10` is the fake's CHILD and holds the pipe. A plain kill of the fake
     # would leave it running (the wake closes the pipe unread, so timing alone
     # cannot tell): only the GROUP kill takes the grandchild down too.
-    gc = int((bin_dir / "grandchild").read_text())
+    gc = int((bin_dir / "grandchild").read_text(encoding="utf-8"))
     assert not _alive(gc), f"grandchild {gc} outlived the timeout: no group kill"
 
 
@@ -185,7 +185,7 @@ def _alive(pid: int) -> bool:
 
 def test_exit_0_with_empty_stdout_says_so_under_the_banner(seat):
     env, bin_dir, _ = seat
-    (bin_dir / "block").write_text("")
+    (bin_dir / "block").write_text("", encoding="utf-8")
     r = wake(env)
     assert r.returncode == 0, r.stderr
     got = head(r.stdout)
@@ -195,7 +195,7 @@ def test_exit_0_with_empty_stdout_says_so_under_the_banner(seat):
 
 def test_over_40_lines_shows_40_then_one_note(seat):
     env, bin_dir, _ = seat
-    (bin_dir / "block").write_text("".join(f"line {i:02d}\n" for i in range(1, 46)))
+    (bin_dir / "block").write_text("".join(f"line {i:02d}\n" for i in range(1, 46)), encoding="utf-8")
     r = wake(env)
     assert r.returncode == 0, r.stderr
     got = head(r.stdout)
@@ -209,7 +209,7 @@ def test_over_40_lines_shows_40_then_one_note(seat):
 
 def test_exactly_40_lines_is_not_truncated(seat):
     env, bin_dir, _ = seat
-    (bin_dir / "block").write_text("".join(f"line {i:02d}\n" for i in range(1, 41)))
+    (bin_dir / "block").write_text("".join(f"line {i:02d}\n" for i in range(1, 41)), encoding="utf-8")
     got = head(wake(env).stdout)
     assert len(got) == 42 and "truncated" not in "\n".join(got)
 
@@ -225,14 +225,14 @@ def test_identity_is_first_ahead_of_boot_and_recent(seat):
 def test_wake_exit_0_and_new_unchanged_in_every_case(seat, mode):
     env, bin_dir, box = seat
     letter = box / "new" / "1.letter"
-    letter.write_text("X-Original-To: someone\nSubject: hi\n\nbody\n")
+    letter.write_text("X-Original-To: someone\nSubject: hi\n\nbody\n", encoding="utf-8")
     before = {p.name: p.read_bytes() for p in (box / "new").iterdir()}
     if mode == "absent":
         (bin_dir / "session").unlink()
     elif mode == "nosid":
         env = {k: v for k, v in env.items() if k != "CLAUDE_CODE_SESSION_ID"}
     else:
-        (bin_dir / "mode").write_text(mode)
+        (bin_dir / "mode").write_text(mode, encoding="utf-8")
     r = wake(env, SID)
     assert r.returncode == 0, r.stderr
     assert {p.name: p.read_bytes() for p in (box / "new").iterdir()} == before
@@ -251,7 +251,7 @@ def test_spawn_failure_is_one_could_not_look_line(seat):
     """An executable `session` that cannot be exec'd (its interpreter is missing)
     fails in Popen itself: one line naming the errno class, never a traceback."""
     env, bin_dir, _ = seat
-    (bin_dir / "session").write_text("#!/nonexistent/sm980-interpreter\n")
+    (bin_dir / "session").write_text("#!/nonexistent/sm980-interpreter\n", encoding="utf-8")
     r = wake(env)
     assert r.returncode == 0, r.stderr
     assert head(r.stdout) == ["identity: could not look "

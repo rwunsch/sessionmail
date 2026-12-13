@@ -69,7 +69,7 @@ def settings_path() -> Path:
 def write_settings(text: str) -> Path:
     p = settings_path()
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(text)
+    p.write_text(text, encoding="utf-8")
     return p
 
 
@@ -80,7 +80,7 @@ class Rig:
         self.runs = tmp_path / "gen-runs"
         self.rings = [NOT_COPIED]
         gen = tmp_path / "fake-gen"
-        gen.write_text(FAKE_GEN)
+        gen.write_text(FAKE_GEN, encoding="utf-8")
         gen.chmod(0o755)
         monkeypatch.setenv(_seat.GEN_VAR, str(gen))
         monkeypatch.setenv("GEN_RUNS", str(self.runs))
@@ -107,19 +107,19 @@ class Rig:
         return _birth.born_record(sid)
 
     def generator_runs(self) -> int:
-        return len(self.runs.read_text().splitlines()) if self.runs.exists() else 0
+        return len(self.runs.read_text(encoding="utf-8").splitlines()) if self.runs.exists() else 0
 
     def wait_for_record(self, sid: str = SID, lines: int = 2, within: float = 15.0) -> list[str]:
         """The detached child is a real process: wait for its line, bounded."""
         deadline = time.monotonic() + within
         while time.monotonic() < deadline:
             if self.record(sid).exists():
-                got = self.record(sid).read_text().splitlines()
+                got = self.record(sid).read_text(encoding="utf-8").splitlines()
                 if len(got) >= lines:
                     return got
             time.sleep(0.05)
         raise AssertionError(f"born record never reached {lines} lines: "
-                             f"{self.record(sid).read_text() if self.record(sid).exists() else None}")
+                             f"{self.record(sid).read_text(encoding="utf-8") if self.record(sid).exists() else None}")
 
 
 @pytest.fixture
@@ -189,7 +189,7 @@ def test_a_listening_session_is_told_its_box_only(rig):
     the first batch says "pager is listening"."""
     d = _seat.stamp_dir(None, SID)
     d.mkdir(parents=True)
-    (d / _seat.LISTENING_STAMP).write_text(str(os.getpid()))
+    (d / _seat.LISTENING_STAMP).write_text(str(os.getpid()), encoding="utf-8")
     assert said(start({"source": "compact"})) == [born_line(rig)]
     batch = CliRunner().invoke(cli, ["hook", "batch"], input="{}", prog_name="pager")
     assert pager.LINE_LISTENING in batch.stdout
@@ -277,7 +277,7 @@ def test_the_hook_returns_before_a_slow_generator_finishes(rig, monkeypatch):
     took = time.monotonic() - t0
     assert result.exit_code == 0 and took < 2.0, took
     assert said(result)[0] == born_line(rig)
-    assert len(rig.record().read_text().splitlines()) == 1       # line 1 now, line 2 later
+    assert len(rig.record().read_text(encoding="utf-8").splitlines()) == 1       # line 1 now, line 2 later
     record = rig.wait_for_record()
     assert time.monotonic() - t0 >= 3.0
     assert record[1].startswith("generator ran in ")
@@ -294,7 +294,7 @@ def test_a_missing_generator_is_written_to_the_record_and_the_hook_still_says_th
 
 def test_a_generator_that_fails_is_written_to_the_record(rig, tmp_path, monkeypatch):
     gen = tmp_path / "bad-gen"
-    gen.write_text("#!/bin/sh\necho 'lock held' >&2\nexit 3\n")
+    gen.write_text("#!/bin/sh\necho 'lock held' >&2\nexit 3\n", encoding="utf-8")
     gen.chmod(0o755)
     monkeypatch.setenv(_seat.GEN_VAR, str(gen))
     assert start().exit_code == 0
@@ -307,7 +307,7 @@ def test_a_child_that_cannot_start_is_recorded_as_failed(rig, monkeypatch):
     monkeypatch.setattr(_birth.subprocess, "Popen", refuse)
     result = start()
     assert result.exit_code == 0 and said(result)[0] == born_line(rig)
-    assert rig.record().read_text().split()[1:] == ["startup", "regen=failed"]
+    assert rig.record().read_text(encoding="utf-8").split()[1:] == ["startup", "regen=failed"]
 
 
 # ── THE ONE IF: the birth is ungated, the speech is gated ──────────────────
@@ -325,7 +325,7 @@ def test_hooks_off_missing_or_faulty_births_the_box_and_says_nothing(rig, settin
     assert (rig.box() / "new").is_dir()                               # born regardless
     assert rig.wait_for_record()[1].startswith("generator ran in ")
     # READ, never written: missing stays missing, the rest byte-identical
-    assert (not p.exists()) if settings is None else p.read_text() == settings
+    assert (not p.exists()) if settings is None else p.read_text(encoding="utf-8") == settings
 
 
 @pytest.mark.parametrize("value", ["off", "0", "no", "false"])
@@ -456,10 +456,10 @@ def _wait_for_line_2(fleet_, sid: str) -> list[str]:
     record = _birth.born_record(sid)
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
-        if record.exists() and len(record.read_text().splitlines()) >= 2:
-            return record.read_text().splitlines()
+        if record.exists() and len(record.read_text(encoding="utf-8").splitlines()) >= 2:
+            return record.read_text(encoding="utf-8").splitlines()
         time.sleep(0.05)
-    raise AssertionError(f"no generator line: {record.read_text() if record.exists() else None}")
+    raise AssertionError(f"no generator line: {record.read_text(encoding="utf-8") if record.exists() else None}")
 
 
 def test_criterion_3_hook_then_listen_with_a_LIVE_doorbell_runs_the_generator_once(unborn):
@@ -468,7 +468,7 @@ def test_criterion_3_hook_then_listen_with_a_LIVE_doorbell_runs_the_generator_on
     assert (unborn.agents / NEW / "new").is_dir()                   # born at SessionStart
     assert _wait_for_line_2(unborn, NEW)[1].startswith("generator ran in ")
     assert unborn.runs() == 1                                       # the hook's detached run
-    assert rows((unborn.maps / "vmailbox").read_text())[f"{NEW}@{HOST}"]   # deliverable at its id
+    assert rows((unborn.maps / "vmailbox").read_text(encoding="utf-8"))[f"{NEW}@{HOST}"]   # deliverable at its id
     listened = CliRunner().invoke(cli, ["listen", "--timeout", "0"], prog_name="pager")
     assert listened.exit_code == 124, listened.output
     assert "doorbell   : LIVE" in listened.stderr, listened.stderr
@@ -505,7 +505,7 @@ def test_a_refused_box_at_the_hooks_birth_is_turned_off_and_journaled_as_the_hoo
     assert start({"session_id": NEW}).exit_code == 0
     _wait_for_line_2(unborn, NEW)
     live = session_live_path(NEW, unborn.userhome)
-    assert json.loads(live.read_text()) == {"subscriptions": {"nosuchbox": False}}
+    assert json.loads(live.read_text(encoding="utf-8")) == {"subscriptions": {"nosuchbox": False}}
     assert unborn.subscribed(NEW) == ["atomnote"]
     (entry,) = unborn.session_log(NEW)
     assert entry["value"] is False
@@ -551,7 +551,7 @@ def test_a_born_record_without_a_generator_line_yet_says_what_the_hook_did(rig, 
     """The detached generator has not finished (or never ran): line 1 alone."""
     assert start().exit_code == 0
     rig.wait_for_record()
-    rig.record().write_text(rig.record().read_text().splitlines()[0] + "\n")
+    rig.record().write_text(rig.record().read_text(encoding="utf-8").splitlines()[0] + "\n", encoding="utf-8")
     (line,) = _born_box_lines(_listen())
     assert re.search(r"born at SessionStart \d\d:\d\d:\d\d \(startup\); generator (detached|skipped|ran)",
                      line), line
@@ -560,7 +560,7 @@ def test_a_born_record_without_a_generator_line_yet_says_what_the_hook_did(rig, 
 def test_an_unreadable_born_record_is_no_reason_to_fail_the_listen(rig):
     assert start().exit_code == 0
     rig.wait_for_record()
-    rig.record().write_text("garbage\n")
+    rig.record().write_text("garbage\n", encoding="utf-8")
     result = _listen()
     assert result.exit_code == 124, result.output
     assert _born_box_lines(result) == []

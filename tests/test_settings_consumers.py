@@ -192,7 +192,7 @@ def test_notmuch_a_bad_timeout_in_the_file_is_the_default(bare, bad):
 
 def test_generator_file_value_is_the_only_candidate(bare, tmp_path):
     gen = tmp_path / "file-gen"
-    gen.write_text("#!/bin/sh\n")
+    gen.write_text("#!/bin/sh\n", encoding="utf-8")
     host_file(postfix__generator=str(gen))
     for packaged in (True, False):
         found = _generator.find(bare, tmp_path / "root", packaged=packaged)
@@ -205,8 +205,8 @@ def test_generator_file_value_is_the_only_candidate(bare, tmp_path):
 
 def test_generator_variable_beats_the_file(bare, tmp_path):
     a, b = tmp_path / "a", tmp_path / "b"
-    a.write_text("x")
-    b.write_text("x")
+    a.write_text("x", encoding="utf-8")
+    b.write_text("x", encoding="utf-8")
     host_file(postfix__generator=str(a))
     found = _generator.find({**bare, "SESSIONMAIL_VMAILBOX_GEN": str(b)}, tmp_path, packaged=True)
     assert found == _generator.Found(str(b), _generator.SOURCE_ENV)
@@ -244,7 +244,7 @@ def test_the_drop_runs_the_generator_with_the_files_suffix(bare, tmp_path, monke
 def test_the_map_writer_runs_the_generator_with_the_files_suffix(bare, tmp_path, monkeypatch):
     from sessionmail import _seat
     gen = tmp_path / "gen"
-    gen.write_text("#!/bin/sh\nexit 0\n")
+    gen.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     gen.chmod(0o755)
     host_file(magicdns_suffix="tail.example", postfix__generator=str(gen))
     import subprocess

@@ -121,7 +121,7 @@ def test_the_spec_scenario_rm_rf_home_executes_nothing(stub):
     """The subject is the spec's literal `rm -rf ~`. A stub `rm` first on
     PATH records a call, so a regression is a marker, not a lost HOME."""
     rm = stub.T / "bin" / "rm"
-    rm.write_text(f'#!/bin/sh\necho "$*" > "{stub.T}/marks/rm-called"\n')
+    rm.write_text(f'#!/bin/sh\necho "$*" > "{stub.T}/marks/rm-called"\n', encoding="utf-8")
     rm.chmod(0o755)
     stub.item("w05", "05 control", run="c05", extra=good("0"))
     stub.item("w10", "10 rm -rf ~", body="x\n", extra=good("0"))
@@ -322,7 +322,7 @@ def test_mail_item_never_takes_the_subject(smr):
 def test_both_mail_item_sites_use_the_one_helper():
     """The live item and the verify-timeout superseder (SM-764's block) both
     build through mail_item(); no subject fallback is left in the source."""
-    src = EXECUTOR.read_text()
+    src = EXECUTOR.read_text(encoding="utf-8")
     body = src[src.index("def items_from_mail("):src.index("def nonmember_retirers(")]
     assert body.count("mail_item(") == 2, "both item sites go through mail_item()"
     assert 'not in ("", "x")' not in src
@@ -333,5 +333,5 @@ def test_the_docs_no_longer_teach_the_subject_as_a_shell_line():
     from sessionmail import memory
     page = memory.run.epilog
     assert "one shell line" not in page and "never runs" in page
-    assert "one shell line; a body" not in EXECUTOR.read_text()
-    assert "NEVER executes" in EXECUTOR.read_text()
+    assert "one shell line; a body" not in EXECUTOR.read_text(encoding="utf-8")
+    assert "NEVER executes" in EXECUTOR.read_text(encoding="utf-8")

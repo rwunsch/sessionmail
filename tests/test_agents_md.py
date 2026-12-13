@@ -34,14 +34,14 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def test_claude_md_is_the_import_and_nothing_restated():
     path = export_ignored("CLAUDE.md")
-    claude = path.read_text()
+    claude = path.read_text(encoding="utf-8")
     assert claude.splitlines()[0] == "@AGENTS.md"
     assert not path.is_symlink()
     assert "Three rules" not in claude   # the content lives in AGENTS.md
 
 
 def test_agents_md_carries_the_spec_rule():
-    agents = (ROOT / "AGENTS.md").read_text()
+    agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     head = "\n".join(agents.splitlines()[:40])
     assert "REFER TO THE SPECS BEFORE BUILDING ANYTHING" in head
 
@@ -51,7 +51,7 @@ def test_claude_md_carries_the_map_of_the_specs():
     ships. The specs are in the project's OpenSpec store, so the one link
     is to the pointer, and no link reaches into an in-tree specs/ or
     changes/ that is no longer there."""
-    claude = export_ignored("CLAUDE.md").read_text()
+    claude = export_ignored("CLAUDE.md").read_text(encoding="utf-8")
     assert "]: openspec/config.yaml" in claude
     for gone in ("openspec/specs", "openspec/changes", "openspec/RATIFICATION.md"):
         assert gone not in claude, gone
@@ -184,7 +184,7 @@ def local_names(text: str) -> list[str]:
 
 
 def test_agents_md_names_no_host_task_person_or_seat():
-    hits = local_names((ROOT / "AGENTS.md").read_text())
+    hits = local_names((ROOT / "AGENTS.md").read_text(encoding="utf-8"))
     assert not hits, f"AGENTS.md names local hosts, tasks, people or seats: {hits}"
 
 

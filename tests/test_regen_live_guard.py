@@ -60,7 +60,7 @@ def _maildir(d: Path) -> Path:
 
 
 def _exe(path: Path, text: str) -> Path:
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     path.chmod(0o755)
     return path
 
@@ -80,7 +80,7 @@ class Rig:
         self.default_dir = tmp / "pinned-default"          # NOT created: a refusal must not make it
         self.postfix_maps = tmp / "postfix-maps"
         self.postfix_maps.mkdir()
-        (self.postfix_maps / "vmailbox").write_text("SENTINEL live row\n")
+        (self.postfix_maps / "vmailbox").write_text("SENTINEL live row\n", encoding="utf-8")
         (tmp / "sidecars").mkdir()                          # no live sessions
         self.bin = tmp / "bin"
         self.bin.mkdir()
@@ -96,7 +96,7 @@ class Rig:
         if self.impl == "python":
             return python_shim(gdir, default_map=f"{self.default_dir}/vmailbox")
         with as_file(files("sessionmail").joinpath("postfix")) as src:
-            text = (Path(src) / "vmailbox-gen").read_text()
+            text = (Path(src) / "vmailbox-gen").read_text(encoding="utf-8")
             shutil.copy2(Path(src) / "magicdns-suffix", gdir / "magicdns-suffix")
         assert len(DEFAULT_LINE.findall(text)) == 1, "expected exactly one DEFAULT_MAP= line"
         text = DEFAULT_LINE.sub(f'DEFAULT_MAP="{self.default_dir}/vmailbox"', text)
@@ -136,7 +136,7 @@ class Rig:
         assert line.startswith("vmailbox-gen: REFUSED: "), line
         assert f"root {root} " in line and f"map dir {map_dir} NOT written" in line, line
         assert not (root / ".state").exists(), "a refusal wrote the failure log"
-        assert not self.postmap_log.exists(), self.postmap_log.read_text()
+        assert not self.postmap_log.exists(), self.postmap_log.read_text(encoding="utf-8")
         return line
 
 
@@ -168,7 +168,7 @@ def test_sandbox_root_out_into_a_dir_postfix_reads_is_refused(rig: Rig) -> None:
                    base=rig.live, maps=rig.postfix_maps)
     rig.assert_refused(done, rig.sandbox, rig.postfix_maps)
     assert sorted(p.name for p in rig.postfix_maps.iterdir()) == before   # no lock, no .db
-    assert (rig.postfix_maps / "vmailbox").read_text() == "SENTINEL live row\n"
+    assert (rig.postfix_maps / "vmailbox").read_text(encoding="utf-8") == "SENTINEL live row\n"
 
 
 def test_no_postconf_refuses_even_the_root_it_would_allow(rig: Rig) -> None:
@@ -232,7 +232,7 @@ def test_the_live_root_runs_with_no_out(rig: Rig) -> None:
     rig.default_dir.mkdir()
     done = rig.run(rig.live, "--no-valias", base=rig.live, maps=rig.postfix_maps)
     assert done.returncode == 0, done.stderr
-    assert "live-box@testhost\tagents/live-box/" in (rig.default_dir / "vmailbox").read_text()
+    assert "live-box@testhost\tagents/live-box/" in (rig.default_dir / "vmailbox").read_text(encoding="utf-8")
     assert rig.postmap_log.exists()
 
 
@@ -249,7 +249,7 @@ def test_the_live_root_runs_with_out_into_the_dir_postfix_reads(rig: Rig) -> Non
     done = rig.run(rig.live, "--out", str(rig.postfix_maps / "vmailbox"), "--no-valias",
                    base=rig.live, maps=rig.postfix_maps)
     assert done.returncode == 0, done.stderr
-    assert "live-box@testhost" in (rig.postfix_maps / "vmailbox").read_text()
+    assert "live-box@testhost" in (rig.postfix_maps / "vmailbox").read_text(encoding="utf-8")
 
 
 def test_the_live_root_runs_with_out_naming_the_pinned_dir(rig: Rig) -> None:
@@ -257,7 +257,7 @@ def test_the_live_root_runs_with_out_naming_the_pinned_dir(rig: Rig) -> None:
     done = rig.run(rig.live, "--out", str(rig.default_dir / "vmailbox"), "--no-valias",
                    base=rig.live, maps=rig.postfix_maps)
     assert done.returncode == 0, done.stderr
-    assert "live-box@testhost" in (rig.default_dir / "vmailbox").read_text()
+    assert "live-box@testhost" in (rig.default_dir / "vmailbox").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("postconf", ["fake", "missing"])
@@ -268,7 +268,7 @@ def test_out_into_an_unrelated_scratch_dir_always_runs(rig: Rig, postconf: str) 
     done = rig.run(rig.sandbox, "--out", str(out / "vmailbox"), "--no-valias",
                    base=rig.live, maps=rig.postfix_maps, postconf=named)
     assert done.returncode == 0, done.stderr
-    assert "sandbox-box@testhost" in (out / "vmailbox").read_text()
+    assert "sandbox-box@testhost" in (out / "vmailbox").read_text(encoding="utf-8")
 
 
 def test_unset_postconf_var_asks_postconf_on_path_first(rig: Rig) -> None:
@@ -279,7 +279,7 @@ def test_unset_postconf_var_asks_postconf_on_path_first(rig: Rig) -> None:
     done = rig.run(rig.live, "--no-valias", base=rig.live, maps=rig.postfix_maps,
                    postconf=None)
     assert done.returncode == 0, done.stderr
-    assert "-xh virtual_mailbox_base" in rig.pc_log.read_text()
+    assert "-xh virtual_mailbox_base" in rig.pc_log.read_text(encoding="utf-8")
 
 
 def test_print_modes_are_not_guarded(rig: Rig) -> None:
@@ -327,4 +327,4 @@ def test_regen_maps_runs_for_the_live_root(py_rig: Rig, monkeypatch) -> None:
     line = _seat.regen_maps(py_rig.sandbox / "agents")
     assert line.startswith("generator ran in "), line
     # No --host on this door: the rows key on `hostname -s`, so only the box is asserted.
-    assert "\tagents/sandbox-box/" in (py_rig.default_dir / "vmailbox").read_text()
+    assert "\tagents/sandbox-box/" in (py_rig.default_dir / "vmailbox").read_text(encoding="utf-8")

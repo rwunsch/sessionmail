@@ -47,7 +47,7 @@ MONITOR_CMD = "/x/.venv/bin/python /x/.venv/bin/pager listen --monitor"
 
 def write(path: Path, data) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(data if isinstance(data, str) else json.dumps(data))
+    path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
     return path
 
 

@@ -188,7 +188,7 @@ def requirement_titles(capability: str, spec: Path | None = None) -> set[str]:
     read through the `openspec/config.yaml` pointer, in the OpenSpec store."""
     spec = spec or spec_file(f"specs/{capability}/spec.md")
     assert spec.is_file(), f"no spec at {spec}"
-    titles = set(re.findall(r"^### Requirement: (.+)$", spec.read_text(), re.M))
+    titles = set(re.findall(r"^### Requirement: (.+)$", spec.read_text(encoding="utf-8"), re.M))
     assert titles, f"{spec} parsed to zero requirements - the regex is wrong"
     return titles
 
@@ -572,7 +572,7 @@ def _stub_skill(tmp_path: Path, monkeypatch, body: str) -> Path:
     the real counter. The rest of PATH stays, for the stub's `sleep`."""
     exe = tmp_path / "stub" / "skill"
     exe.parent.mkdir(exist_ok=True)
-    exe.write_text(f"#!/bin/sh\ncat >/dev/null\n{body}\n")
+    exe.write_text(f"#!/bin/sh\ncat >/dev/null\n{body}\n", encoding="utf-8")
     exe.chmod(0o755)
     monkeypatch.setenv("PATH", f"{exe.parent}{os.pathsep}{os.environ['PATH']}")
     return exe
@@ -649,7 +649,7 @@ def test_a_timeout_is_bounded_kills_the_group_and_is_no_count(tmp_path, monkeypa
         assert elapsed < 10, f"count_tokens took {elapsed:.1f}s against a 1s bound"
         assert tokens is None, (tokens, why)
         assert "timed out after 1s" in why, why
-        grandchild = int(pidfile.read_text())
+        grandchild = int(pidfile.read_text(encoding="utf-8"))
         deadline = time.monotonic() + 5
         while _alive(grandchild) and time.monotonic() < deadline:
             time.sleep(0.05)

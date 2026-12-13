@@ -74,7 +74,7 @@ def build(root, six):
         for s in ([sup] if isinstance(sup, str) else sup):
             hdr.append("Supersedes: <%s@%s>" % (s, HOST))
         (md / "mail" / "cur" / ("%04d.%s:2,S" % (n[0], local))).write_text(
-            "\n".join(hdr) + "\n\nbody of " + subject + "\n")
+            "\n".join(hdr) + "\n\nbody of " + subject + "\n", encoding="utf-8")
 
     mail("root", "[ROOT]")
     # (a) the live box's shape: v2 and v4 reply to the PREVIOUS letter, not to [BOOT].
@@ -119,7 +119,7 @@ def build(root, six):
     if six:
         mail("b6", "10 letter v6", parent="b5", sup="b5")
     (md / "notmuch.cfg").write_text(
-        "[database]\npath=%s/mail\n[new]\ntags=inbox\n[maildir]\nsynchronize_flags=false\n" % md)
+        "[database]\npath=%s/mail\n[new]\ntags=inbox\n[maildir]\nsynchronize_flags=false\n" % md, encoding="utf-8")
     return md / "notmuch.cfg"
 
 
@@ -128,7 +128,7 @@ def make_env(tmp_path_factory, six):
     home = root / "home"
     home.mkdir()
     verify = root / "verify"
-    verify.write_text(VERIFY)
+    verify.write_text(VERIFY, encoding="utf-8")
     verify.chmod(0o755)
     cfg = build(root, six)
     env = {k: v for k, v in os.environ.items() if not k.endswith("_ROOT")}

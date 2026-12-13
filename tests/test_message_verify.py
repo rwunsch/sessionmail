@@ -37,7 +37,7 @@ EX_USAGE = 3
 @pytest.fixture
 def oracle(tmp_path, monkeypatch):
     fake = tmp_path / "fake-verify"
-    fake.write_text(FAKE.format(python=sys.executable))
+    fake.write_text(FAKE.format(python=sys.executable), encoding="utf-8")
     fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
     log = tmp_path / "oracle.log"
     monkeypatch.setenv("FAKE_LOG", str(log))
@@ -49,7 +49,7 @@ def oracle(tmp_path, monkeypatch):
         def calls(self):
             if not log.exists():
                 return []
-            return [line.split("\x1f") for line in log.read_text().splitlines()]
+            return [line.split("\x1f") for line in log.read_text(encoding="utf-8").splitlines()]
 
     return Oracle()
 
@@ -86,7 +86,7 @@ def test_a_path_with_a_slash_is_a_file_and_needs_no_box(tmp_path, oracle, monkey
     for var in ("TM_AGENT_ADDRESS", "CLAUDE_CODE_AGENT", "CLAUDE_CODE_SESSION_ID"):
         monkeypatch.delenv(var, raising=False)
     f = tmp_path / "some.eml"
-    f.write_text("Subject: x\n\nbody\n")
+    f.write_text("Subject: x\n\nbody\n", encoding="utf-8")
     r = run(str(f), "--trust", "--quiet")
     assert r.exit_code == 0, r.output
     assert oracle.calls == [["verify", str(f), "--trust", "--quiet"]]
@@ -189,7 +189,7 @@ def test_the_mcp_tool_keeps_the_verdict_when_the_verifier_also_writes_stderr(box
 
     deliver(box, "alpha", "1923171201")
     bad = tmp_path / "bad-verify"
-    bad.write_text(BAD.format(python=sys.executable))
+    bad.write_text(BAD.format(python=sys.executable), encoding="utf-8")
     bad.chmod(bad.stat().st_mode | stat.S_IXUSR)
     monkeypatch.setenv("SESSIONMAIL_MHS_ORACLE", str(bad))
     tool = {n: fn for n, fn, _ in _mcp.tools(cli, "message")}["message_verify"]

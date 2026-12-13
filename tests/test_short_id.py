@@ -186,7 +186,7 @@ def test_candidates_are_flat_full_id_maildirs_only(root, env):
     maildir(root, "c0ffee01-not-a-uuid-either")            # a maildir, not a full id
     store = root / "acme"
     (store / ".tm-store").parent.mkdir(parents=True, exist_ok=True)
-    (store / ".tm-store").write_text("")
+    (store / ".tm-store").write_text("", encoding="utf-8")
     maildir(store, TWO)                                    # nested: never a session box
     with pytest.raises(_boxes.Unresolved) as e:
         _boxes.resolve_session("c0ffee01", env=env)

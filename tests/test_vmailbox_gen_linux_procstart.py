@@ -31,14 +31,14 @@ def _functions() -> str:
 
 
 def _ticks(pid: int) -> str:
-    stat = Path(f"/proc/{pid}/stat").read_text()
+    stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
     return stat.rsplit(") ", 1)[1].split()[19]          # field 22
 
 
 def _live(tmp_path: Path, sidecar: dict) -> list:
     side = tmp_path / "sessions"
     side.mkdir()
-    (side / f"{sidecar['pid']}.json").write_text(json.dumps(sidecar))
+    (side / f"{sidecar['pid']}.json").write_text(json.dumps(sidecar), encoding="utf-8")
     script = _functions() + '\nlive_sessions_json\n'
     out = subprocess.run(["bash", "-c", script], env={**os.environ, "SIDECAR_DIR": str(side)},
                          capture_output=True, text=True, timeout=30)

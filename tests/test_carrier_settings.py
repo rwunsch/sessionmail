@@ -78,7 +78,7 @@ def test_carrier_default_is_the_drop(no_file):
 def test_carrier_reads_the_template_then_the_host(no_file):
     t = _operator.settings_home() / _settings.DIR / _settings.INSTALLED_TEMPLATE
     t.parent.mkdir(parents=True, exist_ok=True)
-    t.write_text(_settings.template())
+    t.write_text(_settings.template(), encoding="utf-8")
     assert (_settings.carrier({}).kind, _settings.carrier({}).source) == ("drop", "template")
     host_file({"sendmail": "/opt/mta/sendmail"})
     c = _settings.carrier({})
@@ -172,10 +172,10 @@ def test_file_mta_and_variable_wins(no_file, sender, env, tmp_path, monkeypatch)
     monkeypatch.setattr(_sender, "preflight", lambda *a, **k: None)   # postfix's maps: not here
     rc, _out, err = send(sender, env, tmp_path, "alpha")
     assert rc == 0, err
-    assert log.read_text().splitlines() == [str(first)]
+    assert log.read_text(encoding="utf-8").splitlines() == [str(first)]
     rc, _out, err = send(sender, {**env, "SESSIONMAIL_SENDMAIL": str(second)}, tmp_path, "alpha")
     assert rc == 0, err
-    assert log.read_text().splitlines() == [str(first), str(second)]
+    assert log.read_text(encoding="utf-8").splitlines() == [str(first), str(second)]
 
 
 # ── 4.4: what is not a carrier is refused: exit 3, nothing sent, D3's text ──
@@ -262,13 +262,13 @@ def _layout_dot_d(mta: dict) -> Path:
     """A `.d` entry sets the MTA; the `.d` folder is locked."""
     dot_d = _settings_dir() / f"{_settings.TOOL}.d"
     dot_d.mkdir()
-    (dot_d / "10-mta.json").write_text(json.dumps(mta) + "\n")
+    (dot_d / "10-mta.json").write_text(json.dumps(mta) + "\n", encoding="utf-8")
     return dot_d
 
 
 def _layout_template(mta: dict) -> Path:
     """The installed template sets the MTA; the settings folder is locked."""
-    (_settings_dir() / _settings.INSTALLED_TEMPLATE).write_text(json.dumps(mta) + "\n")
+    (_settings_dir() / _settings.INSTALLED_TEMPLATE).write_text(json.dumps(mta) + "\n", encoding="utf-8")
     return _settings_dir()
 
 
@@ -279,7 +279,7 @@ def _layout_linked(name: str):
     def build(mta: dict) -> Path:
         elsewhere = _operator.settings_home() / "elsewhere"
         elsewhere.mkdir()
-        (elsewhere / "real.json").write_text(json.dumps({"version": 1, "hooks": False, **mta}))
+        (elsewhere / "real.json").write_text(json.dumps({"version": 1, "hooks": False, **mta}), encoding="utf-8")
         (_settings_dir() / name).symlink_to(elsewhere / "real.json")
         return elsewhere
     return build
@@ -293,7 +293,7 @@ def _layout_dot_d_linked(mta: dict) -> Path:
     outer = _operator.settings_home() / "elsewhere-d"
     inner = outer / "real.d"
     inner.mkdir(parents=True)
-    (inner / "10-mta.json").write_text(json.dumps(mta) + "\n")
+    (inner / "10-mta.json").write_text(json.dumps(mta) + "\n", encoding="utf-8")
     (_settings_dir() / f"{_settings.TOOL}.d").symlink_to(inner)
     return outer
 
@@ -505,12 +505,12 @@ def test_drop_writes_no_map(maps_world, monkeypatch):
     for who, ok, line in _every_writer(agents, env):
         assert ok, (who, line)
         assert "the carrier is the mail drop" in line, (who, line)
-    assert not wrote.exists(), wrote.read_text()
-    assert not log.exists() or "--print" not in log.read_text().replace("--print-valias", "")
+    assert not wrote.exists(), wrote.read_text(encoding="utf-8")
+    assert not log.exists() or "--print" not in log.read_text(encoding="utf-8").replace("--print-valias", "")
     # the drop's own resolution: the generator runs, in print mode only
     maps = _drop.prepare(env)
     assert maps.mailbox == {"alpha@host": "agents/alpha/"}
-    runs = log.read_text().splitlines()
+    runs = log.read_text(encoding="utf-8").splitlines()
     assert any(r.split()[-1:] == ["--print"] or " --print" in f" {r} " for r in runs), runs
     assert not wrote.exists()
 
@@ -538,7 +538,7 @@ def test_postfix_writers_unchanged(maps_world, monkeypatch):
     results = _every_writer(agents, env)
     for who, ok, line in results:
         assert ok and "generator ran" in line, (who, line)
-    runs = wrote.read_text().splitlines()
+    runs = wrote.read_text(encoding="utf-8").splitlines()
     assert len(runs) == 4, runs
     assert sum("--valias-only" in r for r in runs) == 1      # the subscription's rebuild
 
@@ -572,7 +572,7 @@ def test_setup_no_maps_writes_none(maps_world, monkeypatch):
     state, _why = asked.check()
     assert state == _setup.TODO
     assert "generator ran" in asked.apply()
-    assert wrote.read_text().count("\n") == 1
+    assert wrote.read_text(encoding="utf-8").count("\n") == 1
     # the flag is accepted by the verb, and only by name
     assert _setup.parser().parse_args(["--write-maps"]).write_maps is True
     # under the drop the step never asks postfix and never writes
@@ -587,7 +587,7 @@ def test_live_maps_reads_postconf(monkeypatch, tmp_path):
     mapfile = tmp_path / "vmailbox"
     monkeypatch.setattr(_seat, "_postfix_maps", lambda p: [f"hash:{mapfile}"])
     assert _setup.live_maps() is False
-    (tmp_path / "vmailbox.db").write_text("")
+    (tmp_path / "vmailbox.db").write_text("", encoding="utf-8")
     assert _setup.live_maps() is True
     monkeypatch.setattr(_seat, "_postfix_maps", lambda p: None)
     assert _setup.live_maps() is False
@@ -609,7 +609,7 @@ def archived(tmp_path, no_file, monkeypatch):
     agents.mkdir(parents=True)
     for leaf in ("cur", "new", "tmp"):
         (mail / "archive" / "alpha" / leaf).mkdir(parents=True)
-    (mail / "archive" / "alpha" / "cur" / "1.M1P1.host:2,S").write_text("Subject: kept\n\nx\n")
+    (mail / "archive" / "alpha" / "cur" / "1.M1P1.host:2,S").write_text("Subject: kept\n\nx\n", encoding="utf-8")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     env = {"HOME": str(tmp_path), "PATH": f"{bin_dir}{os.pathsep}/usr/bin{os.pathsep}/bin",
@@ -700,7 +700,7 @@ def dead_world(tmp_path, no_file, monkeypatch):
     for leaf in ("cur", "new", "tmp"):
         (box / leaf).mkdir(parents=True)
     mail_file = box / "cur" / "1.M1P1.host:2,S"
-    mail_file.write_text("Message-ID: <old@test>\nSubject: old\n\nx\n")
+    mail_file.write_text("Message-ID: <old@test>\nSubject: old\n\nx\n", encoding="utf-8")
     for p in (mail_file, *(box / leaf for leaf in ("cur", "new", "tmp"))):
         os.utime(p, (old, old))
     cars = tmp_path / "sidecars"
@@ -708,7 +708,7 @@ def dead_world(tmp_path, no_file, monkeypatch):
     pid = 4_000_000
     while _seat._pid_alive(pid):
         pid += 1
-    (cars / "dead.json").write_text(json.dumps({"pid": pid, "sessionId": DEAD}))
+    (cars / "dead.json").write_text(json.dumps({"pid": pid, "sessionId": DEAD}), encoding="utf-8")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     (bin_dir / "jq").symlink_to(_shutil.which("jq"))

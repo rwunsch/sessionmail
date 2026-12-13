@@ -23,8 +23,8 @@ and failed (the fail-first rule of the slice).
 
 from __future__ import annotations
 
+from platform_support import home_of_user, posix_accounts
 import os
-import pwd
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -396,6 +396,7 @@ def test_locked_rules_in_page_rules_are_only_the_env_layer(roots):
     assert judge(mail(("From", JUDY)), layers, ME, NOW).layer == "built-in"
 
 
+@posix_accounts
 def test_the_default_locked_path_ignores_home_and_sessionmail_home(monkeypatch, tmp_path):
     """`account_home()` reads the password database for this uid, never
     `$HOME` and never `$SESSIONMAIL_HOME`: an agent sets both at will.
@@ -407,17 +408,18 @@ def test_the_default_locked_path_ignores_home_and_sessionmail_home(monkeypatch, 
     account, so that no test probes the developer's own home. Both planted
     trees hold a `rules.locked`, in the new folder and the old: neither is
     ever chosen."""
-    real = Path(pwd.getpwuid(os.getuid()).pw_dir)
+    real = Path(str(home_of_user()))
     planted = tmp_path / "planted"
     for root in (planted / ".sessionkit/mail/state", planted / ".sessionmail"):
         root.mkdir(parents=True)
-        (root / "rules.locked").write_text("ride *\n")
+        (root / "rules.locked").write_text("ride *\n", encoding="utf-8")
     monkeypatch.setenv("HOME", str(planted))
     monkeypatch.setenv("SESSIONMAIL_HOME", str(planted / ".sessionmail"))
     assert rules.account_home() == real
 
     monkeypatch.setattr(_operator, "settings_home", REAL_SETTINGS_HOME)
     account = tmp_path / "account"
+    import pwd
     entry = pwd.getpwuid(os.getuid())
     monkeypatch.setattr(pwd, "getpwuid", lambda uid: pwd.struct_passwd(
         (*entry[:5], str(account), *entry[6:])))
@@ -426,10 +428,10 @@ def test_the_default_locked_path_ignores_home_and_sessionmail_home(monkeypatch, 
     assert rules.default_locked_path() == new                    # fresh: rule 4, NEW
     (account / ".sessionkit/mail/state").mkdir(parents=True)        # the parent only
     assert rules.default_locked_path() == new
-    new.write_text("")
+    new.write_text("", encoding="utf-8")
     assert rules.default_locked_path() == new
     (account / ".sessionmail").mkdir()
-    (account / ".sessionmail/rules.locked").write_text("")          # a real old file
+    (account / ".sessionmail/rules.locked").write_text("", encoding="utf-8")          # a real old file
     assert rules.default_locked_path() == account / ".sessionmail" / "rules.locked"
 
 

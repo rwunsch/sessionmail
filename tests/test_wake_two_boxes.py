@@ -71,13 +71,13 @@ def box(d: Path, cur: bool = True) -> Path:
 def store(root: Path, name: str) -> Path:
     s = root / name
     s.mkdir(parents=True, exist_ok=True)
-    (s / ".tm-store").write_text("")
+    (s / ".tm-store").write_text("", encoding="utf-8")
     return s
 
 
 def drop(d: Path, name: str, text: str, mtime: float | None = None) -> Path:
     p = d / "new" / name
-    p.write_text(text)
+    p.write_text(text, encoding="utf-8")
     if mtime is not None:
         os.utime(p, (mtime, mtime))
     return p
@@ -98,7 +98,7 @@ def env(tmp_path: Path, rail_bash: str) -> dict[str, str]:
     bin_dir.mkdir()
     (bin_dir / "bash").symlink_to(rail_bash)
     notmuch = bin_dir / "notmuch"
-    notmuch.write_text("#!/bin/sh\nexit 0\n")
+    notmuch.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     notmuch.chmod(0o755)
     home = tmp_path / "home"
     home.mkdir()

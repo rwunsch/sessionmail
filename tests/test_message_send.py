@@ -72,7 +72,7 @@ sys.stdout.write("<sent@example.invalid>\\n")
 @pytest.fixture
 def oracle(tmp_path, monkeypatch):
     fake = tmp_path / "fake-send"
-    fake.write_text(FAKE_ORACLE.format(python=sys.executable))
+    fake.write_text(FAKE_ORACLE.format(python=sys.executable), encoding="utf-8")
     fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
     log = tmp_path / "argv.log"
     monkeypatch.setenv("SESSIONMAIL_SEND_ORACLE", str(fake))
@@ -88,11 +88,11 @@ def oracle(tmp_path, monkeypatch):
     monkeypatch.setenv("TM_AGENT_ADDRESS", "alpha")
     monkeypatch.delenv("CLAUDE_CODE_AGENT", raising=False)
     body = tmp_path / "body.md"
-    body.write_text("dear beta\n")
+    body.write_text("dear beta\n", encoding="utf-8")
 
     class O:
         def calls(self):
-            return [l.split("\x1f") for l in log.read_text().splitlines()] if log.exists() else []
+            return [l.split("\x1f") for l in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
     o = O(); o.body = body
     return o
 
@@ -223,7 +223,7 @@ def test_a_named_renderer_reaches_the_bash_as_its_variable_not_a_flag(oracle, mo
     r = run("beta", "-s", "hello", "-f", str(oracle.body), "--renderer", "/opt/bin/my-render")
     assert r.exit_code == EX_OK, r.output
     assert "--renderer" not in oracle.calls()[-1]                      # the bash has no such flag
-    assert envlog.read_text() == "/opt/bin/my-render"                  # decision 2 switch 2
+    assert envlog.read_text(encoding="utf-8") == "/opt/bin/my-render"                  # decision 2 switch 2
 
 
 def test_the_oracles_4_is_the_doors_4(oracle, monkeypatch):
@@ -308,7 +308,7 @@ def _parent(root, box, *, mid, original_to):
                         "Date: Sun, 09 Jun 2030 12:00:00 +0000",
                         "Subject: parent",
                         f"Message-ID: <{mid}>"]) + "\r\n\r\nbody\r\n")
-    (d / "new" / "1923171201.M1P1.host").write_text(raw)
+    (d / "new" / "1923171201.M1P1.host").write_text(raw, encoding="utf-8")
     return mid
 
 
@@ -369,7 +369,7 @@ def test_a_parent_with_no_x_original_to_falls_back_AND_SAYS_SO(replying):
         (d / sub).mkdir(parents=True, exist_ok=True)
     (d / "new" / "1923171202.M1P1.host").write_text(
         "From: someone@example.invalid\r\nSubject: no xot\r\n"
-        "Date: Sun, 09 Jun 2030 12:00:00 +0000\r\nMessage-ID: <p5@x>\r\n\r\nbody\r\n")
+        "Date: Sun, 09 Jun 2030 12:00:00 +0000\r\nMessage-ID: <p5@x>\r\n\r\nbody\r\n", encoding="utf-8")
     r = run("beta", "-s", "re", "-f", str(replying.body), "-r", "<p5@x>")
     assert r.exit_code == EX_OK, r.output
     assert replying.calls()[0][:3] == ["beta", "--from", "alpha+sm-9.foreman"]
@@ -452,7 +452,7 @@ def test_a_copy_notmuch_finds_in_ANOTHER_box_is_never_the_answer(replying, tmp_p
     bindir = tmp_path / "fakebin"
     bindir.mkdir()
     fake = bindir / "notmuch"
-    fake.write_text(f"#!/bin/sh\nprintf '%s\\n' '{theirs}' '{ours}'\n")
+    fake.write_text(f"#!/bin/sh\nprintf '%s\\n' '{theirs}' '{ours}'\n", encoding="utf-8")
     fake.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ['PATH']}")
     r = run("beta", "-s", "re", "-f", str(replying.body), "-r", f"<{mid}>")

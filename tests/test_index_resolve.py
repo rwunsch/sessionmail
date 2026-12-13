@@ -63,21 +63,21 @@ def maildir(d: Path) -> Path:
 def store(tmp: Path, name: str) -> Path:
     """A store box under the boxes root, holding the marker."""
     d = maildir(tmp / "mail" / "stores" / name)
-    (d / _boxes.STORE_MARKER).write_text("")
+    (d / _boxes.STORE_MARKER).write_text("", encoding="utf-8")
     return d
 
 
 def dot_profile(tmp: Path, name: str) -> Path:
     path = tmp / "home" / f".notmuch-config.{name}"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("[database]\n")
+    path.write_text("[database]\n", encoding="utf-8")
     return path
 
 
 def xdg_profile(tmp: Path, name: str) -> Path:
     path = tmp / "xdg" / "notmuch" / name / "config"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("[database]\n")
+    path.write_text("[database]\n", encoding="utf-8")
     return path
 
 
@@ -165,7 +165,7 @@ def test_xdg_profile_is_read_first(tmp_path):
 def test_xdg_defaults_to_dot_config(tmp_path):
     path = tmp_path / "home" / ".config" / "notmuch" / "alpha" / "config"
     path.parent.mkdir(parents=True)
-    path.write_text("")
+    path.write_text("", encoding="utf-8")
     env = base_env(tmp_path, SESSIONMAIL_INDEX="store", NOTMUCH_PROFILE="alpha")
     del env["XDG_CONFIG_HOME"]
     assert _index.resolve(env).config == path
@@ -199,8 +199,8 @@ def test_empty_profile_is_refused_by_name(tmp_path):
     """E19b: an empty NOTMUCH_PROFILE fails every notmuch call, so it is
     refused, never read as `~/.notmuch-config.` or `~/.notmuch-config`."""
     (tmp_path / "home").mkdir()
-    (tmp_path / "home" / ".notmuch-config").write_text("")
-    (tmp_path / "home" / ".notmuch-config.").write_text("")
+    (tmp_path / "home" / ".notmuch-config").write_text("", encoding="utf-8")
+    (tmp_path / "home" / ".notmuch-config.").write_text("", encoding="utf-8")
     store(tmp_path, "alpha")
     dot_profile(tmp_path, "alpha")
     env = base_env(tmp_path, SESSIONMAIL_INDEX="store", NOTMUCH_PROFILE="",
@@ -275,15 +275,15 @@ def test_a_box_in_no_store_refuses(tmp_path):
 def test_the_walk_stops_at_the_boxes_root(tmp_path):
     """A marker in the boxes root itself, or above it, names no store."""
     maildir(tmp_path / "mail" / "stores" / "kaizen")
-    (tmp_path / "mail" / "stores" / _boxes.STORE_MARKER).write_text("")
-    (tmp_path / "mail" / _boxes.STORE_MARKER).write_text("")
+    (tmp_path / "mail" / "stores" / _boxes.STORE_MARKER).write_text("", encoding="utf-8")
+    (tmp_path / "mail" / _boxes.STORE_MARKER).write_text("", encoding="utf-8")
     env = base_env(tmp_path, SESSIONMAIL_INDEX="store", TM_AGENT_ADDRESS="kaizen")
     assert _index.resolve(env).refused
 
 
 def test_a_box_outside_the_root_names_no_store(tmp_path, monkeypatch):
     elsewhere = maildir(tmp_path / "elsewhere" / "proj")
-    (elsewhere.parent / _boxes.STORE_MARKER).write_text("")
+    (elsewhere.parent / _boxes.STORE_MARKER).write_text("", encoding="utf-8")
     map_rows(monkeypatch, {"proj": elsewhere})
     (tmp_path / "mail").mkdir()
     env = base_env(tmp_path, SESSIONMAIL_INDEX="store", TM_AGENT_ADDRESS="proj")
@@ -326,7 +326,7 @@ def test_a_miss_is_not_cached(tmp_path):
     dot_profile(tmp_path, "alpha")
     env = base_env(tmp_path, SESSIONMAIL_INDEX="store", TM_AGENT_ADDRESS="alpha")
     assert _index.resolve(env).refused
-    (box / _boxes.STORE_MARKER).write_text("")
+    (box / _boxes.STORE_MARKER).write_text("", encoding="utf-8")
     assert not _index.resolve(env).refused
 
 
@@ -353,10 +353,10 @@ def _scratch_db(tmp: Path, name: str, msgid: str) -> Path:
     root = maildir(tmp / name / "mail" / "box").parent
     (root / "box" / "new" / "1.M1P1.test").write_text(
         f"From: a@example.invalid\nTo: b@example.invalid\nSubject: {name}\n"
-        f"Message-ID: <{msgid}>\n\nbody\n")
+        f"Message-ID: <{msgid}>\n\nbody\n", encoding="utf-8")
     config = tmp / name / "config"
     config.write_text(f"[database]\npath={root}\n[user]\nname=t\n"
-                      "primary_email=t@example.invalid\n[new]\ntags=unread\n")
+                      "primary_email=t@example.invalid\n[new]\ntags=unread\n", encoding="utf-8")
     run = subprocess.run([NOTMUCH, f"--config={config}", "new", "--no-hooks", "--quiet"],
                          env={"HOME": str(tmp / name), "PATH": "/usr/bin:/bin"},
                          capture_output=True, text=True)
@@ -372,7 +372,7 @@ def test_a_planted_database_does_not_reach_notmuch(tmp_path):
     host_config = _scratch_db(tmp_path, "host", "host-only@x")
     store_config = _scratch_db(tmp_path, "alpha", "store-only@x")
     profile = dot_profile(tmp_path, "alpha")
-    profile.write_text(store_config.read_text())
+    profile.write_text(store_config.read_text(encoding="utf-8"), encoding="utf-8")
     env = base_env(tmp_path, SESSIONMAIL_INDEX="store", NOTMUCH_PROFILE="alpha",
                    NOTMUCH_CONFIG=str(host_config),
                    NOTMUCH_DATABASE=str(tmp_path / "host" / "mail"))

@@ -107,7 +107,7 @@ def _maildir(path: Path) -> None:
 
 
 def _exe(path: Path, text: str) -> None:
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     path.chmod(0o755)
 
 
@@ -122,7 +122,7 @@ class Fleet:
         self.sidecars = tmp / "claude-sessions"
         self.sidecars.mkdir()
         self.table = tmp / "ps.txt"
-        self.table.write_text("")
+        self.table.write_text("", encoding="utf-8")
         self.holding = tmp / "holding"
         self.bin = tmp / "bin"
         self.bin.mkdir()
@@ -147,7 +147,7 @@ class Fleet:
         """A live session with a box: its sidecar, then its `ps` row."""
         _maildir(self.root / "agents" / sid)
         car = {"pid": pid, "sessionId": sid, "procStart": STARTED, "agent": "worker"}
-        (self.sidecars / f"{pid}.json").write_text(json.dumps(car))
+        (self.sidecars / f"{pid}.json").write_text(json.dumps(car), encoding="utf-8")
         with self.table.open("a") as table:
             table.write(f"{pid:>5} {STARTED}    \n")
 
@@ -190,13 +190,13 @@ class Fleet:
         )
 
     def open_gate(self) -> None:
-        self.gate.write_text("")
+        self.gate.write_text("", encoding="utf-8")
 
     def stdout(self, name: str) -> str:
-        return (self.logs / f"{name}.out").read_text()
+        return (self.logs / f"{name}.out").read_text(encoding="utf-8")
 
     def stderr(self, name: str) -> str:
-        return (self.logs / f"{name}.err").read_text()
+        return (self.logs / f"{name}.err").read_text(encoding="utf-8")
 
     def last_err(self, name: str) -> str:
         lines = self.stderr(name).strip().splitlines()
@@ -247,7 +247,7 @@ def test_the_rig_alone_writes_both_maps(fleet: Fleet) -> None:
     lone = fleet.start("lone")
     assert lone.wait(timeout=30) == 0, fleet.stderr("lone")
     assert fleet.out.is_file()
-    assert "s-one@" in (fleet.out.parent / "valias").read_text()
+    assert "s-one@" in (fleet.out.parent / "valias").read_text(encoding="utf-8")
 
 
 def test_a_burst_behind_a_slow_holder_loses_no_run_and_keeps_the_newest_birth(
@@ -267,7 +267,7 @@ def test_a_burst_behind_a_slow_holder_loses_no_run_and_keeps_the_newest_birth(
     assert gave_up == [], f"runs that gave up on the lock: {gave_up}; rcs {rcs}"
     assert set(rcs.values()) == {0}, rcs
 
-    valias = (fleet.out.parent / "valias").read_text()
+    valias = (fleet.out.parent / "valias").read_text(encoding="utf-8")
     assert "s-born@" in valias, "the burst left a map without the session born under the holder"
 
     # The waiters coalesced: fewer runs wrote than ran, and those that did not
@@ -301,7 +301,7 @@ def _path_without(tmp: Path, fleet: Fleet, name: str) -> str:
     return f"{fleet.bin}:{farm}"
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root can search a mode-000 dir")
+@pytest.mark.skipif(MODES_NOT_ENFORCED, reason="root can search a mode-000 dir")
 def test_path_without_skips_a_link_it_cannot_stat(
         tmp_path: Path, fleet: Fleet, monkeypatch: pytest.MonkeyPatch,
         request: pytest.FixtureRequest) -> None:
@@ -405,7 +405,7 @@ def test_a_holder_terminated_mid_run_answers_nothing(fleet: Fleet) -> None:
         assert holder_pid not in fleet.stdout(name), f"{name} took the dead holder's answer"
     ran = [n for n in rcs if "coalesced" not in fleet.stdout(n)]
     assert ran, "no waiter ran for itself after the holder died"
-    assert "s-one@" in (fleet.out.parent / "valias").read_text()
+    assert "s-one@" in (fleet.out.parent / "valias").read_text(encoding="utf-8")
     assert fleet.leftovers() == []
 
 
@@ -443,7 +443,7 @@ def test_runs_whose_maps_would_differ_are_never_coalesced(
         other["root"] = other_root
     else:
         static = tmp_path / "valias.static"
-        static.write_text("standing@testhost\tworker@testhost\n")
+        static.write_text("standing@testhost\tworker@testhost\n", encoding="utf-8")
         other["args"] = ("--valias-static", str(static))
     holder = fleet.start("holder", gated=True)
     _wait_for(fleet.find_holding, 15)
@@ -457,9 +457,9 @@ def test_runs_whose_maps_would_differ_are_never_coalesced(
     assert "coalesced" not in fleet.stdout("other")
     assert f"wrote {fleet.out} " in fleet.stdout("other")
     if differs == "root":
-        assert "elsewhere@" in fleet.out.read_text()
+        assert "elsewhere@" in fleet.out.read_text(encoding="utf-8")
     else:
-        assert "standing@testhost" in (fleet.out.parent / "valias").read_text()
+        assert "standing@testhost" in (fleet.out.parent / "valias").read_text(encoding="utf-8")
     assert fleet.leftovers() == []
 
 
@@ -480,7 +480,7 @@ def test_a_request_whose_session_is_not_live_is_answered_3(fleet: Fleet) -> None
     tail = fleet.last_err("ghost")
     assert "run inside session s-ghost" in tail and "do not show it live" in tail, tail
     assert "coalesced" in fleet.stdout("live")
-    assert "s-one@" in (fleet.out.parent / "valias").read_text()
+    assert "s-one@" in (fleet.out.parent / "valias").read_text(encoding="utf-8")
     assert fleet.leftovers() == []
 
 
@@ -493,7 +493,7 @@ def test_a_stale_request_or_answer_is_pruned(fleet: Fleet) -> None:
     old = time.time() - 600
     for path in (fleet.reqdir / "1-2.ma.-.1.1", fleet.donedir / "1-2.ma.-.1.1",
                  fleet.donedir / ".1-2.a.-.2.2"):
-        path.write_text("0 stale\n")
+        path.write_text("0 stale\n", encoding="utf-8")
         os.utime(path, (old, old))
     lone = fleet.start("lone")
     assert lone.wait(timeout=30) == 0, fleet.stderr("lone")
@@ -532,7 +532,7 @@ def test_a_holder_refused_by_its_own_session_check_does_not_answer_for_others(
     assert f"coalesced: run {holder.pid} wrote" in fleet.stdout("mailbox")
     for name in ("live", "nosid"):
         assert f"run {holder.pid} " not in fleet.stdout(name), name
-    assert "s-one@" in (fleet.out.parent / "valias").read_text()
+    assert "s-one@" in (fleet.out.parent / "valias").read_text(encoding="utf-8")
     assert fleet.leftovers() == []
 
 

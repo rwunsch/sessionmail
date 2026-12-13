@@ -135,7 +135,7 @@ def turn(mid: str, rule: str | None, *, device: str = DEVICE, prefixed: bool = F
 # ── the MTA: the real generator's maps, expanded as postfix expands them ───
 
 def _table(path: Path) -> dict[str, str]:
-    return dict(line.split("\t", 1) for line in path.read_text().splitlines() if "\t" in line)
+    return dict(line.split("\t", 1) for line in path.read_text(encoding="utf-8").splitlines() if "\t" in line)
 
 
 def maps(f) -> tuple[dict, dict]:
@@ -250,7 +250,7 @@ def ride_along(monkeypatch, sid: str) -> str:
 
 def marks(sid: str) -> str:
     path = _seat.marks_path(_seat.resolve({"CLAUDE_CODE_AGENT": SEATS[sid]}), sid)
-    return path.read_text() if path.exists() else ""
+    return path.read_text(encoding="utf-8") if path.exists() else ""
 
 
 def paged(result) -> int | None:
@@ -701,10 +701,10 @@ VOICE_BREAKTHROUGH = "wake! call:$me\nwake! call:everyone\n"
 def _layers(home: Path, locked: Path, sid: str = EVE, *, breakthrough: bool = True,
             asleep: bool = True):
     locked.parent.mkdir(parents=True, exist_ok=True)
-    locked.write_text(VOICE_BREAKTHROUGH if breakthrough else "")
+    locked.write_text(VOICE_BREAKTHROUGH if breakthrough else "", encoding="utf-8")
     focus = _mail(sid) / rules.FOCUS_FILE
     focus.parent.mkdir(parents=True, exist_ok=True)
-    focus.write_text("sleep\n" if asleep else "off\n")
+    focus.write_text("sleep\n" if asleep else "off\n", encoding="utf-8")
     return rules.load_layers("eve", sid, {}, home=home, locked=locked)
 
 
@@ -828,15 +828,15 @@ def test_asleep_end_to_end_the_listener_pages_the_call_and_not_the_name(
     f = eve_on_airpods
     locked = rules.locked_path()
     locked.parent.mkdir(parents=True, exist_ok=True)
-    locked.write_text(VOICE_BREAKTHROUGH)
+    locked.write_text(VOICE_BREAKTHROUGH, encoding="utf-8")
     focus = _mail(EVE) / rules.FOCUS_FILE
     focus.parent.mkdir(parents=True, exist_ok=True)
-    focus.write_text("sleep\n")
+    focus.write_text("sleep\n", encoding="utf-8")
     post(f, turn("e1@genie.invalid", f"eve@{HOST}=call"))
     woke = listen(monkeypatch, EVE, timeout=3)
     assert woke.exit_code == EX_PAGE, (woke.stdout, woke.stderr)
     assert paged_for(EVE) == {"e1@genie.invalid"}
-    assert focus.read_text() == "sleep\n"                     # still in sleep
+    assert focus.read_text(encoding="utf-8") == "sleep\n"                     # still in sleep
     post(f, turn("e2@genie.invalid", f"eve@{HOST}=mention"))
     slept = listen(monkeypatch, EVE)
     assert slept.exit_code == EX_TIMEOUT, (slept.stdout, slept.stderr)
@@ -850,12 +850,12 @@ def test_asleep_end_to_end_an_unverified_call_does_not_page(eve_on_airpods, monk
     f = eve_on_airpods
     locked = rules.locked_path()
     locked.parent.mkdir(parents=True, exist_ok=True)
-    locked.write_text(VOICE_BREAKTHROUGH)
+    locked.write_text(VOICE_BREAKTHROUGH, encoding="utf-8")
     focus = _mail(EVE) / rules.FOCUS_FILE
     focus.parent.mkdir(parents=True, exist_ok=True)
-    focus.write_text("sleep\n")
+    focus.write_text("sleep\n", encoding="utf-8")
     post(f, turn("u3@genie.invalid", f"eve@{HOST}=call"))
     slept = listen(monkeypatch, EVE)
     assert slept.exit_code == EX_TIMEOUT, (slept.stdout, slept.stderr)
     assert paged_for(EVE) == set()
-    assert focus.read_text() == "sleep\n"
+    assert focus.read_text(encoding="utf-8") == "sleep\n"

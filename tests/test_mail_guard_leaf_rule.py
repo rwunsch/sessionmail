@@ -96,7 +96,7 @@ def make(layout: str, home: Path) -> None:
         (home / ".session").symlink_to(home / NEW)
     if layout == "root-file":
         # A plain file is no directory, so no live host.
-        (home / ".session").write_text("")
+        (home / ".session").write_text("", encoding="utf-8")
 
 
 #: Each layout's answer under the corrected rule.
@@ -226,7 +226,7 @@ def test_a_fresh_host_deny_births_no_session_root(tmp_path):
     assert r.returncode == 0 and r.stderr == "", r.stderr
     out = json.loads(r.stdout)["hookSpecificOutput"]
     assert out["permissionDecision"] == "deny"
-    rows = (home / NEW / SID / "log" / "mail" / "pager.jsonl").read_text().splitlines()
+    rows = (home / NEW / SID / "log" / "mail" / "pager.jsonl").read_text(encoding="utf-8").splitlines()
     assert [json.loads(x)["via"] for x in rows] == ["pretooluse-deny"]
     assert not (home / ".session").exists() and not (home / ".session").is_symlink()
     born = sorted(str(p.relative_to(home)) for p in home.rglob("*"))

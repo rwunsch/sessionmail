@@ -47,7 +47,7 @@ def rig(tmp_path, monkeypatch):
     home = tmp_path / "sessionmail"
     fake = write_fake(tmp_path / "fake-notmuch")
     payload = tmp_path / "answer.json"
-    payload.write_text(json.dumps(forest()))
+    payload.write_text(json.dumps(forest()), encoding="utf-8")
     monkeypatch.setenv("SESSIONMAIL_ROOT", str(root.parent))
     monkeypatch.setenv("SESSIONMAIL_HOME", str(home))
     monkeypatch.setenv("TM_AGENT_ADDRESS", "alpha")
@@ -90,12 +90,12 @@ def rig(tmp_path, monkeypatch):
             file the OLD reader refused outright (no `query:` line)."""
             d = self.seat.root / "subscriptions"
             d.mkdir(parents=True, exist_ok=True)
-            (d / "seat").write_text('query: to:"$ADDRESS"\nroute: pager,ride-along\n')
-            (d / "session").write_text("query: to:$SESSION\nroute: pager\n")
-            (d / "atomnote").write_text("# a new-format file: one line naming a box\n")
+            (d / "seat").write_text('query: to:"$ADDRESS"\nroute: pager,ride-along\n', encoding="utf-8")
+            (d / "session").write_text("query: to:$SESSION\nroute: pager\n", encoding="utf-8")
+            (d / "atomnote").write_text("# a new-format file: one line naming a box\n", encoding="utf-8")
 
         def asked_notmuch(self) -> bool:
-            return self.log.exists() and bool(self.log.read_text().strip())
+            return self.log.exists() and bool(self.log.read_text(encoding="utf-8").strip())
 
     return Rig()
 
@@ -222,7 +222,7 @@ def _queued(mid: str, subject: str) -> None:
     q.mkdir(parents=True, exist_ok=True)
     (q / f"{int(time.time())}.{mid}.host").write_text(
         f"From: beta@example.invalid\nTo: alpha@example.invalid\nSubject: {subject}\n"
-        f"Message-ID: <{mid}>\n\nbody\n")
+        f"Message-ID: <{mid}>\n\nbody\n", encoding="utf-8")
 
 
 def test_the_scoop_gives_a_queued_entry_with_no_subscriptions_directory(rig):
@@ -239,7 +239,7 @@ def test_the_hook_scoops_with_no_subscriptions_directory(rig):
     # into feat/SM-450-pager-settings, refresh-001).
     settings = Path(os.environ["HOME"]) / _settings.RELATIVE
     settings.parent.mkdir(parents=True, exist_ok=True)
-    settings.write_text('{"version": 1, "hooks": true}\n')
+    settings.write_text('{"version": 1, "hooks": true}\n', encoding="utf-8")
     _queued("q1@example.invalid", "queued for the hook")
     result = CliRunner().invoke(cli, ["hook", "batch"], prog_name="pager",
                                 input="{}")

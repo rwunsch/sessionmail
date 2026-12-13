@@ -57,7 +57,7 @@ def lagging(tmp_path, monkeypatch):
     config = _index.profile_config()                     # host mode's profile
     config.parent.mkdir(parents=True)
     config.write_text(f"[database]\npath={root}\n[new]\ntags=unread;\n"
-                      "[maildir]\nsynchronize_flags=false\n")
+                      "[maildir]\nsynchronize_flags=false\n", encoding="utf-8")
     monkeypatch.setenv(_notmuch.BINARY_VAR, NOTMUCH)
     monkeypatch.delenv(_index.VAR, raising=False)        # host mode, the default
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SESSION)
@@ -104,7 +104,7 @@ def test_an_indexed_mail_marks_by_index(lagging):
     """Control: index 1 is OLD, which the index holds."""
     r = message("mark", "1", "done")
     assert r.exit_code == EX_OK, r.output + r.stderr
-    assert f"{OLD} done" in lagging.marks.read_text()
+    assert f"{OLD} done" in lagging.marks.read_text(encoding="utf-8")
 
 
 def test_read_by_index_finds_the_unindexed_mail(lagging):
@@ -114,7 +114,7 @@ def test_read_by_index_finds_the_unindexed_mail(lagging):
     r = message("read", "2")
     assert r.exit_code == EX_OK, r.output + r.stderr
     assert f"Message-ID: <{FRESH}>" in r.output
-    assert f"{FRESH} read" in lagging.marks.read_text()
+    assert f"{FRESH} read" in lagging.marks.read_text(encoding="utf-8")
 
 
 FORMS = {
@@ -132,7 +132,7 @@ def test_a_listed_mail_the_index_has_not_reached_is_marked(lagging, form):
     assert lagging.count(FRESH) == "0"
     r = message("mark", *form, "done")
     assert r.exit_code == EX_OK, r.stderr
-    assert f"{FRESH} done" in lagging.marks.read_text()
+    assert f"{FRESH} done" in lagging.marks.read_text(encoding="utf-8")
     assert "no such message" not in r.stderr
 
 
@@ -143,14 +143,14 @@ def test_every_form_marks_before_and_after_the_index_catches_up(lagging, form):
     the row is the same row either side of `notmuch new`."""
     r = message("mark", *form, "done")
     assert r.exit_code == EX_OK, r.output + r.stderr
-    before = lagging.marks.read_text().splitlines()
+    before = lagging.marks.read_text(encoding="utf-8").splitlines()
     assert len(before) == 1 and f"{FRESH} done" in before[0]
 
     lagging.index()
     assert lagging.count(FRESH) == "1"
     r = message("mark", *form, "done")
     assert r.exit_code == EX_OK, r.output + r.stderr
-    after = lagging.marks.read_text().splitlines()
+    after = lagging.marks.read_text(encoding="utf-8").splitlines()
     assert len(after) == 2
     assert after[0].split()[1:] == after[1].split()[1:], "same row shape, stamp aside"
 
@@ -204,7 +204,7 @@ def test_a_listed_mail_in_another_box_is_still_no_such_message(foreign, form, mo
     assert f"not in this seat's own boxes ({SESSION}" in r.stderr
     if form[0] == OTHER:
         assert f"listed in {OTHER}, which is not this seat's own box" in r.stderr
-    assert not foreign.marks.exists() or THEIRS not in foreign.marks.read_text()
+    assert not foreign.marks.exists() or THEIRS not in foreign.marks.read_text(encoding="utf-8")
 
 
 def test_another_box_marks_once_the_index_holds_it(foreign):
@@ -213,7 +213,7 @@ def test_another_box_marks_once_the_index_holds_it(foreign):
     foreign.index()
     r = message("mark", OTHER, "1", "done")
     assert r.exit_code == EX_OK, r.output + r.stderr
-    assert f"{THEIRS} done" in foreign.marks.read_text()
+    assert f"{THEIRS} done" in foreign.marks.read_text(encoding="utf-8")
 
 
 # ── SM-996: mark refreshes the host index on a miss, once per call ──────────
@@ -236,14 +236,14 @@ def wrapped(foreign, tmp_path, monkeypatch):
     """`foreign`, with the engine behind the logging wrapper. `.news()` is
     how many `notmuch new` runs the code under test made."""
     wrapper = tmp_path / "notmuch-wrapper"
-    wrapper.write_text(WRAPPER)
+    wrapper.write_text(WRAPPER, encoding="utf-8")
     wrapper.chmod(0o755)
     log = tmp_path / "wrap.log"
     monkeypatch.setenv("WRAP_LOG", str(log))
     monkeypatch.setenv("WRAP_REAL", NOTMUCH)
     monkeypatch.setenv(_notmuch.BINARY_VAR, str(wrapper))
     monkeypatch.delenv("SESSIONMAIL_NOTMUCH_REFRESH", raising=False)
-    foreign.news = lambda: (log.read_text().splitlines() if log.exists() else []).count("new")
+    foreign.news = lambda: (log.read_text(encoding="utf-8").splitlines() if log.exists() else []).count("new")
     return foreign
 
 
@@ -258,7 +258,7 @@ def test_an_own_box_miss_is_answered_from_disk_with_no_refresh(wrapped):
     a seat marking fresh mail in its own box never pays for a refresh."""
     r = message("mark", FRESH, "done")
     assert r.exit_code == EX_OK, r.output + r.stderr
-    assert f"{FRESH} done" in wrapped.marks.read_text()
+    assert f"{FRESH} done" in wrapped.marks.read_text(encoding="utf-8")
     assert wrapped.news() == 0
     assert wrapped.count(FRESH) == "0"
 
@@ -270,7 +270,7 @@ def test_a_miss_in_another_box_refreshes_and_marks(wrapped, form):
     after the last `notmuch new`. One refresh, and it is marked."""
     r = message("mark", *form, "done")
     assert r.exit_code == EX_OK, r.output + r.stderr
-    assert f"{THEIRS} done" in wrapped.marks.read_text()
+    assert f"{THEIRS} done" in wrapped.marks.read_text(encoding="utf-8")
     assert wrapped.news() == 1
     assert wrapped.count(THEIRS) == "1"
     assert "index refresh" not in r.stderr
@@ -283,7 +283,7 @@ def test_two_missing_ids_cost_one_refresh(wrapped):
     r = message("mark", gone, THEIRS, "also-gone@example.invalid", "done")
     assert r.exit_code == EX_REFUSED
     assert f"no such message: {gone}" in r.stderr
-    assert f"{THEIRS} done" in wrapped.marks.read_text()
+    assert f"{THEIRS} done" in wrapped.marks.read_text(encoding="utf-8")
     assert wrapped.news() == 1
 
 

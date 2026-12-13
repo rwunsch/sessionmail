@@ -31,7 +31,7 @@ sys.exit(int(os.environ.get("FAKE_FAIL") or 0))
 @pytest.fixture
 def oracle(tmp_path, monkeypatch):
     fake = tmp_path / "fake-mhs"
-    fake.write_text(FAKE.format(python=sys.executable))
+    fake.write_text(FAKE.format(python=sys.executable), encoding="utf-8")
     fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
     log = tmp_path / "argv.log"
     monkeypatch.setenv("SESSIONMAIL_MHS_ORACLE", str(fake))
@@ -40,7 +40,7 @@ def oracle(tmp_path, monkeypatch):
 
     class O:
         def calls(self):
-            return [l.split("\x1f") for l in log.read_text().splitlines()] if log.exists() else []
+            return [l.split("\x1f") for l in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
     return O()
 
 

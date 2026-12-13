@@ -60,10 +60,10 @@ class Host:
         tools = tmp / "tools"
         tools.mkdir()
         self.plutil = tools / "plutil"
-        self.plutil.write_text(FAKE_PLUTIL.replace("{python}", sys.executable, 1))
+        self.plutil.write_text(FAKE_PLUTIL.replace("{python}", sys.executable, 1), encoding="utf-8")
         self.plutil.chmod(self.plutil.stat().st_mode | stat.S_IEXEC)
         self.boxes = tmp / "pull.boxes"
-        self.boxes.write_text("alpha\nbeta\n")
+        self.boxes.write_text("alpha\nbeta\n", encoding="utf-8")
         self.pull = {
             "imap_host": "imap.example.org",
             "login": "{box}*puller",
@@ -95,14 +95,14 @@ class Host:
         log = self.plutil.parent / "plutil.calls"
         if not log.exists():
             return []
-        return [line.split("\x1f") for line in log.read_text().splitlines()]
+        return [line.split("\x1f") for line in log.read_text(encoding="utf-8").splitlines()]
 
     def load(self, plist: Path | None = None) -> None:
         """Mark LABEL loaded in the fake launchd, as if a job were running."""
         jobs = self.launchctl.state / "jobs"
         jobs.mkdir(exist_ok=True)
         (jobs / f"{LABEL}.json").write_text(json.dumps({"plist": str(plist or ""),
-                                                        "pid": None}))
+                                                        "pid": None}), encoding="utf-8")
 
     def forget_calls(self) -> None:
         for log in (self.launchctl.state / "calls", self.plutil.parent / "plutil.calls"):
@@ -220,7 +220,7 @@ def test_a_root_variable_naming_the_same_place_is_not_refused(host):
 
 
 def test_no_boxes_and_no_unsorted_box_is_refused(host):
-    host.boxes.write_text("# nothing yet\n")
+    host.boxes.write_text("# nothing yet\n", encoding="utf-8")
     rc, _out, err = setup(host.env, "--pull", "--dry-run")
     assert rc == 2
     assert "nothing to pull" in err and "pull.unsorted_box" in err
@@ -288,7 +288,7 @@ def test_the_plist_runs_the_module_and_carries_only_path_and_home(host):
                                            "PATH": _pull_agent.JOB_PATH}
     assert got["RunAtLoad"] is True and got["KeepAlive"] is True
     assert got["ThrottleInterval"] == 30
-    text = host.plist.read_text()
+    text = host.plist.read_text(encoding="utf-8")
     for value in ("imap.example.org", "relay.example.org", "cat /nonexistent/secret"):
         assert value not in text, "no config value and no secret goes into the plist"
 
@@ -405,7 +405,7 @@ def test_the_launch_agents_dir_is_made_when_absent(host):
 # -- failures: nothing half-installed -------------------------------------------
 
 def test_a_lint_failure_leaves_nothing_installed(host):
-    (host.plutil.parent / "plutil.fail").write_text("")
+    (host.plutil.parent / "plutil.fail").write_text("", encoding="utf-8")
     rc, out, _err = setup(host.env, "--pull")
     assert rc == _setup.EX_FAILED
     assert "FAILED: plutil -lint refused the rendered plist" in out
@@ -588,7 +588,7 @@ def test_the_help_page_names_pull():
 # vendored copy of the kit's schema, `tests/fixtures/service/service.schema.json`.
 
 SERVICE_SCHEMA = json.loads((Path(__file__).parent / "fixtures" / "service" /
-                             "service.schema.json").read_text())
+                             "service.schema.json").read_text(encoding="utf-8"))
 
 
 def service_file(host: Host) -> Path:
@@ -613,14 +613,14 @@ def test_the_install_writes_a_schema_valid_puller_service_file(host):
     assert "FAILED" not in out, out
     assert err == "", err
     target = service_file(host)
-    rec = json.loads(target.read_text())
+    rec = json.loads(target.read_text(encoding="utf-8"))
     assert rec == expected_service()
     assert list(rec) == list(expected_service()), "the written key order"
     import jsonschema
     jsonschema.validate(rec, SERVICE_SCHEMA)
     assert _service_file_faults(rec) == []
     assert stat.S_IMODE(target.stat().st_mode) == 0o644
-    assert target.read_text().endswith("}\n")
+    assert target.read_text(encoding="utf-8").endswith("}\n")
     # Beside settings/, never inside it.
     assert target.parent.parent == host.home / ".sessionkit" / "mail"
     assert f"service {target} (enabled: true)" in applied(out), out
@@ -634,7 +634,7 @@ def _service_file_faults(rec: dict) -> list[str]:
 
 def test_the_install_command_in_the_file_is_the_verb_that_wrote_it(host):
     setup(host.env, "--pull")
-    rec = json.loads(service_file(host).read_text())
+    rec = json.loads(service_file(host).read_text(encoding="utf-8"))
     assert rec["install"] == f"{_setup.COMMAND} {_setup.PULL}" == _pull_agent.SERVICE_INSTALL
 
 
@@ -644,7 +644,7 @@ def test_another_label_under_the_kits_prefix_names_the_service_by_its_tail(host)
     rc, out, _err = setup(host.env, "--pull")
     assert "FAILED" not in out, out
     assert plist.is_file()
-    rec = json.loads(service_file(host).read_text())
+    rec = json.loads(service_file(host).read_text(encoding="utf-8"))
     assert rec == expected_service(label, "puller.alt")
     import jsonschema
     jsonschema.validate(rec, SERVICE_SCHEMA)
@@ -671,10 +671,10 @@ def test_a_label_outside_the_prefix_leaves_an_earlier_file_untouched(host):
     puller off it gets no write at all, the old file included."""
     old = service_file(host)
     old.parent.mkdir(parents=True)
-    old.write_text('{"keep": "me"}\n')
+    old.write_text('{"keep": "me"}\n', encoding="utf-8")
     use_label(host, "org.example.puller")
     setup(host.env, "--pull")
-    assert old.read_text() == '{"keep": "me"}\n'
+    assert old.read_text(encoding="utf-8") == '{"keep": "me"}\n'
 
 
 def test_a_re_run_is_idempotent_and_writes_nothing(host):
@@ -707,7 +707,7 @@ def test_a_running_puller_with_no_file_gets_one_without_a_restart(host, monkeypa
     assert not service_file(host).exists(), "a dry run writes nothing"
     rc, out, err = setup(host.env, "--pull")
     assert "FAILED" not in out, out
-    assert json.loads(service_file(host).read_text()) == expected_service()
+    assert json.loads(service_file(host).read_text(encoding="utf-8")) == expected_service()
     assert applied(out) == f"service {service_file(host)} (enabled: true)", out
     assert set(host.launchctl.verbs()) == {"print"}, host.launchctl.calls()
     assert host.plutil_calls() == []
@@ -723,7 +723,7 @@ def test_a_stale_or_hand_edited_file_is_rewritten_whole(host, old):
     host.forget_calls()
     rc, out, _err = setup(host.env, "--pull")
     assert "FAILED" not in out, out
-    assert json.loads(service_file(host).read_text()) == expected_service()
+    assert json.loads(service_file(host).read_text(encoding="utf-8")) == expected_service()
     assert "bootstrap" not in host.launchctl.verbs()
 
 
@@ -768,7 +768,7 @@ def block_services(host: Host) -> Path:
     written under it; the blocker, to check it is left as it was."""
     blocker = host.home / ".sessionkit" / "mail" / "services"
     blocker.parent.mkdir(parents=True, exist_ok=True)
-    blocker.write_text("a file, not a folder")
+    blocker.write_text("a file, not a folder", encoding="utf-8")
     return blocker
 
 
@@ -785,7 +785,7 @@ def test_a_failed_write_names_the_job_as_installed_and_exits_3(host):
     assert f"{LABEL} is installed and loaded" in out
     assert f"Re-run {_setup.COMMAND} {_setup.PULL}" in out
     assert host.plist.is_file() and LABEL in host.launchctl.jobs()
-    assert blocker.read_text() == "a file, not a folder"
+    assert blocker.read_text(encoding="utf-8") == "a file, not a folder"
     assert out.rstrip("\n").splitlines()[-1] == (
         f"{_setup.COMMAND}: pull-agent installed and loaded, but its service file was not "
         f"written; re-run {_setup.COMMAND} with the same options to write it")
@@ -880,7 +880,7 @@ def test_a_failed_install_writes_no_service_file(host):
 
 
 def test_a_lint_failure_writes_no_service_file(host):
-    (host.plutil.parent / "plutil.fail").write_text("")
+    (host.plutil.parent / "plutil.fail").write_text("", encoding="utf-8")
     setup(host.env, "--pull")
     assert not service_file(host).exists()
 

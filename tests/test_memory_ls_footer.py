@@ -82,7 +82,7 @@ class Root(Box):
                 head.append(S.format_v1(NS, self._sign(key, canon.encode())))
         if tamper:
             body = subject + " (altered after signing)\n"
-        fn.write_text("\n".join(head) + "\n\n" + body)
+        fn.write_text("\n".join(head) + "\n\n" + body, encoding="utf-8")
         m = {"id": mid.strip("<>"), "timestamp": 2000 + len(self.order), "filename": [str(fn)],
              "headers": {"Subject": subject, "From": frm_h, "To": to, "Date": date},
              "body": [{"id": 1, "content-type": "text/plain", "content": body}]}
@@ -99,9 +99,9 @@ class Root(Box):
         for i, m in enumerate([root[0]] + [n[0] for n in self.labels]):
             m["timestamp"] = 2000 + i
         root[1] = self.labels
-        (self.T / "thread.json").write_text(json.dumps([[root]]))
-        (self.T / "root.json").write_text(json.dumps([[[root[0], []]]]))
-        (self.T / "bin" / "notmuch").write_text(NOTMUCH.format(T=self.T))
+        (self.T / "thread.json").write_text(json.dumps([[root]]), encoding="utf-8")
+        (self.T / "root.json").write_text(json.dumps([[[root[0], []]]]), encoding="utf-8")
+        (self.T / "bin" / "notmuch").write_text(NOTMUCH.format(T=self.T), encoding="utf-8")
 
     def run(self, verb: list[str], verifier: str | None, box: bool = False,
             agent: bool = True) -> subprocess.CompletedProcess:

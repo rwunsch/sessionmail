@@ -30,7 +30,7 @@ def _fake_pager(directory: Path, said: str = "pid=$$ argv=$*") -> Path:
     # It answers `--version` as the real pager does: the shim checks that, so a
     # `pager` that is something else (Debian's /usr/bin/pager is less) is never run.
     fake.write_text(f'#!/bin/sh\nif [ "$1" = --version ]; then echo "pager, version 0"; exit 0; fi\n'
-                    f'echo "{said}"\n')
+                    f'echo "{said}"\n', encoding="utf-8")
     fake.chmod(0o755)
     return fake
 
@@ -50,7 +50,7 @@ def _checkout(tmp_path: Path) -> Path:
 # ── the root monitors.json ──────────────────────────────────────────────
 
 def test_root_monitors_json_is_one_always_entry_named_pager():
-    entries = json.loads(MONITORS.read_text())
+    entries = json.loads(MONITORS.read_text(encoding="utf-8"))
     assert isinstance(entries, list) and len(entries) == 1
     entry = entries[0]
     assert set(entry) == {"name", "command", "description", "when"}
@@ -60,7 +60,7 @@ def test_root_monitors_json_is_one_always_entry_named_pager():
 
 
 def test_the_command_execs_the_hooks_shim():
-    command = json.loads(MONITORS.read_text())[0]["command"]
+    command = json.loads(MONITORS.read_text(encoding="utf-8"))[0]["command"]
     assert command == 'exec "${CLAUDE_PLUGIN_ROOT}/hooks/pager-monitor"'
     # Claude Code substitutes ${CLAUDE_PLUGIN_ROOT}; a ${user_config.*} is
     # refused in a monitor command. Nothing else may be substituted.
@@ -69,7 +69,7 @@ def test_the_command_execs_the_hooks_shim():
 
 
 def test_plugin_json_has_no_monitors_key_so_the_default_path_loads():
-    root = json.loads((REPO / ".claude-plugin" / "plugin.json").read_text())
+    root = json.loads((REPO / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
     assert "monitors" not in root
     assert "monitors" not in root.get("experimental", {})
 
@@ -80,7 +80,7 @@ def test_the_shim_is_not_in_a_root_bin():
 
 
 def test_the_marketplace_entry_is_still_the_root_plugin():
-    market = json.loads((REPO / ".claude-plugin" / "marketplace.json").read_text())
+    market = json.loads((REPO / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
     assert [p["source"] for p in market["plugins"]] == ["./"]
 
 
@@ -101,7 +101,7 @@ def test_the_shim_execs_paths_pager_with_listen_monitor_never_the_venv(tmp_path)
 
 
 def test_the_shim_text_never_names_a_venv():
-    assert ".venv" not in SHIM.read_text()
+    assert ".venv" not in SHIM.read_text(encoding="utf-8")
 
 
 def test_no_pager_on_path_says_deaf_on_stdout_and_exits_2(tmp_path):
@@ -129,12 +129,12 @@ def test_no_pager_on_path_says_deaf_on_stdout_and_exits_2(tmp_path):
 # ── the retired opt-in plugin arms nothing ──────────────────────────────
 
 def test_the_opt_in_plugin_arms_no_monitor():
-    assert json.loads((OPT_IN / "monitors" / "monitors.json").read_text()) == []
-    manifest = json.loads((OPT_IN / ".claude-plugin" / "plugin.json").read_text())
+    assert json.loads((OPT_IN / "monitors" / "monitors.json").read_text(encoding="utf-8")) == []
+    manifest = json.loads((OPT_IN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
     assert manifest["name"] == "sessionmail-pager-monitor"   # still loads, one release
     assert "monitors" not in manifest
     assert not (OPT_IN / "bin" / "pager-monitor").exists()
 
 
 def test_the_opt_in_readme_says_retired():
-    assert "retired: the root plugin arms the monitor" in (OPT_IN / "README.md").read_text().lower()
+    assert "retired: the root plugin arms the monitor" in (OPT_IN / "README.md").read_text(encoding="utf-8").lower()

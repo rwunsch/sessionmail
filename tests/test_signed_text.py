@@ -34,7 +34,7 @@ from sessionmail import _sender, _sig
 
 HERE = Path(__file__).parent
 GOLDEN = HERE / "fixtures" / "sig_v2"
-MANIFEST = json.loads((GOLDEN / "vectors.json").read_text())["vectors"]
+MANIFEST = json.loads((GOLDEN / "vectors.json").read_text(encoding="utf-8"))["vectors"]
 SIG_PY = Path(_sig.__file__)
 SYS_PY = "/usr/bin/python3"
 NS = "session-mail@example.com"

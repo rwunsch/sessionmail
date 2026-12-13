@@ -58,7 +58,7 @@ sys.stdout.write("oracle says: " + " ".join(sys.argv[1:]) + "\\n")
 @pytest.fixture
 def oracle(tmp_path, monkeypatch):
     fake = tmp_path / "fake-mhs"
-    fake.write_text(FAKE_ORACLE.format(python=sys.executable))
+    fake.write_text(FAKE_ORACLE.format(python=sys.executable), encoding="utf-8")
     fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
     log = tmp_path / "argv.log"
     monkeypatch.setenv("SESSIONMAIL_MHS_ORACLE", str(fake))
@@ -66,7 +66,7 @@ def oracle(tmp_path, monkeypatch):
 
     class O:
         def calls(self):
-            return [l.split("\x1f") for l in log.read_text().splitlines()] if log.exists() else []
+            return [l.split("\x1f") for l in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
     return O()
 
 
@@ -166,7 +166,7 @@ def fakebin(tmp_path):
     log = tmp_path / "reached.log"
     for name in FAKES:
         f = bin_ / name
-        f.write_text(f'#!/bin/sh\necho "{name} $*" >> "{log}"\nexit 0\n')
+        f.write_text(f'#!/bin/sh\necho "{name} $*" >> "{log}"\nexit 0\n', encoding="utf-8")
         f.chmod(0o755)
     home = tmp_path / "home"
     home.mkdir()
@@ -179,7 +179,7 @@ def fakebin(tmp_path):
             return env
 
         def reached(self):
-            return log.read_text().splitlines() if log.exists() else []
+            return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
     return F()
 
 
@@ -242,7 +242,7 @@ def test_main_holds_the_gate_for_an_importer(fakebin, monkeypatch):
 
 
 def test_both_doors_spell_the_gate_the_same():
-    text = EXECUTOR.read_text()
+    text = EXECUTOR.read_text(encoding="utf-8")
     m = re.search(r'^RUN_GATE_VAR = "([^"]+)"', text, re.M)
     assert m and m.group(1) == _mhs.RUN_GATE_VAR == GATE
     m = re.search(r"^RUN_OFF_EXIT = (\d+)", text, re.M)
@@ -301,15 +301,15 @@ def test_the_message_mcp_page_never_gives_memory_runs_reason():
 
 
 def test_the_skill_and_its_reference_say_trusted_signers_only():
-    skill = " ".join((REPO / "skills/memory/SKILL.md").read_text().replace("`", "").split())
+    skill = " ".join((REPO / "skills/memory/SKILL.md").read_text(encoding="utf-8").replace("`", "").split())
     assert "signed items only" not in skill
     assert TRUSTED in skill and f"{GATE}=1" in skill and STALE not in skill
-    ref = " ".join((REPO / "skills/memory/references/root-labels-items.md").read_text().replace("`", "").split())
+    ref = " ".join((REPO / "skills/memory/references/root-labels-items.md").read_text(encoding="utf-8").replace("`", "").split())
     assert TRUSTED in ref and f"{GATE}=1" in ref and STALE not in ref
 
 
 def test_the_unsigned_send_warning_no_longer_promises_a_refusal():
-    src = (REPO / "src/sessionmail/_sender.py").read_text()
+    src = (REPO / "src/sessionmail/_sender.py").read_text(encoding="utf-8")
     assert "`memory run` will refuse it" not in src
     assert "a signed one runs only" in src and "if its signer passes --trust" in src
     assert STALE not in src

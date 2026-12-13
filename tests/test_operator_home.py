@@ -54,7 +54,7 @@ def home(tmp_path, monkeypatch) -> Path:
 
 def _write(path: Path, data: dict) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data) + "\n")
+    path.write_text(json.dumps(data) + "\n", encoding="utf-8")
     return path
 
 
@@ -128,7 +128,7 @@ def test_the_watcher_watches_the_new_folder_only(home):
 
 def test_a_bad_file_is_named_by_the_new_path(home):
     """The refusal names the file the operator must fix, as a `~` path."""
-    _write(home / NEW_DIR / "session.json", {}).write_text("{not json")
+    _write(home / NEW_DIR / "session.json", {}).write_text("{not json", encoding="utf-8")
     op = _operator.read()
     assert not op.configured and op.problem and NEW_SHOWN in op.problem, op.problem
     assert str(home) not in op.problem
@@ -147,7 +147,7 @@ def test_no_source_calls_the_old_settings_root():
     sessiontools either."""
     bad = [f"{p.relative_to(ROOT)}:{n}"
            for p in sorted((ROOT / "src" / "sessionmail").rglob("*.py"))
-           for n, line in enumerate(p.read_text().splitlines(), 1)
+           for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
            if "settings_root" in line]
     assert bad == [], bad
 
@@ -159,7 +159,7 @@ def test_no_source_names_the_old_session_home():
         if not p.is_file() or "__pycache__" in p.parts:
             continue
         try:
-            text = p.read_text()
+            text = p.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
         bad += [f"{p.relative_to(ROOT)}:{n}" for n, line in enumerate(text.splitlines(), 1)

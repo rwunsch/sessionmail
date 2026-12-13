@@ -192,7 +192,7 @@ def _stub(tmp_path: Path, body: str) -> dict[str, str]:
     d = tmp_path / "stub-bin"
     d.mkdir(exist_ok=True)
     f = d / "session"
-    f.write_text(STUB.format(calls=tmp_path / "calls", body=body))
+    f.write_text(STUB.format(calls=tmp_path / "calls", body=body), encoding="utf-8")
     f.chmod(0o755)
     return {"HOME": str(tmp_path / "home"), "PATH": f"{d}:/usr/bin:/bin"}
 
@@ -226,7 +226,7 @@ def test_hook_asks_session_path_when_it_cannot_import(hook, tmp_path, source):
     want = str(tmp_path / "moved" / SID)
     env = _stub(tmp_path, _answers(want, source))
     assert hook.log_dir(SID, env) == os.path.join(want, "log", "mail")
-    assert (tmp_path / "calls").read_text() == f"path sessions {SID} --json\n"
+    assert (tmp_path / "calls").read_text(encoding="utf-8") == f"path sessions {SID} --json\n"
 
 
 @pytest.mark.parametrize("body", [
@@ -304,6 +304,6 @@ def test_the_deny_rows_ms_does_not_count_finding_the_session_dir(hook, tmp_path)
     env = _stub(tmp_path, "sleep 1; " + _answers(str(moved)))
     payload = {"tool_name": "Bash", "session_id": SID, "tool_input": {"command": "x"}}
     assert hook.log_deny(payload, "mail-guard: no", time.monotonic(), env) is not None
-    rows = (moved / "log" / "mail" / "pager.jsonl").read_text().splitlines()
+    rows = (moved / "log" / "mail" / "pager.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(rows) == 1
     assert json.loads(rows[0])["ms"] < 500, rows[0]

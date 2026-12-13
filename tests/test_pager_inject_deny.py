@@ -120,7 +120,7 @@ def test_the_deny_row_carries_the_full_key_set_and_blocked_tool():
 
 def test_the_row_holds_no_command_text_no_subject_no_sender():
     run()
-    raw = (log_dir() / _injectlog.FILE).read_text()
+    raw = (log_dir() / _injectlog.FILE).read_text(encoding="utf-8")
     for text in (MARK, "uname", "bob@example.invalid", "body.md", "about"):
         assert text not in raw, text
 
@@ -189,11 +189,11 @@ def test_the_env_session_when_the_payload_has_none():
 def test_a_log_that_cannot_be_written_never_costs_the_deny():
     d = log_dir()
     d.parent.mkdir(parents=True, exist_ok=True)
-    d.write_text("a FILE where the log dir goes")
+    d.write_text("a FILE where the log dir goes", encoding="utf-8")
     r = run()
     assert r.returncode == 0 and r.stderr == ""
     assert reason(r).startswith("mail-guard: ")
-    assert d.read_text() == "a FILE where the log dir goes"
+    assert d.read_text(encoding="utf-8") == "a FILE where the log dir goes"
 
 
 @pytest.mark.parametrize("where", ["log_append", "deny_row", "log_dir", "_session_of"])
@@ -252,16 +252,16 @@ def test_the_deny_takes_the_next_seq_in_sessionmails_sequence():
 def test_the_stdlib_roll_is_sessionmails_roll(tmp_path):
     _injectlog.write(SESSION, via="batch", s="first")
     d = log_dir()
-    (d / _injectlog.FILE).write_text((d / _injectlog.FILE).read_text() + "z" * 300 + "\n")
+    (d / _injectlog.FILE).write_text((d / _injectlog.FILE).read_text(encoding="utf-8") + "z" * 300 + "\n", encoding="utf-8")
     row = guard.deny_row(payload(), "mail-guard: x", 0, SESSION)
     assert guard.log_append(str(d), row, roll_at=200) == 2
-    assert '"seq":1' in (d / _injectlog.ROLLED).read_text()
+    assert '"seq":1' in (d / _injectlog.ROLLED).read_text(encoding="utf-8")
     assert [r["seq"] for r in rows()] == [2]
     assert stat.S_IMODE((d / _injectlog.FILE).stat().st_mode) == 0o600
 
 
 def test_the_stdlib_roll_happens_inside_the_seq_lock(monkeypatch):
-    import fcntl
+    import platform_support as fcntl   # flock on any host
     _injectlog.write(SESSION, via="batch", s="first")
     d = log_dir()
     mod = _load()

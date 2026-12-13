@@ -23,7 +23,7 @@ def run(*args):
 
 def marks_lines():
     p = _seat.marks_path(_seat.resolve(), _seat.session_id())
-    return p.read_text().splitlines() if p.exists() else []
+    return p.read_text(encoding="utf-8").splitlines() if p.exists() else []
 
 
 def test_read_by_index_prints_headers_and_body_and_marks_read(box, monkeypatch):
@@ -101,7 +101,7 @@ def test_thread_prints_the_whole_thread_oldest_first(box):
     root = deliver(box, "alpha", "1923171201", subject="root")
     deliver(box, "alpha", "1923171203", subject="reply two", to="alpha")
     p = box / "alpha" / "new" / "1923171203.M1P1.host"
-    p.write_text(p.read_text().replace("Subject:", f"In-Reply-To: <{root}>\r\nSubject:", 1))
+    p.write_text(p.read_text(encoding="utf-8").replace("Subject:", f"In-Reply-To: <{root}>\r\nSubject:", 1), encoding="utf-8")
     deliver(box, "alpha", "1923171202", subject="unrelated")
     r = run("3", "--thread", "--peek")
     assert r.exit_code == EX_OK
@@ -223,9 +223,9 @@ def test_to_and_cc_are_the_headers_and_the_box_is_named_apart(box):
     is its own field, `Box:`."""
     deliver(box, "alpha", "1923171201", subject="triage")
     p = next((box / "alpha" / "new").iterdir())
-    p.write_text(p.read_text().replace(
+    p.write_text(p.read_text(encoding="utf-8").replace(
         "To: alpha@example.invalid",
-        "To: judy@example.invalid\r\nCc: alpha@example.invalid", 1))
+        "To: judy@example.invalid\r\nCc: alpha@example.invalid", 1), encoding="utf-8")
     r = run("1")
     assert r.exit_code == EX_OK, r.output
     assert "To: judy@example.invalid    Cc: alpha@example.invalid" in r.output, r.output

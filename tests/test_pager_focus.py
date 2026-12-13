@@ -115,7 +115,7 @@ def call_of(entry) -> dict:
 def test_sleep_puts_this_session_in_sleep(rig, sent):
     result = pager_cmd("focus", "sleep")
     assert result.exit_code == EX_OK, (result.stdout, result.stderr)
-    assert focus_file(rig).read_text() == "sleep\n"
+    assert focus_file(rig).read_text(encoding="utf-8") == "sleep\n"
     mode = mode_of()
     assert mode is not None and (mode.mode, mode.until, mode.where) == ("sleep", None, "session")
 
@@ -167,7 +167,7 @@ def test_until_is_written_as_the_moment_it_names(rig, sent):
     """An `HH:MM` in the file is anchored at the file's mtime (O-c), so a
     touch would move it; the verb writes the absolute time instead."""
     assert pager_cmd("focus", "sleep", "--until", "07:00").exit_code == EX_OK
-    text = focus_file(rig).read_text()
+    text = focus_file(rig).read_text(encoding="utf-8")
     until = mode_of().until
     assert text == f"sleep until {until.strftime('%Y-%m-%dT%H:%M')}\n", text
 
@@ -370,7 +370,7 @@ def test_ivan_and_judy_switch_the_fleet_wide_mode_in_the_locked_file(rig, sent, 
     rig.locked("# host\nwake! from:eve@*\nset urgent $operator eve@*\n")
     result = pager_cmd("focus", "sleep", "--fleet")
     assert result.exit_code == EX_OK, result.stderr
-    text = rules.locked_path().read_text()
+    text = rules.locked_path().read_text(encoding="utf-8")
     assert text == "# host\nwake! from:eve@*\nset urgent $operator eve@*\nfocus sleep\n", text
     layers = rules.load_layers(None, "any-session")
     assert [(m.mode, m.where) for m in layers.modes] == [("sleep", rules.FLEET)]
@@ -382,7 +382,7 @@ def test_fleet_wide_off_takes_the_focus_line_out_and_keeps_the_rest(rig, sent, m
     rig.locked("wake! from:eve@*\nfocus sleep  # night\nride from:*@delta.chat\n")
     result = pager_cmd("focus", "off", "--fleet")
     assert result.exit_code == EX_OK, result.stderr
-    assert rules.locked_path().read_text() == "wake! from:eve@*\nride from:*@delta.chat\n"
+    assert rules.locked_path().read_text(encoding="utf-8") == "wake! from:eve@*\nride from:*@delta.chat\n"
     assert rules.load_layers(None, SESSION).modes == ()
 
 
@@ -390,7 +390,7 @@ def test_fleet_wide_sleep_replaces_the_old_line_not_adds_one(rig, sent, monkeypa
     as_seat(monkeypatch, "ivan")
     rig.locked("focus sleep\n")
     assert pager_cmd("focus", "sleep", "--fleet", "--until", "07:00").exit_code == EX_OK
-    lines = [ln for ln in rules.locked_path().read_text().splitlines() if ln.startswith("focus")]
+    lines = [ln for ln in rules.locked_path().read_text(encoding="utf-8").splitlines() if ln.startswith("focus")]
     assert len(lines) == 1 and lines[0].startswith("focus sleep until "), lines
     mode = rules.load_layers(None, SESSION).focus(now())
     assert mode is not None and (mode.until.hour, mode.until.minute) == (7, 0)
@@ -459,7 +459,7 @@ def test_a_worker_cannot_switch_another_sessions_mode(rig, sent, monkeypatch):
 def test_for_ones_own_session_is_ones_own(rig, sent):
     result = pager_cmd("focus", "sleep", "--for", SESSION)
     assert result.exit_code == EX_OK, result.stderr
-    assert focus_file(rig).read_text() == "sleep\n"
+    assert focus_file(rig).read_text(encoding="utf-8") == "sleep\n"
 
 
 @pytest.mark.parametrize("who", ["ivan", "judy"])
@@ -468,7 +468,7 @@ def test_ivan_and_judy_switch_another_sessions_mode(rig, sent, monkeypatch, who)
     other_session(rig)
     result = pager_cmd("focus", "sleep", "--for", OTHER)
     assert result.exit_code == EX_OK, result.stderr
-    assert focus_file(rig, OTHER).read_text() == "sleep\n"
+    assert focus_file(rig, OTHER).read_text(encoding="utf-8") == "sleep\n"
     assert not focus_file(rig).exists(), "the caller's own session is untouched"
     assert mode_of(OTHER).mode == "sleep"
     assert len(sent) == 1
@@ -531,14 +531,14 @@ def child_sent(monkeypatch, tmp_path, tool_child):
     monkeypatch.setenv("FOCUS_TEST_SENT", str(log))
     tool_child.covered.add("sessionmail.pager.confirm_focus")
     monkeypatch.setitem(_mcp.COMMANDS, "pager", [sys.executable, "-P", "-c", CHILD_SEAMS])
-    return lambda: [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+    return lambda: [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
 
 
 def test_the_tool_writes_as_the_caller_over_stdio(rig, sent, child_sent):
     tools = {n: fn for n, fn, _ in _mcp.tools(cli, "pager")}
     assert "pager_focus" in tools
     call(tools["pager_focus"], mode="sleep")
-    assert focus_file(rig).read_text() == "sleep\n"
+    assert focus_file(rig).read_text(encoding="utf-8") == "sleep\n"
     confirmed = child_sent()
     assert len(confirmed) == 1 and confirmed[0][0][:2] == [SESSION, "sleep"], confirmed
 
@@ -567,7 +567,7 @@ def test_for_a_short_id_U_switches_the_full_session(rig, sent, monkeypatch):
     result = pager_cmd("focus", "sleep", "--for", "c0ffee01")
     assert result.exit_code == EX_OK, result.stderr
     assert f"pager focus: 'c0ffee01' is session {FULL}" in result.stderr
-    assert focus_file(rig, FULL).read_text() == "sleep\n"
+    assert focus_file(rig, FULL).read_text(encoding="utf-8") == "sleep\n"
     assert not (_mail("c0ffee01")).exists(), "no session dir is made for the short form"
     assert call_of(sent[0])["session"] == FULL
 

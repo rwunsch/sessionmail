@@ -38,7 +38,7 @@ AGENT_SHIM = REPO / "scripts" / "seat-agent" / "seat-agent"
 
 
 def pyproject() -> dict:
-    return tomllib.loads((REPO / "pyproject.toml").read_text())
+    return tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
 
 
 # ── the package data ─────────────────────────────────────────────────────────
@@ -48,8 +48,8 @@ def test_the_seat_files_ship_as_package_data_and_keep_their_exec_bits():
     for script, shebang in ((WRAPPER, "#!/bin/bash\n"), (SEAT_INIT, "#!/usr/bin/env python3\n")):
         assert script.is_file(), script
         assert os.access(script, os.X_OK), f"{script.name}: the executable bit is part of the move"
-        assert script.read_text().startswith(shebang)
-    assert TEMPLATE.is_file() and TEMPLATE.read_text().startswith("<?xml")
+        assert script.read_text(encoding="utf-8").startswith(shebang)
+    assert TEMPLATE.is_file() and TEMPLATE.read_text(encoding="utf-8").startswith("<?xml")
 
 
 def test_both_artifacts_lines_name_the_seat_dir():
@@ -107,7 +107,7 @@ def test_the_seat_agent_shim_execs_so_term_stops_the_agent(minted, tools):  # no
     """The shim EXECs: the pid started is the wrapper's own, so TERM gives the wrapper's
     rc 0, its socket removed and no agent left. A shim that ran the wrapper as a
     child would die of the TERM itself (rc -15) and leave the agent running."""
-    with open(minted["home"].parent.parent / "shim.log", "w+") as log:
+    with open(minted["home"].parent.parent / "shim.log", "w+", encoding="utf-8") as log:
         proc = subprocess.Popen([str(AGENT_SHIM), ADDRESS], env=minted["env"], stdout=log, stderr=log)
         try:
             for _ in range(100):

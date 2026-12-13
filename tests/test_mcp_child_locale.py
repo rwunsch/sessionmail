@@ -120,7 +120,7 @@ def test_the_childs_streams_are_cli_runners_utf_8_with_its_errors_modes(kind, tm
     monkeypatch.delenv("PYTHONUTF8", raising=False)
     (tmp_path / "sm926_streams_probe.py").write_text(
         "import codecs, sys\n"
-        "print(*(f'{codecs.lookup(s.encoding).name}/{s.errors}' for s in (sys.stdout, sys.stderr)))\n")
+        "print(*(f'{codecs.lookup(s.encoding).name}/{s.errors}' for s in (sys.stdout, sys.stderr)))\n", encoding="utf-8")
     monkeypatch.setenv("PYTHONPATH", str(tmp_path))
     done = subprocess.run([sys.executable, "-P", "-c", _mcp.CHILD_BOOT, "sm926_streams_probe"],
                           capture_output=True, text=True, stdin=subprocess.DEVNULL)

@@ -52,7 +52,7 @@ def host_file(data: dict) -> Path:
     """The host mail.json, with the rig's `hooks: true` kept."""
     p = Path(os.environ["HOME"]) / _settings.RELATIVE
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({"version": 1, "hooks": True, **data}) + "\n")
+    p.write_text(json.dumps({"version": 1, "hooks": True, **data}) + "\n", encoding="utf-8")
     return p
 
 
@@ -61,7 +61,7 @@ def sidecar(directory: Path, pid: int, status: str = "busy",
     directory.mkdir(parents=True, exist_ok=True)
     tmp = directory / f".{pid}.json.tmp"
     tmp.write_text(json.dumps({"pid": pid, "sessionId": session, "status": status,
-                               "updatedAt": int(time.time() * 1000)}))
+                               "updatedAt": int(time.time() * 1000)}), encoding="utf-8")
     os.replace(tmp, directory / f"{pid}.json")
     return directory / f"{pid}.json"
 
@@ -579,7 +579,7 @@ def test_read_stamp_refuses_another_version_or_session(stamps):
     assert _frozen.read_stamp(SESSION) is None
     _frozen.write_stamp(SESSION, {"version": _frozen.STAMP_VERSION, "session": "other"})
     assert _frozen.read_stamp(SESSION) is None
-    _frozen.stamp_path(SESSION).write_text("{not json")
+    _frozen.stamp_path(SESSION).write_text("{not json", encoding="utf-8")
     assert _frozen.read_stamp(SESSION) is None
     assert _frozen.stamp_path("") is None and _frozen.read_stamp("-") is None
 
@@ -635,7 +635,7 @@ def test_gauge_off_with_an_unreadable_file_says_why(home):
     from sessionmail import _settings as s
     p = s.path({"HOME": str(home)})
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text("{not json")
+    p.write_text("{not json", encoding="utf-8")
     w = s.frozen({"HOME": str(home)})
     want = f"frozen: off (frozen_watch is not true); {s.SHOWN} is not JSON"
     assert gauge(w, None, epoch(0)) == want
@@ -699,7 +699,7 @@ def test_pager_status_prints_the_frozen_line(fz):
 def test_sidecar_status_reads_the_raw_word(tmp_path, body, want):
     d = tmp_path / "sc"
     d.mkdir()
-    (d / "77.json").write_text(body if isinstance(body, str) else json.dumps(body))
+    (d / "77.json").write_text(body if isinstance(body, str) else json.dumps(body), encoding="utf-8")
     assert _frozen.sidecar_status(77, SESSION, {"SESSION_SIDECAR_DIR": str(d)}) == want
     assert _frozen.sidecar_status(78, SESSION, {"SESSION_SIDECAR_DIR": str(d)}) is None
 
@@ -790,7 +790,7 @@ def test_a_stamp_that_cannot_be_written_still_says_the_line_once(fz, monkeypatch
     assert list(stamp["active"]) == [SILENCE] and len(lines_said) == 1
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root writes through a 0500 dir")
+@pytest.mark.skipif(MODES_NOT_ENFORCED, reason="root writes through a 0500 dir")
 def test_a_read_only_stamps_dir_on_disk_still_says_the_line_once(fz):
     """The same fault as above with no stand-in for write_stamp: the stamps
     dir itself refuses the write, so the real path (make_dir, the temporary

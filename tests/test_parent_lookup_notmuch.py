@@ -37,7 +37,7 @@ def message(path, msgid):
 def world(tmp_path, monkeypatch):
     bin_dir, root, out, log = tmp_path / "bin", tmp_path / "mail", tmp_path / "nm.out", tmp_path / "nm.log"
     bin_dir.mkdir()
-    out.write_text("")
+    out.write_text("", encoding="utf-8")
     walked = []
     real_walk = _sender.find_messages
 
@@ -53,13 +53,13 @@ def world(tmp_path, monkeypatch):
     w = World()
     w.root, w.bin, w.walked = root, bin_dir, walked
     w.parent = message(root / "alpha" / "cur" / "1908540800.M1P1.hq:2,S", PARENT)
-    w.says = lambda text: out.write_text(text)
-    w.asked = lambda: log.read_text() if log.exists() else ""
+    w.says = lambda text: out.write_text(text, encoding="utf-8")
+    w.asked = lambda: log.read_text(encoding="utf-8") if log.exists() else ""
     w.env = {"PATH": str(bin_dir), "HOME": str(tmp_path),
              "FAKE_NOTMUCH_OUT": str(out), "FAKE_NOTMUCH_LOG": str(log)}
     profile = tmp_path / ".config" / "notmuch" / "sessionkit" / "config"   # host mode's
     profile.parent.mkdir(parents=True)
-    profile.write_text(f"[database]\npath={root}\n")
+    profile.write_text(f"[database]\npath={root}\n", encoding="utf-8")
     w.with_notmuch = lambda: write_fake(bin_dir / "notmuch", FAKE_NOTMUCH.format(python=sys.executable))
     return w
 

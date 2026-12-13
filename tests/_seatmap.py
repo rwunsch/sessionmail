@@ -17,10 +17,10 @@ def seat_map_path(seat: str, home: Path | None = None) -> Path:
 def seat_subscribe(seat: str, *boxes: str, home: Path | None = None) -> Path:
     """Add BOXES to SEAT's map, `true` each, keeping what is there."""
     p = seat_map_path(seat, home)
-    data = json.loads(p.read_text()) if p.is_file() else {}
+    data = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
     data.setdefault("subscriptions", {}).update({b: True for b in boxes})
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(data, indent=2) + "\n")
+    p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return p
 
 
@@ -41,7 +41,7 @@ def session_map_path(sid: str, home: Path | None = None) -> Path:
 def session_values(sid: str, home: Path | None = None) -> dict:
     """The session's `mail.json` as written (no `mail.d/`), {} when absent."""
     p = session_map_path(sid, home)
-    return json.loads(p.read_text()) if p.is_file() else {}
+    return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
 
 
 def session_live_path(sid: str, home: Path | None = None) -> Path:
@@ -69,7 +69,7 @@ def session_folded(sid: str, home: Path | None = None) -> dict:
     out: dict = {}
     for f in files:
         if f.is_file():
-            out = _fold(out, json.loads(f.read_text()))
+            out = _fold(out, json.loads(f.read_text(encoding="utf-8")))
     return out
 
 
@@ -84,7 +84,7 @@ def session_env(sid: str, boxes: str, home: Path | None = None) -> Path:
     p = session_env_path(sid, home)
     p.parent.mkdir(parents=True, exist_ok=True)
     names = [b for b in boxes.replace(",", " ").split() if b]
-    p.write_text(json.dumps({"subscriptions": {b: True for b in names}}, indent=2) + "\n")
+    p.write_text(json.dumps({"subscriptions": {b: True for b in names}}, indent=2) + "\n", encoding="utf-8")
     return p
 
 
@@ -94,7 +94,7 @@ def session_subscribe(sid: str, *boxes: str, home: Path | None = None) -> Path:
     data = session_values(sid, home)
     data.setdefault("subscriptions", {}).update({b: True for b in boxes})
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(data, indent=2) + "\n")
+    p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return p
 
 
@@ -107,10 +107,10 @@ def session_declare(sid: str, address: str | None, home: Path | None = None) -> 
     else:
         data["address"] = address
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(data, indent=2) + "\n")
+    p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return p
 
 
 def session_log(sid: str, home: Path | None = None) -> list[dict]:
     p = session_dir(sid, home) / "log" / "settings.jsonl"
-    return [json.loads(x) for x in p.read_text().splitlines()] if p.is_file() else []
+    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines()] if p.is_file() else []

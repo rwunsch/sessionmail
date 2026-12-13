@@ -45,11 +45,11 @@ asserts that nothing this run could write there was written.
 
 from __future__ import annotations
 
+from platform_support import MODES_NOT_ENFORCED, home_of_user
 import errno
 import hashlib
 import json
 import os
-import pwd
 import stat
 import subprocess
 import time
@@ -122,7 +122,7 @@ SHAPES = {
 FAULTS = {name for name, (_, why) in SHAPES.items() if why is not None}
 #: The file-missing sub-cases where `ensure` writes NOTHING: no install.
 NOTHING_WRITTEN = {"file-missing-stranded", "file-missing-copied", "file-missing-unchecked"}
-AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
+AS_ROOT = MODES_NOT_ENFORCED   # root, or a host whose modes refuse nothing
 #: Rows built from a mode-000 file or folder, which root reads anyway.
 MODE_000 = {"malformed-unreadable", "file-missing-unchecked"}
 
@@ -234,13 +234,13 @@ class Rig:
         monkeypatch.delenv(pager.SUBSCRIBE_VAR, raising=False)
         self.gen_runs = tmp_path / "gen-runs"
         gen = tmp_path / "fake-gen"
-        gen.write_text(FAKE_GEN)
+        gen.write_text(FAKE_GEN, encoding="utf-8")
         gen.chmod(0o755)
         monkeypatch.setenv(_seat.GEN_VAR, str(gen))
         monkeypatch.setenv("GEN_RUNS", str(self.gen_runs))
         self.sendmail_runs = tmp_path / "sendmail-runs"
         sendmail = tmp_path / "fake-sendmail"
-        sendmail.write_text(FAKE_SENDMAIL)
+        sendmail.write_text(FAKE_SENDMAIL, encoding="utf-8")
         sendmail.chmod(0o755)
         monkeypatch.setenv("SESSIONMAIL_SENDMAIL", str(sendmail))
         monkeypatch.setenv("SENDMAIL_RUNS", str(self.sendmail_runs))
@@ -312,7 +312,7 @@ class Rig:
         mail = self.tmp / MAIL_NAME
         mail.write_text(f"From: judy@example.invalid\nTo: {SEAT}@example.invalid\n"
                         f"Subject: {MAIL_SUBJECT}\nMessage-ID: <table.one@example.invalid>\n"
-                        "\nEOM\n")
+                        "\nEOM\n", encoding="utf-8")
         link = _seat.queue_new(_seat.resolve(), SID) / MAIL_NAME
         os.link(mail, link)
         return link
@@ -320,11 +320,11 @@ class Rig:
     def carry_stamp(self) -> Path:
         d = _seat.stamp_dir(None, SID)
         d.mkdir(parents=True, exist_ok=True)
-        (d / _seat.CARRY_STAMP).write_text("")
+        (d / _seat.CARRY_STAMP).write_text("", encoding="utf-8")
         return d / _seat.CARRY_STAMP
 
     def generator_runs(self) -> int:
-        return len(self.gen_runs.read_text().splitlines()) if self.gen_runs.exists() else 0
+        return len(self.gen_runs.read_text(encoding="utf-8").splitlines()) if self.gen_runs.exists() else 0
 
     def wait_for_born_record(self, within: float = 15.0) -> None:
         """The birth's generator is a detached REAL process: wait for the
@@ -332,7 +332,7 @@ class Rig:
         record = _birth.born_record(SID)
         deadline = time.monotonic() + within
         while time.monotonic() < deadline:
-            if record.exists() and len(record.read_text().splitlines()) >= 2:
+            if record.exists() and len(record.read_text(encoding="utf-8").splitlines()) >= 2:
                 return
             time.sleep(0.05)
         raise AssertionError(f"the born record never got the generator's line: {record}")
@@ -643,7 +643,7 @@ def test_the_mail_guard_judges(make_rig, shape, required):
     assert hso["permissionDecisionReason"].startswith("mail-guard: ")
     assert denied.files == LOG, sorted(denied.files)
     rows = rig.session_dir() / "log" / "mail" / "pager.jsonl"
-    (row,) = [json.loads(ln) for ln in rows.read_text().splitlines()]
+    (row,) = [json.loads(ln) for ln in rows.read_text(encoding="utf-8").splitlines()]
     assert row["via"] == "pretooluse-deny", row
     allowed = guard(rig, GUARD_ALLOWS)
     assert (allowed.exit, allowed.stdout, allowed.stderr, allowed.files) == (0, "", "", set()), \
@@ -665,7 +665,7 @@ def test_a_nested_root_is_said_once_and_an_empty_one_still_shows(tmp_path):
     leaf.mkdir(parents=True)
     assert written(before, snapshot(roots)) == {"+home:.sessionkit/tools/state/sessions"}
     (leaf / SID).mkdir()
-    (leaf / SID / "seq").write_text("1")
+    (leaf / SID / "seq").write_text("1", encoding="utf-8")
     assert written(before, snapshot(roots)) == {f"+sessions:{SID}/seq"}
 
 
@@ -695,7 +695,7 @@ def test_an_old_only_home_keeps_the_old_session_dir(make_rig):
 # ── nothing reached the real home ───────────────────────────────────────────
 
 def _real_home() -> Path:
-    return Path(pwd.getpwuid(os.getuid()).pw_dir)
+    return Path(str(home_of_user()))
 
 
 @pytest.fixture(scope="module", autouse=True)

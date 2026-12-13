@@ -42,14 +42,14 @@ def alive(fresh, tmp_path, monkeypatch):
     not. So the sidecars are given the real shape, and a pid is alive for
     the Python readers exactly when the fake `ps` table lists it."""
     for car in (tmp_path / "claude-sessions").glob("*.json"):
-        data = json.loads(car.read_text())
+        data = json.loads(car.read_text(encoding="utf-8"))
         data.setdefault("status", "busy")
         data.setdefault("updatedAt", 1908540800000)
-        car.write_text(json.dumps(data))
+        car.write_text(json.dumps(data), encoding="utf-8")
     table = tmp_path / "ps.txt"
 
     def pid_alive(pid) -> bool:
-        return any(line.split()[0] == str(pid) for line in table.read_text().splitlines())
+        return any(line.split()[0] == str(pid) for line in table.read_text(encoding="utf-8").splitlines())
 
     monkeypatch.setattr(_seat, "_pid_alive", pid_alive)
     return fresh
@@ -137,9 +137,9 @@ def test_the_whole_journey(alive, tmp_path, monkeypatch):
     # "A session subscription dies with its session": no reaper, just the next rebuild
     table = tmp_path / "ps.txt"
     pid = next(p.stem for p in (tmp_path / "claude-sessions").glob("*.json")
-               if NEW in p.read_text())
-    table.write_text("".join(line + "\n" for line in table.read_text().splitlines()
-                             if line.split()[0] != pid))
+               if NEW in p.read_text(encoding="utf-8"))
+    table.write_text("".join(line + "\n" for line in table.read_text(encoding="utf-8").splitlines()
+                             if line.split()[0] != pid), encoding="utf-8")
     # the next rebuild comes from some other live session: the generator
     # refuses to run inside a session it cannot see live (its own guard)
     as_seat(monkeypatch, "ivan", IVAN_SID)

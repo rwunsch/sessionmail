@@ -154,7 +154,7 @@ def hint(tmp_path_factory):
             # SM-762: the goldens AS FENCED (sm827_rig.fenced). Only a MEMBER's cat footer
             # gains the badge: a root admitted by its hint alone is no member.
             "golden": {c: R.fenced(v, member_cat=(c == "signed-root"))
-                       for c, v in json.loads(GOLDEN.read_text()).items()}}
+                       for c, v in json.loads(GOLDEN.read_text(encoding="utf-8")).items()}}
 
 
 PYTHONS = R.pythons()
@@ -168,7 +168,7 @@ RPY = pytest.mark.parametrize("pid,py", READER_PYTHONS, ids=[p for p, _ in READE
 
 
 def test_the_cases():
-    golden = json.loads(GOLDEN.read_text())
+    golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
     assert sorted(golden) == sorted(["signed-root", *LABEL])
     assert all(sorted(v) == sorted(CONSUMERS) for v in golden.values())
 
@@ -243,5 +243,5 @@ if __name__ == "__main__":
     pkg = Path(sys.argv[2]).resolve()
     assert (pkg / "mhs" / "mhs-thread").exists(), f"{pkg} is not a sessionmail package dir"
     GOLDEN.parent.mkdir(parents=True, exist_ok=True)
-    GOLDEN.write_text(json.dumps(record(pkg), indent=1, ensure_ascii=False, sort_keys=True) + "\n")
+    GOLDEN.write_text(json.dumps(record(pkg), indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
     print(f"wrote {GOLDEN}")

@@ -122,7 +122,7 @@ def test_nothing_in_seat_splits_the_extension(tmp_path):
     assert seat.address == PLUS
     assert seat.root.name == PLUS
     path = _seat.write_address("s", seat.address, env)
-    assert json.loads(path.read_text()) == {"address": PLUS}         # its layer (3.3b)
+    assert json.loads(path.read_text(encoding="utf-8")) == {"address": PLUS}         # its layer (3.3b)
 
 
 def test_the_address_is_keyed_on_the_session_and_overwritten_whole(tmp_path):
@@ -134,7 +134,7 @@ def test_the_address_is_keyed_on_the_session_and_overwritten_whole(tmp_path):
     assert path == _leaves.session_live_path("sess-a", tmp_path)
     _seat.write_address("sess-a", "a+c", env)
     _seat.write_address("sess-a", "a+c", env)                      # unchanged: not logged
-    assert json.loads(path.read_text()) == {"address": "a+c"}
+    assert json.loads(path.read_text(encoding="utf-8")) == {"address": "a+c"}
     assert _seat.read_address("sess-a", env) == "a+c"
     assert [r["value"] for r in _leaves.session_log("sess-a", tmp_path)] == ["a+b", "a+c"]
     # No temp left behind: the verbs' file, and the layer's writers' lock.
@@ -222,14 +222,14 @@ def fleet(tmp_path, monkeypatch, host):
     write_fake(bin_dir / "postconf", FAKE_POSTCONF)
     write_fake(bin_dir / "postmap", FAKE_POSTMAP)
     for name, text in (("ps", FAKE_PS), ("vmailbox-gen-wrapped", WRAPPED_GEN)):
-        (bin_dir / name).write_text(text)
+        (bin_dir / name).write_text(text, encoding="utf-8")
         (bin_dir / name).chmod(0o755)
     sidecars = tmp_path / "claude-sessions"
     sidecars.mkdir()
     (sidecars / "40000.json").write_text(json.dumps(
-        {"pid": 40000, "sessionId": "sess-a", "agent": "foreman", "procStart": STARTED}))
+        {"pid": 40000, "sessionId": "sess-a", "agent": "foreman", "procStart": STARTED}), encoding="utf-8")
     ps_table = tmp_path / "ps.txt"
-    ps_table.write_text(f"40000 {STARTED}\n")
+    ps_table.write_text(f"40000 {STARTED}\n", encoding="utf-8")
     with as_file(files("sessionmail").joinpath("postfix/vmailbox-gen")) as real:
         monkeypatch.setenv("REAL_GEN", str(real))
     monkeypatch.setenv("PATH", f"{bin_dir}:{os.path.dirname(jq)}:/usr/bin:/bin")
@@ -269,10 +269,10 @@ def test_a_fresh_plus_seats_FIRST_listen_reads_LIVE(fleet, monkeypatch, host):
     monkeypatch.setenv("EMAIL", f"{PLUS}@{host}.example.ts.net")
     result = listen("--timeout", "0.1")
     assert result.exit_code == EX_TIMEOUT, result.stderr
-    assert json.loads(fleet.address.read_text())["address"] == PLUS
+    assert json.loads(fleet.address.read_text(encoding="utf-8"))["address"] == PLUS
     assert f"  address    : {PLUS} (from EMAIL) declared in {fleet.address}" in result.stderr
     assert f"doorbell   : LIVE: {PLUS}@{host} -> this box" in result.stderr
-    rows = fleet.valias.read_text()
+    rows = fleet.valias.read_text(encoding="utf-8")
     assert f"{PLUS}@{host}\tsessionmail@{host}, sess-a@{host}\n" in rows
     assert not any(line.startswith(f"sessionmail@{host}\t") for line in rows.splitlines())
     assert f"seat       : foreman (from CLAUDE_CODE_AGENT)" in result.stderr
@@ -285,12 +285,12 @@ def test_the_same_listen_with_the_declaration_seen_too_late_is_NOT_COPIED(fleet,
     real_regen = _seat.regen_maps
 
     def regen_before_the_declaration(root, env=None):
-        text = fleet.address.read_text()
+        text = fleet.address.read_text(encoding="utf-8")
         fleet.address.unlink()
         try:
             return real_regen(root, env)
         finally:
-            fleet.address.write_text(text)
+            fleet.address.write_text(text, encoding="utf-8")
 
     monkeypatch.setattr(_seat, "regen_maps", regen_before_the_declaration)
     result = listen("--timeout", "0.1")
@@ -322,7 +322,7 @@ def test_a_bare_identity_declares_nothing_and_its_role_word_gets_no_row(fleet, h
     assert not fleet.address.exists()
     assert f"doorbell   : NOT COPIED - the seat's mail will not reach this box: " \
            f"no alias map postfix reads copies foreman@{host} into this box" in result.stderr
-    assert f"foreman@{host}" not in fleet.valias.read_text()
+    assert f"foreman@{host}" not in fleet.valias.read_text(encoding="utf-8")
 
 
 def test_the_generator_is_absent(fleet, monkeypatch, tmp_path, host):

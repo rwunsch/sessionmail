@@ -41,7 +41,7 @@ def test_no_source_file_reads_or_names_the_retired_variable():
     src names it, nor the `_seat.HEARS_VAR` constant that carried it."""
     hits = [f"{p.relative_to(SRC)}:{n}"
             for p in sorted(SRC.rglob("*")) if p.is_file() and p.suffix in ("", ".py", ".sh")
-            for n, line in enumerate(p.read_text(errors="replace").splitlines(), 1)
+            for n, line in enumerate(p.read_text(errors="replace", encoding="utf-8").splitlines(), 1)
             if RETIRED in line or re.search(r"\bHEARS_VAR\b", line)]
     assert hits == [], hits
     assert not hasattr(_seat, "HEARS_VAR")

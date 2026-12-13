@@ -61,7 +61,7 @@ def _marks() -> list[tuple[str, str, str]]:
     if not path.exists():
         return []
     out = []
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         _stamp, mid, mark, _seat_name, _session, *reason = line.split()
         out.append((mid, mark, " ".join(reason)))
     return out
@@ -476,7 +476,7 @@ def heard_log(tmp_path, monkeypatch):
     conv.mkdir(parents=True)
     log = conv / "heard_2030-12-08.jsonl"
     log.write_text(json.dumps({"seq": 1, "type": "said", "session": "rupert-sess",
-                               "who": "rupert", "text": "The build is green"}) + "\n")
+                               "who": "rupert", "text": "The build is green"}) + "\n", encoding="utf-8")
     (base / "state" / "heard-cursor").mkdir(parents=True)
     monkeypatch.setenv("VOICEMODE_BASE_DIR", str(base))
     touched: list[str] = []

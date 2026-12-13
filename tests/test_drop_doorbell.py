@@ -124,7 +124,7 @@ def env(tmp_path, bin_dir, mailroot, monkeypatch):
 
 def postfix_asked(env) -> str:
     log = Path(env["POSTFIX_LOG"])
-    return log.read_text() if log.exists() else ""
+    return log.read_text(encoding="utf-8") if log.exists() else ""
 
 
 def no_postfix(live, why, env):
@@ -310,7 +310,7 @@ def test_the_listen_banner_on_a_drop_host_reads_LIVE(env, monkeypatch):
 
 def generator_ran(env) -> str:
     log = Path(env["GEN_LOG"])
-    return log.read_text() if log.exists() else ""
+    return log.read_text(encoding="utf-8") if log.exists() else ""
 
 
 def as_process_env(env, monkeypatch):

@@ -37,7 +37,7 @@ exit 0
 
 def _thread_constant() -> str:
     """mhs-thread's NO_FIRST_STEP, read from the script's own source."""
-    tree = ast.parse(THREAD.read_text())
+    tree = ast.parse(THREAD.read_text(encoding="utf-8"))
     for node in tree.body:
         if (isinstance(node, ast.Assign) and len(node.targets) == 1
                 and getattr(node.targets[0], "id", None) == "NO_FIRST_STEP"):
@@ -59,7 +59,7 @@ def test_the_wording_says_no_first_step_and_names_the_doc():
 def test_the_named_doc_exists_and_carries_the_recipe():
     doc = REPO / _root.FIRST_ROOT_DOC
     assert doc.is_file(), f"{_root.FIRST_ROOT_DOC} is named by every refusal; it must ship"
-    text = doc.read_text()
+    text = doc.read_text(encoding="utf-8")
     blocks = "\n".join(re.findall(r"^```bash\n(.*?)^```$", text, re.S | re.M))
     # repro-001's four traps, each answered by a command the reader runs.
     assert "message setup --box claude" in blocks                       # (a) the box
@@ -70,13 +70,13 @@ def test_the_named_doc_exists_and_carries_the_recipe():
 
 
 def test_the_memory_skill_points_at_the_recipe():
-    assert _root.FIRST_ROOT_DOC in (REPO / "skills" / "memory" / "SKILL.md").read_text()
+    assert _root.FIRST_ROOT_DOC in (REPO / "skills" / "memory" / "SKILL.md").read_text(encoding="utf-8")
 
 
 def _seat(tmp: Path, **extra: str) -> dict[str, str]:
     bin_dir = tmp / "bin"
     bin_dir.mkdir()
-    (bin_dir / "notmuch").write_text(STUB)
+    (bin_dir / "notmuch").write_text(STUB, encoding="utf-8")
     (bin_dir / "notmuch").chmod(0o755)
     env = {k: v for k, v in os.environ.items()
            if k not in (_mhs.ORACLE_VAR, "CLAUDE_ROOT", "CLAUDE_CODE_AGENT", "SESSION_AGENT")}

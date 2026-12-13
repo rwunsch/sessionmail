@@ -54,7 +54,7 @@ def load_thread():
 def verifier_local_part():
     """session-mail-verify runs at import (no __main__ guard): lift local_part() from
     its source text, as tests/mhs/test_named_from_readers.py does."""
-    src = VERIFY.read_text()
+    src = VERIFY.read_text(encoding="utf-8")
     start = src.index("def local_part(")
     end = src.index("\ndef ", start + 1)
     ns: dict = {}

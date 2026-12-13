@@ -46,7 +46,7 @@ def host_file(text: str | None) -> Path:
             p.unlink()
         return p
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(text)
+    p.write_text(text, encoding="utf-8")
     return p
 
 
@@ -250,7 +250,7 @@ def test_a_real_monitor_child_switched_off_prints_one_line_and_exits_0(rig, sid,
 def _hold(rig, monkeypatch, pid: int, cmd: str) -> None:
     path = rig.listening()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"{pid}\n")
+    path.write_text(f"{pid}\n", encoding="utf-8")
     monkeypatch.setattr(_seat, "_ps_table", lambda: ({pid: CLAUDE}, {pid: cmd}))
     monkeypatch.setattr(_seat, "_ps_one", lambda p: ({pid: CLAUDE}, {pid: cmd}))
 

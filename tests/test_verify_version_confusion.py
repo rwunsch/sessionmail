@@ -41,7 +41,7 @@ pytestmark = pytest.mark.skipif(shutil.which("ssh-keygen") is None,
 
 def _reference_canonical():
     """The verifier's own v1 canonical(), lifted from its heredoc, to SIGN with."""
-    text = VERIFIER.read_text()
+    text = VERIFIER.read_text(encoding="utf-8")
     head = "<<'PYEOF'\n"
     src = text[text.index(head) + len(head):text.index("\nPYEOF\n")]
     keep = [n for n in ast.parse(src).body
@@ -63,13 +63,13 @@ class Rig:
         self.key = d / "key"
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(self.key)],
                        check=True)
-        kt, kb = (d / "key.pub").read_text().split()[:2]
+        kt, kb = (d / "key.pub").read_text(encoding="utf-8").split()[:2]
         h = hashlib.sha256(base64.b64decode(kb)).digest()[:16].hex()
         sid = f"{h[0:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:32]}"
         self.registry = d / "registry"
         (self.registry / "certs").mkdir(parents=True)
         (self.registry / "certs" / f"{sid}.cert").write_text(
-            f"session-birth-v1\nsession-id: {sid}\npubkey: {kt} {kb}\nagent: ivan\n")
+            f"session-birth-v1\nsession-id: {sid}\npubkey: {kt} {kb}\nagent: ivan\n", encoding="utf-8")
         self.n = 0
 
     def sign(self, data: bytes) -> str:

@@ -46,7 +46,7 @@ from sessionmail import _mhs
 VERIFIER = Path(_mhs.MHS_DIR) / "session-mail-verify"
 SIG_PY = VERIFIER.parent.parent / "_sig.py"
 D = Path(__file__).parent / "fixtures" / "sig_v2"
-ORIGIN = json.loads((D / "vectors.json").read_text())["vectors"]["single"]["origin"]
+ORIGIN = json.loads((D / "vectors.json").read_text(encoding="utf-8"))["vectors"]["single"]["origin"]
 PLANTED = "planted by SM-901 repro"
 
 pytestmark = pytest.mark.skipif(shutil.which("ssh-keygen") is None,
@@ -62,11 +62,11 @@ def install(tmp_path: Path, plant: str | None) -> Path:
     (root / "mhs").mkdir(parents=True)
     script = root / "mhs" / "session-mail-verify"
     shutil.copy2(VERIFIER, script)
-    text = SIG_PY.read_text()
+    text = SIG_PY.read_text(encoding="utf-8")
     if plant is not None:
         text += (f"\n\ndef {plant}(*a, **k):\n"
                  f"    raise RuntimeError({PLANTED!r} + ': ' + {plant!r})\n")
-    (root / "_sig.py").write_text(text)
+    (root / "_sig.py").write_text(text, encoding="utf-8")
     return script
 
 
@@ -212,7 +212,7 @@ def install_after(tmp_path: Path, where: str) -> Path:
     """The honest temp install, its verifier with a RuntimeError planted AFTER `where`'s
     state was recorded (the first occurrence: verify_v2 sits above v1's main)."""
     script = install(tmp_path, None)
-    text = script.read_text()
+    text = script.read_text(encoding="utf-8")
     anchor = AFTER[where]
     assert anchor in text, where
     if where == "agent":
@@ -220,7 +220,7 @@ def install_after(tmp_path: Path, where: str) -> Path:
         text = text.replace(anchor, anchor + f"    raise RuntimeError({PLANTED!r})\n", 1)
     else:
         text = text.replace(anchor, f"    raise RuntimeError({PLANTED!r})\n" + anchor, 1)
-    script.write_text(text)
+    script.write_text(text, encoding="utf-8")
     return script
 
 
@@ -228,13 +228,13 @@ def register(tmp_path: Path) -> None:
     """A cert for the fixture's signer, so leg 2 passes (unblessed: no .sig beside it)."""
     import base64
     import hashlib
-    kt, kb = (D / "sessionmail-sig-TEST-VECTORS-ONLY.pub").read_text().split()[:2]
+    kt, kb = (D / "sessionmail-sig-TEST-VECTORS-ONLY.pub").read_text(encoding="utf-8").split()[:2]
     h = hashlib.sha256(base64.b64decode(kb)).digest()[:16].hex()
     sid = f"{h[0:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:32]}"
     certs = tmp_path / "registry" / "certs"
     certs.mkdir(parents=True, exist_ok=True)
     (certs / f"{sid}.cert").write_text(
-        f"session-birth-v1\nsession-id: {sid}\npubkey: {kt} {kb}\nagent: acme+t-1.worker\n")
+        f"session-birth-v1\nsession-id: {sid}\npubkey: {kt} {kb}\nagent: acme+t-1.worker\n", encoding="utf-8")
 
 
 INCOMPLETE = {"schema": 1, "rc": 3, "result": "unverified", "reason": "verifier-incomplete",
@@ -297,9 +297,9 @@ def test_after_leg1_good_json_trust_drops_signature_and_agent(tmp_path, where):
 def test_a_keyboard_interrupt_is_not_turned_into_a_verdict(tmp_path):
     # `except Exception`, not BaseException: Ctrl-C keeps Python's own handling (not rc 3/5)
     script = install(tmp_path, None)
-    text = script.read_text()
+    text = script.read_text(encoding="utf-8")
     anchor = AFTER["v2-good"]
-    script.write_text(text.replace(anchor, "    raise KeyboardInterrupt\n" + anchor, 1))
+    script.write_text(text.replace(anchor, "    raise KeyboardInterrupt\n" + anchor, 1), encoding="utf-8")
     done = run(tmp_path, script, good_mail(), "--trust")
     assert done.returncode not in (0, 1, 3, 4, 5), (done.returncode, done.stdout, done.stderr)
     assert "TRUST:" not in done.stdout

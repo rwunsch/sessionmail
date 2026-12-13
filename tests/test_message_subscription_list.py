@@ -48,7 +48,7 @@ def subscribe(home: Path, folder: str, stored: str, body: str = "# added by a te
         return session_subscribe(folder.split("/", 1)[1], _subscription.box_name(stored))
     f = home / folder / "subscriptions" / stored
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(body)
+    f.write_text(body, encoding="utf-8")
     return f
 
 
@@ -119,7 +119,7 @@ def gc(root, home, monkeypatch):
     `acmecorp+gc`, the seat subscribed to `acmecorp` (a store box), the
     session subscribed to `voicemode+super`, which `voicemode+kaizen` feeds."""
     store = mkbox(root / "acmecorp")
-    (store / _boxes.STORE_MARKER).write_text("")
+    (store / _boxes.STORE_MARKER).write_text("", encoding="utf-8")
     mkbox(store / "voicemode")
     mkbox(root / SID)
     seat_subscribe("acmecorp+gc", "acmecorp")      # a SEAT: its map (3.2)
@@ -420,7 +420,7 @@ def test_box_lists_subscribers_and_a_live_listener_marked_as_such(atomnote):
 def test_a_listener_is_named_by_its_stamp_before_its_ancestry(atomnote, home, monkeypatch):
     stamps = _mail(OTHER) / _seat.STAMPS_DIR
     stamps.mkdir(parents=True)
-    (stamps / _seat.LISTENING_STAMP).write_text("777\n")
+    (stamps / _seat.LISTENING_STAMP).write_text("777\n", encoding="utf-8")
     monkeypatch.setattr(_seat, "_ps_table", ps_with(
         (777, 1, "/usr/bin/python3 /opt/bin/pager listen --quiet -t 30 atomnote")))
     monkeypatch.setattr(_seat, "_pid_alive", lambda pid: pid == 777)
@@ -445,7 +445,7 @@ def test_no_listener_says_so(atomnote, monkeypatch):
 def test_a_session_whose_own_listener_is_live_is_marked_listening(atomnote, home, monkeypatch):
     stamps = _mail(SID) / _seat.STAMPS_DIR
     stamps.mkdir(parents=True)
-    (stamps / _seat.LISTENING_STAMP).write_text("4242\n")
+    (stamps / _seat.LISTENING_STAMP).write_text("4242\n", encoding="utf-8")
     monkeypatch.setattr(_seat, "_pid_alive", lambda pid: pid == 4242)
     by = {label(line): line for line in body(sub_list("atomnote").stdout)[1:]}
     assert by[SID[:8]].endswith(", listening")
@@ -481,7 +481,7 @@ def test_a_claimed_tag_is_shown_under_the_box_and_answers_for_itself(root, home,
     """A plus subscription CLAIMS its tag (RULED): the bare box's
     subscribers do not get it; an unclaimed tag falls through."""
     store = mkbox(root / "acmecorp")
-    (store / _boxes.STORE_MARKER).write_text("")
+    (store / _boxes.STORE_MARKER).write_text("", encoding="utf-8")
     mkbox(store / "voicemode")
     seat_subscribe("voicemode+super", "voicemode")      # a SEAT: its map (3.2)
     subscribe(home, "seats/ivan", "voicemode+kaizen")

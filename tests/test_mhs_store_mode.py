@@ -83,7 +83,7 @@ class Fake:
     def calls(self) -> list[dict]:
         if not self.log.exists():
             return []
-        return [json.loads(line) for line in self.log.read_text().splitlines()]
+        return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
 
 
 @pytest.fixture
@@ -102,7 +102,7 @@ def base_env(tmp: Path, fake: Fake, **extra: str) -> dict[str, str]:
 def profile(tmp: Path, name: str = "alpha") -> Path:
     path = tmp / "home" / f".notmuch-config.{name}"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("[database]\n")
+    path.write_text("[database]\n", encoding="utf-8")
     return path
 
 
@@ -138,7 +138,7 @@ def test_host_mode_injects_the_host_profile(fake, tmp_path, capfd):
     env = base_env(tmp_path, fake, **PLANTED, NOTMUCH_PROFILE="inherited")
     prof = _index.profile_config(env=env)
     prof.parent.mkdir(parents=True)
-    prof.write_text("[database]\n")
+    prof.write_text("[database]\n", encoding="utf-8")
     for verb in (*MEMORY_VERBS, "verify"):
         assert call(fake, verb, env) == 0
     envs = [c["env"] for c in fake.calls()]
@@ -222,7 +222,7 @@ def test_the_store_env_is_built_from_the_env_handed_in(tmp_path, monkeypatch, ca
         env["NOTMUCH_PROFILE"] = "nosuch"
         want_config = _mhs.REFUSED_CONFIG
     assert _mhs.run([dump, "wake"], env=env) == 0
-    child = json.loads(log.read_text())
+    child = json.loads(log.read_text(encoding="utf-8"))
     assert child.get("SM731_HANDED") == "from-the-caller", "the env handed in reaches the child"
     assert "SM731_AMBIENT" not in child, "os.environ must not leak into a handed-in env"
     assert child["NOTMUCH_CONFIG"] == want_config
@@ -300,7 +300,7 @@ def test_verify_is_never_injected_or_refused(fake, tmp_path, capfd, extra):
 # --- the real verifier, through `message verify` ---------------------------
 
 SIG = Path(__file__).parent / "fixtures" / "sig_v2"
-ORIGIN = json.loads((SIG / "vectors.json").read_text())["vectors"]["atom-three-part"]["origin"]
+ORIGIN = json.loads((SIG / "vectors.json").read_text(encoding="utf-8"))["vectors"]["atom-three-part"]["origin"]
 
 
 def unsigned(raw: bytes) -> bytes:

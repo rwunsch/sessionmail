@@ -95,7 +95,7 @@ class Home:
 
     def write(self, path: Path, text: str | None = None) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text if text is not None else PROFILE.format(root=self.mailroot))
+        path.write_text(text if text is not None else PROFILE.format(root=self.mailroot), encoding="utf-8")
         return path
 
     def notmuch_files_outside_the_kit(self) -> list[Path]:
@@ -252,12 +252,12 @@ def test_setup_on_a_fresh_home_writes_the_kit_file_and_nothing_of_notmuchs(tmp_p
     assert not h.kit.exists()
     rc, out, err = setup(h.env)
     assert rc == _setup.EX_OK, (out, err)
-    assert h.kit.is_file() and f"\npath={h.mailroot}\n" in h.kit.read_text()
+    assert h.kit.is_file() and f"\npath={h.mailroot}\n" in h.kit.read_text(encoding="utf-8")
     assert sorted(os.listdir(h.kit.parent)) == ["config"]
     assert h.notmuch_files_outside_the_kit() == []
     assert not (h.home / ".config").exists()
     assert _index.resolve(h.env).config == h.kit
-    calls = [json.loads(line) for line in h.log.read_text().splitlines()]
+    calls = [json.loads(line) for line in h.log.read_text(encoding="utf-8").splitlines()]
     assert calls and all(c["argv"][0] == f"--config={h.kit}" for c in calls)
     rc, out, _err = setup(h.env)
     assert step(out, "notmuch-profile")[0] == "DONE" and str(h.kit) in out
@@ -271,7 +271,7 @@ def test_setup_on_an_old_xdg_home_changes_nothing(tmp_path, custom_xdg):
     rc, out, err = setup(h.env)
     state, detail = step(out, "notmuch-profile")
     assert state == "DONE" and detail.startswith(f"{h.old_xdg} (profile sessionkit")
-    assert h.old_xdg.read_text() == text, "the old file was edited"
+    assert h.old_xdg.read_text(encoding="utf-8") == text, "the old file was edited"
     assert not _index.kit_profiles(h.env).exists(), "a kit profile was made beside a real one"
     assert not h.old_dot.exists()
     assert _index.resolve(h.env).config == h.old_xdg
@@ -285,7 +285,7 @@ def test_setup_on_an_old_dot_home_changes_nothing(tmp_path):
     rc, out, err = setup(h.env)
     state, detail = step(out, "notmuch-profile")
     assert state == "DONE" and detail.startswith(f"{h.old_dot} (profile sessionkit")
-    assert h.old_dot.read_text() == text
+    assert h.old_dot.read_text(encoding="utf-8") == text
     assert not _index.kit_profiles(h.env).exists()
     assert not (h.home / ".config").exists(), "nothing was copied to the XDG path"
     assert _index.resolve(h.env).config == h.old_dot
@@ -297,7 +297,7 @@ def test_setup_never_writes_over_a_kit_file(tmp_path):
     h.write(h.kit, "# mine\n[database]\npath=/elsewhere\n")
     rc, out, _err = setup(h.env)
     assert step(out, "notmuch-profile")[0] == "DONE"
-    assert h.kit.read_text() == "# mine\n[database]\npath=/elsewhere\n"
+    assert h.kit.read_text(encoding="utf-8") == "# mine\n[database]\npath=/elsewhere\n"
 
 
 # ── parity: the hook, run by notmuch on the kit file, reads the kit file ──
@@ -332,7 +332,7 @@ def test_post_new_run_on_the_kit_file_reads_the_kit_file(tmp_path):
     for n, box in enumerate(("alpha", "beta")):
         (h.mailroot / "agents" / box / "new" / f"{epoch + n}.M1P1.test").write_text(
             f"From: x@example.invalid\nTo: {box}@example.invalid\nSubject: {box}\n"
-            f"Date: Sun, 09 Jun 2030 12:00:00 +0000\nMessage-ID: <{box}@kit.test>\n\nbody\n")
+            f"Date: Sun, 09 Jun 2030 12:00:00 +0000\nMessage-ID: <{box}@kit.test>\n\nbody\n", encoding="utf-8")
     run = subprocess.run([*nm, "new"], env=clean, capture_output=True, text=True, timeout=60)
     assert run.returncode == 0, run.stderr
 

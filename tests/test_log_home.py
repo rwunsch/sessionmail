@@ -64,20 +64,20 @@ def test_make_log_dir_leaves_an_existing_dir_and_its_mode_alone(tmp_path):
     d = _settings.log_dir(env)
     d.mkdir(parents=True)
     d.chmod(0o750)
-    (d / "kept.log").write_text("kept\n")
+    (d / "kept.log").write_text("kept\n", encoding="utf-8")
     assert _settings.make_log_dir(env) == d
     assert stat.S_IMODE(d.stat().st_mode) == 0o750
-    assert (d / "kept.log").read_text() == "kept\n"
+    assert (d / "kept.log").read_text(encoding="utf-8") == "kept\n"
 
 
 def test_make_log_dir_on_a_file_in_its_place_raises(tmp_path):
     env = {"HOME": str(tmp_path)}
     d = _settings.log_dir(env)
     d.parent.mkdir(parents=True)
-    d.write_text("not a dir")
+    d.write_text("not a dir", encoding="utf-8")
     with pytest.raises(OSError):
         _settings.make_log_dir(env)
-    assert d.read_text() == "not a dir"
+    assert d.read_text(encoding="utf-8") == "not a dir"
 
 
 # ── no other file spells the path ───────────────────────────────────────────
@@ -99,7 +99,7 @@ def test_no_file_in_src_but_settings_spells_a_log_home():
         if not p.is_file() or p.name == "_settings.py" or p.suffix in (".pyc",):
             continue
         try:
-            text = p.read_text()
+            text = p.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
         for n, line in enumerate(text.splitlines(), 1):
@@ -123,9 +123,9 @@ def job(tmp_path: Path) -> _launchd.Job:
 def test_log_tail_reads_the_new_log_and_names_it(tmp_path):
     j = job(tmp_path)
     Path(j.log).parent.mkdir(parents=True)
-    Path(j.log).write_text("".join(f"new {i}\n" for i in range(20)))
+    Path(j.log).write_text("".join(f"new {i}\n" for i in range(20)), encoding="utf-8")
     Path(j.old_log).parent.mkdir(parents=True)
-    Path(j.old_log).write_text("old\n")
+    Path(j.old_log).write_text("old\n", encoding="utf-8")
     said = _launchd._log_tail(j)
     assert said.splitlines()[0] == f"the last lines of {j.log}:"
     assert said.splitlines()[1:] == [f"  new {i}" for i in range(12, 20)]
@@ -136,11 +136,11 @@ def test_log_tail_falls_back_to_the_pre_032_log_and_says_so(tmp_path):
     """An agent installed before 0.3.2 still writes ~/Library/Logs. Dropped in 0.3.3."""
     j = job(tmp_path)
     Path(j.old_log).parent.mkdir(parents=True)
-    Path(j.old_log).write_text("message seat agent: FAILED - the old agent said\n")
+    Path(j.old_log).write_text("message seat agent: FAILED - the old agent said\n", encoding="utf-8")
     said = _launchd._log_tail(j)
     assert said == (f"the last lines of {j.old_log} (the pre-0.3.2 log: no log yet at the "
                     f"new path):\n  message seat agent: FAILED - the old agent said")
-    assert Path(j.old_log).read_text().endswith("said\n"), "a read, never a move"
+    assert Path(j.old_log).read_text(encoding="utf-8").endswith("said\n"), "a read, never a move"
     assert not Path(j.log).exists()
 
 
@@ -153,6 +153,6 @@ def test_log_tail_with_an_unreadable_new_log_says_so_and_does_not_fall_back(tmp_
     j = job(tmp_path)
     Path(j.log).mkdir(parents=True)                 # a dir where the file goes: IsADirectory
     Path(j.old_log).parent.mkdir(parents=True)
-    Path(j.old_log).write_text("old\n")
+    Path(j.old_log).write_text("old\n", encoding="utf-8")
     said = _launchd._log_tail(j)
     assert said.startswith(f"(could not read {j.log}: ")

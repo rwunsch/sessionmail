@@ -237,11 +237,11 @@ def test_a_trust_line_with_a_bare_word_keeps_the_object_and_gates_nothing(rig, t
     mhs = tmp_path / "sessionmail" / "mhs"
     mhs.mkdir(parents=True)
     shutil.copy2(VERIFIER.parent.parent / "_sig.py", mhs.parent / "_sig.py")
-    text = VERIFIER.read_text()
+    text = VERIFIER.read_text(encoding="utf-8")
     good = 'verdict("TRUST: UNBLESSED reason=bless-absent", 4)'
     assert text.count(good) == 1
     patched = mhs / "session-mail-verify"
-    patched.write_text(text.replace(good, 'verdict("TRUST: UNBLESSED reason=bless-absent oops", 4)'))
+    patched.write_text(text.replace(good, 'verdict("TRUST: UNBLESSED reason=bless-absent oops", 4)'), encoding="utf-8")
     patched.chmod(0o755)
     raw = rig.v2(wire("n1bare"))
     done = rig.run(raw, "--json", "--trust", registry="unblessed", verifier=patched)

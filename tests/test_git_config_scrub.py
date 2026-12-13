@@ -32,7 +32,7 @@ def committing_tests() -> list[str]:
     034fbe4 were all among these). Found by reading the source, so a new
     committing test is picked up without editing this list."""
     path = ROOT / "tests" / "test_init_mint.py"
-    src = path.read_text()
+    src = path.read_text(encoding="utf-8")
     ids = []
     for node in ast.parse(src).body:
         if isinstance(node, ast.FunctionDef) and node.name.startswith("test_"):

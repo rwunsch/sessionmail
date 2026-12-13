@@ -49,7 +49,7 @@ def test_the_export_leaves_out_the_private_half_only():
         assert hashlib.sha256((ROOT / PRIVATE).read_bytes()).hexdigest() == PRIVATE_SHA256
     else:
         assert not (ROOT / PRIVATE).exists(), "the private TEST key is in the export"
-    assert (ROOT / PUB).read_text().startswith("ssh-ed25519 ")
+    assert (ROOT / PUB).read_text(encoding="utf-8").startswith("ssh-ed25519 ")
 
 
 def _tree(tmp_path: Path, with_key: bool) -> Path:

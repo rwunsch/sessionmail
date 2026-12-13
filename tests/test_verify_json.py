@@ -58,7 +58,7 @@ pytestmark = pytest.mark.skipif(shutil.which("ssh-keygen") is None,
 def _lift(*names):
     """Top-level definitions lifted from the verifier's heredoc (it runs at import, so it
     cannot be imported): the code under test, never a copy."""
-    text = VERIFIER.read_text()
+    text = VERIFIER.read_text(encoding="utf-8")
     head = "<<'PYEOF'\n"
     src = text[text.index(head) + len(head):text.index("\nPYEOF\n")]
     keep = [n for n in ast.parse(src).body
@@ -74,7 +74,7 @@ CANON = _lift("HDRS", "local_part", "canonical")["canonical"]
 
 def keygen(path: Path):
     subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(path)], check=True)
-    kt, kb = (path.parent / (path.name + ".pub")).read_text().split()[:2]
+    kt, kb = (path.parent / (path.name + ".pub")).read_text(encoding="utf-8").split()[:2]
     return kt, kb
 
 
@@ -109,14 +109,14 @@ class Rig:
             return r
         cert = r / "certs" / f"{self.sid}.cert"
         cert.write_text(self.cert.replace("agent: ann", "agent: kim")
-                        if kind == "agent-mismatch" else self.cert)
+                        if kind == "agent-mismatch" else self.cert, encoding="utf-8")
         if kind in ("blessed", "bless-invalid"):
             key = self.bless_key if kind == "blessed" else self.other_key
             subprocess.run(["ssh-keygen", "-Y", "sign", "-q", "-f", str(key), "-n", BLESS_NS,
                             str(cert)], check=True, capture_output=True)
             (r / "certs" / f"{self.sid}.cert.sig").rename(
                 r / "certs" / f"{self.sid}.cert.blessed-by.{BLESS_PRINCIPAL}.sig")
-            (r / "allowed_signers").write_text(self.allowed)
+            (r / "allowed_signers").write_text(self.allowed, encoding="utf-8")
         return r
 
     def sign(self, data: bytes) -> str:
@@ -341,7 +341,7 @@ def check(rig, raw: bytes, flags, registry, verifier=VERIFIER, signer=None) -> d
 def test_golden(rig, name):
     build, flags, registry = CASES[name]
     _, stdout = check(rig, build(rig), flags, registry)
-    want = (GOLDEN / f"{name}.json").read_text()
+    want = (GOLDEN / f"{name}.json").read_text(encoding="utf-8")
     assert placeholders(rig, stdout) == want
 
 
@@ -352,7 +352,7 @@ def test_every_golden_file_has_a_case():
 
 def test_the_golden_files_name_no_real_host_or_person():
     for p in GOLDEN.glob("*.json"):
-        text = p.read_text()
+        text = p.read_text(encoding="utf-8")
         for word in re.findall(r"[a-z0-9.-]+@([a-z0-9.-]+)", text):
             assert word == "host.example", (p.name, word)
 
@@ -365,7 +365,7 @@ def test_v2_covered_is_the_vectors_signed_text(rig, vector):
     back as `name: value`, is the vector's .canon after its first line, byte for byte. They
     are not copied into golden files: their names are the vectors', not this file's."""
     raw = (VECTORS / f"{vector}.eml").read_bytes()
-    vectors = json.loads((VECTORS / "vectors.json").read_text())
+    vectors = json.loads((VECTORS / "vectors.json").read_text(encoding="utf-8"))
     key = " ".join(vectors["pubkey"].split()[:2])
     obj, _ = check(rig, raw, (), "unblessed", signer=key)
     canon = (VECTORS / f"{vector}.canon").read_bytes()

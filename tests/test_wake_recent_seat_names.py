@@ -92,7 +92,7 @@ class Home:
             "# a SCRATCH notmuch config. Never the live database.\n"
             f"[database]\npath={self.root}\n[user]\nname=kick\n"
             f"primary_email=kick@{HOST}\n"
-            "[new]\ntags=\nignore=\n[maildir]\nsynchronize_flags=false\n")
+            "[new]\ntags=\nignore=\n[maildir]\nsynchronize_flags=false\n", encoding="utf-8")
         self.env = {"PATH": f"{Path(NOTMUCH).parent}:/usr/bin:/bin", "HOME": str(home),
                     "LANG": "en_US.UTF-8", "LC_ALL": "en_US.UTF-8",
                     "SESSIONMAIL_ROOT": str(self.root.parent),
@@ -102,7 +102,7 @@ class Home:
                     "SESSIONMAIL_PYTHON": sys.executable}
 
     def drop(self, box: Path, name: str, text: str) -> None:
-        (box / "cur" / f"{name}:2,").write_text(text)
+        (box / "cur" / f"{name}:2,").write_text(text, encoding="utf-8")
 
     def index(self) -> None:
         got = subprocess.run([NOTMUCH, "config", "get", "database.path"], env=self.env,
@@ -272,7 +272,7 @@ def failing_show(home: Home, tmp: Path, when: str) -> str:
     shim = bin_dir / "notmuch"
     shim.write_text("#!/bin/sh\n"
                     f'if [ "$1" = show ]; then case "$*" in *"{when}"*) exit 1 ;; esac; fi\n'
-                    f'exec "{NOTMUCH}" "$@"\n')
+                    f'exec "{NOTMUCH}" "$@"\n', encoding="utf-8")
     shim.chmod(0o755)
     return f"{bin_dir}:{home.env['PATH']}"
 
@@ -334,9 +334,9 @@ BUDGET = 300
 def capped_wake(home: Home, tmp: Path, budget: int, *argv: str, cap: int = CAP,
                 path: str | None = None) -> tuple[subprocess.CompletedProcess, list]:
     wrapper = tmp / "capped_wake.py"
-    wrapper.write_text(CAPPED)
+    wrapper.write_text(CAPPED, encoding="utf-8")
     log = tmp / "calls.jsonl"
-    log.write_text("")
+    log.write_text("", encoding="utf-8")
     home.index()
     env = {**home.env, "TM_AGENT_ADDRESS": SEAT, "CLAUDE_CODE_SESSION_ID": SID,
            "CLAUDE_CODE_AGENT": ROLE, "SM_TEST_ARG_CAP": str(cap),
@@ -346,7 +346,7 @@ def capped_wake(home: Home, tmp: Path, budget: int, *argv: str, cap: int = CAP,
     r = subprocess.run([sys.executable, str(wrapper), str(WAKE), *argv],
                        capture_output=True, text=True, timeout=120, env=env)
     import json
-    calls = [json.loads(ln) for ln in log.read_text().splitlines() if ln]
+    calls = [json.loads(ln) for ln in log.read_text(encoding="utf-8").splitlines() if ln]
     return r, calls
 
 
@@ -446,7 +446,7 @@ def failing_search(home: Home, tmp: Path, when: str) -> str:
     shim = bin_dir / "notmuch"
     shim.write_text("#!/bin/sh\n"
                     f'if [ "$1" = search ]; then case "$*" in *"{when}"*) exit 1 ;; esac; fi\n'
-                    f'exec "{NOTMUCH}" "$@"\n')
+                    f'exec "{NOTMUCH}" "$@"\n', encoding="utf-8")
     shim.chmod(0o755)
     return f"{bin_dir}:{home.env['PATH']}"
 

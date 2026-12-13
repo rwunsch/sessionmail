@@ -87,11 +87,11 @@ def test_no_sessionmail_doc_calls_the_monitor_opt_in():
 
 def test_the_opt_in_scan_can_fail(tmp_path):
     """Prove the instrument's YES before trusting its NO."""
-    (tmp_path / "README.md").write_text("# x\n\nThe pager monitor is opt-in.\n")
+    (tmp_path / "README.md").write_text("# x\n\nThe pager monitor is opt-in.\n", encoding="utf-8")
     (tmp_path / "plugins" / "p" / ".claude-plugin").mkdir(parents=True)
     (tmp_path / "plugins" / "p" / ".claude-plugin" / "plugin.json").write_text(
-        json.dumps({"description": "Opt-in: the pager as a plugin monitor"}))
-    (tmp_path / "CHANGELOG.md").write_text("Opt-in by a notmuch key.\n\nThe monitor.\n")
+        json.dumps({"description": "Opt-in: the pager as a plugin monitor"}), encoding="utf-8")
+    (tmp_path / "CHANGELOG.md").write_text("Opt-in by a notmuch key.\n\nThe monitor.\n", encoding="utf-8")
     hits = calls_the_monitor_opt_in(tmp_path)
     assert len(hits) == 2, hits                      # the changelog pairs them in no one paragraph
     assert hits[0].startswith("README.md") and "plugin.json" in hits[1]
@@ -151,6 +151,6 @@ def test_the_docs_say_a_required_seat_stays_deaf_after_kill(rel):
 
 
 def test_the_retired_plugin_says_retired_everywhere_it_describes_itself():
-    plugin = json.loads((ROOT / "plugins/pager-monitor/.claude-plugin/plugin.json").read_text())
+    plugin = json.loads((ROOT / "plugins/pager-monitor/.claude-plugin/plugin.json").read_text(encoding="utf-8"))
     assert plugin["description"].startswith("Retired"), plugin["description"]
-    assert "retired" in (ROOT / "plugins/pager-monitor/README.md").read_text().lower()
+    assert "retired" in (ROOT / "plugins/pager-monitor/README.md").read_text(encoding="utf-8").lower()

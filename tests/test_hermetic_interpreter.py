@@ -75,7 +75,7 @@ def test_the_suites_path_starts_with_this_interpreter():
     or through the conftest's one-line shim)."""
     first = _first_python3(os.environ["PATH"])
     if not os.path.samefile(first, sys.executable):
-        assert first.read_text() == f'#!/bin/sh\nexec "{sys.executable}" "$@"\n'
+        assert first.read_text(encoding="utf-8") == f'#!/bin/sh\nexec "{sys.executable}" "$@"\n'
 
 
 def test_a_bin_without_this_python3_gets_a_shim_first(tmp_path, monkeypatch):
@@ -84,13 +84,13 @@ def test_a_bin_without_this_python3_gets_a_shim_first(tmp_path, monkeypatch):
     bin_ = tmp_path / "bin"
     bin_.mkdir()
     exe = bin_ / "python3.99"
-    exe.write_text("")
+    exe.write_text("", encoding="utf-8")
     monkeypatch.setattr(sys, "executable", str(exe))
     shims = tmp_path / "shims"
     assert interpreter_path(shims, "/x:/y").split(os.pathsep) == [str(shims), str(bin_), "/x", "/y"]
-    assert (shims / "python3").read_text() == f'#!/bin/sh\nexec "{exe}" "$@"\n'
+    assert (shims / "python3").read_text(encoding="utf-8") == f'#!/bin/sh\nexec "{exe}" "$@"\n'
     assert os.access(shims / "python3", os.X_OK)
-    (bin_ / "python3").write_text("")          # another interpreter's python3
+    (bin_ / "python3").write_text("", encoding="utf-8")          # another interpreter's python3
     assert interpreter_path(tmp_path / "s2", "").split(os.pathsep) == [str(tmp_path / "s2"), str(bin_)]
 
 
@@ -98,7 +98,7 @@ def test_a_bin_whose_python3_is_this_interpreter_needs_no_shim(tmp_path, monkeyp
     bin_ = tmp_path / "bin"
     bin_.mkdir()
     exe = bin_ / "python"
-    exe.write_text("")
+    exe.write_text("", encoding="utf-8")
     (bin_ / "python3").symlink_to("python")    # a venv's shape
     monkeypatch.setattr(sys, "executable", str(exe))
     shims = tmp_path / "shims"

@@ -78,8 +78,8 @@ def test_the_scan_can_fail(tmp_path):
     (tmp_path / "quiet").mkdir()
     assert files_carrying(sentence, tmp_path) == []
 
-    (tmp_path / "one.md").write_text(f"to arm: {sentence}\n")
-    (tmp_path / "quiet" / "two.py").write_text(f'HOW = "{sentence}"\n')
+    (tmp_path / "one.md").write_text(f"to arm: {sentence}\n", encoding="utf-8")
+    (tmp_path / "quiet" / "two.py").write_text(f'HOW = "{sentence}"\n', encoding="utf-8")
     assert files_carrying(sentence, tmp_path) == ["one.md", str(Path("quiet/two.py"))]
 
 
@@ -88,7 +88,7 @@ def test_the_scan_reaches_past_the_package(tmp_path):
     copy in a help page, a skill or a test is the copy that bites."""
     for where in ("tests", "skills/pager", "docs"):
         (tmp_path / where).mkdir(parents=True)
-        (tmp_path / where / "f.md").write_text(_arm.instruction())
+        (tmp_path / where / "f.md").write_text(_arm.instruction(), encoding="utf-8")
     assert len(files_carrying(_arm.instruction(), tmp_path)) == 3
 
 

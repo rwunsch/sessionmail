@@ -78,7 +78,7 @@ def rig(tmp_path, monkeypatch):
     monkeypatch.setattr(_seat, "idle_seconds", lambda session, now=None: 75.0)
     hooks = Path(os.environ["HOME"]) / _settings.RELATIVE
     hooks.parent.mkdir(parents=True, exist_ok=True)
-    hooks.write_text('{"version": 1, "hooks": true}\n')
+    hooks.write_text('{"version": 1, "hooks": true}\n', encoding="utf-8")
 
     class Rig:
         def __init__(self) -> None:
@@ -246,7 +246,7 @@ def test_a_monitor_page_is_one_row_per_line_sized_on_it(rig):
         assert row["items"] == [{"id": mid, "kind": "mail", "view": "header",
                                  "given": len(naming), "in_mail": None, "cut": True}]
         assert isinstance(row["ms"], int) and row["ms"] >= 0
-    raw = (log_dir() / _injectlog.FILE).read_text()
+    raw = (log_dir() / _injectlog.FILE).read_text(encoding="utf-8")
     assert "SECRET-SUBJECT" not in raw and "SENDER-NAME" not in raw and "beta@" not in raw
 
 
@@ -337,7 +337,7 @@ def test_a_hand_page_with_the_list_on_counts_the_list_lines_too(rig, monkeypatch
     [row] = of("inject")
     assert_sized(row, s)
     assert [it["id"] for it in row["items"]] == ["l1@example.invalid", "l2@example.invalid"]
-    raw = (log_dir() / _injectlog.FILE).read_text()
+    raw = (log_dir() / _injectlog.FILE).read_text(encoding="utf-8")
     assert "SECRET-SUBJECT" in s and "SECRET-SUBJECT" not in raw, "the list's subject is not logged"
 
 
@@ -393,7 +393,7 @@ def test_a_page_leaves_marks_in_its_own_format_and_no_life_line(rig):
         # MARK_LINE, as before: `<ts> <Message-ID> <mark> <seat> <sid> <reason>`.
         assert re.match(r"^\S+ fmt@example\.invalid seen \S+ sess-a pager wake ", line), line
         assert not re.search(r"\b(start|exit|error)\b", line), line
-    assert not (log_dir().parent.parent / "mail" / "marks").read_text().count('"event"')
+    assert not (log_dir().parent.parent / "mail" / "marks").read_text(encoding="utf-8").count('"event"')
 
 
 def test_exit_carries_the_cumulative_quiet_counter(rig):
@@ -446,12 +446,12 @@ def test_a_failed_confirm_mail_is_an_error_row_and_the_listener_listens(rig, mon
 def test_a_log_that_cannot_be_written_never_costs_the_page(rig):
     d = log_dir()
     d.parent.mkdir(parents=True, exist_ok=True)
-    d.write_text("a FILE where the log dir goes")
+    d.write_text("a FILE where the log dir goes", encoding="utf-8")
     rig.deliver("safe@example.invalid")
     result = listen("--timeout", "10")
     assert result.exit_code == EX_PAGE and result.exception is None, result.stderr
     assert "1 message" in result.stdout
-    assert d.read_text() == "a FILE where the log dir goes"
+    assert d.read_text(encoding="utf-8") == "a FILE where the log dir goes"
 
 
 # ── the empty-run counter: only the run §16.5 names ──────────────────────
@@ -509,7 +509,7 @@ def test_the_runs_ruled_to_write_nothing_never_touch_the_counter(rig, monkeypatc
         monkeypatch.setattr(_seat, "resolve", none)
     elif case == "hooks-off":
         (Path(os.environ["HOME"]) / _settings.RELATIVE).write_text(
-            '{"version": 1, "hooks": false}\n')
+            '{"version": 1, "hooks": false}\n', encoding="utf-8")
     for _ in range(3):
         r = batch(payload)
         assert r.exit_code == 0 and r.stdout == "", (case, r.stdout)
@@ -519,9 +519,9 @@ def test_the_runs_ruled_to_write_nothing_never_touch_the_counter(rig, monkeypatc
 
 def test_the_counter_is_fixed_width_and_survives_a_torn_read(rig):
     assert _injectlog.bump_quiet(SID, 3)
-    raw = quiet_file().read_text()
+    raw = quiet_file().read_text(encoding="utf-8")
     assert raw == f"{1:020d} {3:020d} {3:020d}\n"
-    quiet_file().write_text("garbage")
+    quiet_file().write_text("garbage", encoding="utf-8")
     assert _injectlog.read_quiet(SID) == {"quiet": 0, "quiet_ms_total": 0, "quiet_ms_max": 0}
     assert _injectlog.bump_quiet(SID, 4)
     assert _injectlog.read_quiet(SID)["quiet"] == 1
@@ -546,7 +546,7 @@ def test_concurrent_bumps_lose_no_count(rig, tmp_path):
     import subprocess
     import sys
     script = tmp_path / "bump.py"
-    script.write_text(WRITER)
+    script.write_text(WRITER, encoding="utf-8")
     env = dict(os.environ)
     env["PYTHONPATH"] = str(Path(_injectlog.__file__).resolve().parents[1])
     procs = [subprocess.Popen([sys.executable, str(script), SID, "80"], env=env) for _ in range(3)]
@@ -622,7 +622,7 @@ def test_a_reminder_hand_page_is_sized_with_its_reminder_line(rig, monkeypatch):
 def held_lock(name: str) -> int:
     """A lock on log file NAME through its own open file description: to
     `flock` that is another holder, as a stalled hook would be."""
-    import fcntl
+    import platform_support as fcntl   # flock on any host
 
     _injectlog._make(log_dir())
     fd = os.open(log_dir() / name, os.O_RDWR | os.O_CREAT, 0o600)
@@ -770,7 +770,7 @@ def test_a_hand_page_and_its_exit_share_one_budget(rig, monkeypatch):
     """The hand page's `inject` row (just before `ctx.exit`) and the
     `finally`'s `exit` row are ONE exit: one deadline, not one each. With
     `seq` held both are dropped, each said once, inside ONE budget."""
-    import fcntl
+    import platform_support as fcntl   # flock on any host
 
     monkeypatch.setenv(_injectlog.LOCK_SECONDS_VAR, "0.5")
     rig.box()

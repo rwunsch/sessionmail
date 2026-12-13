@@ -86,7 +86,7 @@ def _queue(s, tmp_path: Path, n: int, raw: str) -> str:
     links it. Returns its Message-ID."""
     mid = f"sm740-{n}@hq.session-mail"
     path = tmp_path / f"17918{n:05d}.M{n}P1.hq:2,"
-    path.write_text(raw.replace("<MID>", f"<{mid}>"))
+    path.write_text(raw.replace("<MID>", f"<{mid}>"), encoding="utf-8")
     os.link(path, _seat.queue_new(s, SESSION) / path.name)
     return mid
 
@@ -200,13 +200,13 @@ def test_sm740_a_carry_whose_scoop_never_reached_the_model_is_paged_or_named_on_
     # 2. a ride-along takes it; its output is lost on the way to the model.
     monkeypatch.setattr(_seat, "_ps_one", lambda pid: ({}, {}))
     transcript = tmp_path / "transcript.jsonl"
-    transcript.write_text(json.dumps({"type": "user", "message": {"content": "carry on"}}) + "\n")
+    transcript.write_text(json.dumps({"type": "user", "message": {"content": "carry on"}}) + "\n", encoding="utf-8")
     scoop = CliRunner().invoke(cli, ["hook", "batch"], input=json.dumps({
         "session_id": "sess-a", "transcript_path": str(transcript),
         "hook_event_name": "PostToolBatch", "tool_calls": []}))
     assert scoop.exit_code == 0 and "DECLINE" in scoop.stdout, scoop.output
     assert os.listdir(queued) == [], "the scoop did not take the reply"
-    assert mid not in transcript.read_text()            # never reached the model
+    assert mid not in transcript.read_text(encoding="utf-8")            # never reached the model
 
     # 3. the turn is over: idle, and the seat re-arms.
     rig.stopped()

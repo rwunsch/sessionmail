@@ -154,8 +154,8 @@ def keydir(tmp_path_factory) -> Path:
     for name in ("box", "stranger"):
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name,
                         "-f", str(d / name)], check=True)
-    pub = (d / "box.pub").read_text().split()
-    (d / "allowed_signers").write_text(f"{BOX} {pub[0]} {pub[1]}\n")
+    pub = (d / "box.pub").read_text(encoding="utf-8").split()
+    (d / "allowed_signers").write_text(f"{BOX} {pub[0]} {pub[1]}\n", encoding="utf-8")
     return d
 
 
@@ -196,13 +196,13 @@ class Mta:
     def calls(self) -> list[list[str]]:
         if not self.log.exists():
             return []
-        return [line.split("\x1f") for line in self.log.read_text().splitlines()]
+        return [line.split("\x1f") for line in self.log.read_text(encoding="utf-8").splitlines()]
 
 
 @pytest.fixture
 def mta(tmp_path) -> Mta:
     fake = tmp_path / "fake-sendmail"
-    fake.write_text(FAKE_SENDMAIL.format(python=sys.executable, ns=NS))
+    fake.write_text(FAKE_SENDMAIL.format(python=sys.executable, ns=NS), encoding="utf-8")
     fake.chmod(0o755)
     m = Mta(tmp_path)
     m.path = fake
@@ -273,7 +273,7 @@ def delivered(mailroot: Path) -> dict[str, Path]:
     """Every file in BOX's new/, by bare Message-ID."""
     out = {}
     for p in (mailroot / BOX / "new").iterdir():
-        for line in p.read_text().splitlines():
+        for line in p.read_text(encoding="utf-8").splitlines():
             if line.startswith("Message-ID: "):
                 out[line.split(" ", 1)[1].strip("<>")] = p
     return out
@@ -287,7 +287,7 @@ def snapshot(mailroot: Path) -> list[tuple[str, int]]:
 def receipts(mta: Mta) -> list[str]:
     """The ids the sender MINTED, in send order (epoch.pid.rand-stamped, so a
     typed or rebuilt id could never match), read from the delivered files."""
-    return [p.read_text().split("Message-ID: <", 1)[1].split(">", 1)[0]
+    return [p.read_text(encoding="utf-8").split("Message-ID: <", 1)[1].split(">", 1)[0]
             for p in sorted(Path(os.environ["SESSIONMAIL_ROOT"], "stores", BOX, "new").iterdir())]
 
 
@@ -335,8 +335,8 @@ def test_the_signer_is_the_box_key_never_the_running_session(env, keyed, mta, ke
     assert {c[0] for c in calls} == {str(keydir / "box.pub")}
     assert {c[1] for c in calls} == {"/fake/box-agent.sock"}
     stranger = _root.BoxKey(principal=BOX, allowed_signers=keydir / "stranger-signers")
-    pub = (keydir / "stranger.pub").read_text().split()
-    stranger.allowed_signers.write_text(f"{BOX} {pub[0]} {pub[1]}\n")
+    pub = (keydir / "stranger.pub").read_text(encoding="utf-8").split()
+    stranger.allowed_signers.write_text(f"{BOX} {pub[0]} {pub[1]}\n", encoding="utf-8")
     for path in delivered(mailroot).values():
         assert _root.ssh_verify(path, keyed)
         assert not _root.ssh_verify(path, stranger)
@@ -794,7 +794,7 @@ def _repo(tmp_path) -> Path:
          *PINNED]
     subprocess.run(["git", "-C", str(r), "init", "-q"], check=True)
     f = r / "PROJECT.md"
-    f.write_text("---\nname: alpha\nmail_grammar: scope  # a comment\n---\n\n# alpha\n")
+    f.write_text("---\nname: alpha\nmail_grammar: scope  # a comment\n---\n\n# alpha\n", encoding="utf-8")
     subprocess.run(["git", "-C", str(r), "add", "PROJECT.md"], check=True)
     subprocess.run([*g, "commit", "-q", "-m", "seed"], check=True)
     return f
@@ -808,15 +808,15 @@ def test_record_writes_the_minted_root_and_a_rerun_records_nothing(env, keyed, m
         monkeypatch.setenv(k, v)
     r = _init.init(BOX, env=env, labels=["ASKS"], record=f)
     assert r.recorded and len(r.recorded) >= 7
-    assert f'mail_root: "{r.root_id}"' in f.read_text()
-    assert "mail_grammar: scope  # a comment" in f.read_text()
+    assert f'mail_root: "{r.root_id}"' in f.read_text(encoding="utf-8")
+    assert "mail_grammar: scope  # a comment" in f.read_text(encoding="utf-8")
     again = _init.init(BOX, env=env, labels=["ASKS"], record=f)
     assert again.recorded is None and again.root_id == r.root_id
 
 
 def test_an_unfit_record_refuses_before_anything_is_sent(env, keyed, mta, tmp_path):
     f = tmp_path / "no-front-matter.md"
-    f.write_text("# just a heading\n")
+    f.write_text("# just a heading\n", encoding="utf-8")
     err = refused(_init.init, BOX, env=env, record=f)
     assert (err.code, err.kind, err.result) == (1, "record", None)
     assert mta.calls() == []
@@ -936,7 +936,7 @@ def test_the_reader_lists_what_init_minted(env, keyed, mta, mailroot, tmp_path):
     cfg = home / ".config" / "notmuch" / "sessionkit" / "config"     # the host's profile
     cfg.parent.mkdir(parents=True)
     cfg.write_text(f"[database]\npath={db}\nmail_root={mailroot}\n[new]\ntags=inbox;\n"
-                   f"[search]\nexclude_tags=\n[maildir]\nsynchronize_flags=false\n")
+                   f"[search]\nexclude_tags=\n[maildir]\nsynchronize_flags=false\n", encoding="utf-8")
     reader = {"HOME": str(home), "PATH": env["PATH"], "LANG": "en_US.UTF-8", "TERM": "dumb",
               "SESSIONMAIL_ROOT": str(mailroot.parent),
               "SESSIONMAIL_HOST": "example.invalid", "SESSIONMAIL_ORIGIN": "example.invalid",
@@ -1051,7 +1051,7 @@ def test_supersede_mints_a_new_tree_then_moves_the_pointer(env, keyed, mta, mail
     assert r.minted == ("[ROOT]", *DEFAULT) and r.existing == ()
     assert dict(r.labels) == dict(zip(DEFAULT, ids[1:]))
     # the new root: Supersedes: the old, NOT a reply to it, body names it
-    wire = delivered(mailroot)[r.root_id].read_text()
+    wire = delivered(mailroot)[r.root_id].read_text(encoding="utf-8")
     head, _, body = wire.partition("\n\n")
     assert f"\nSupersedes: <{r1.root_id}>" in head
     assert "\nIn-Reply-To:" not in head and "\nReferences:" not in head
@@ -1173,14 +1173,14 @@ def test_the_transition_supersedes_a_root_the_box_key_never_signed(
     old = "ivan-root@example.invalid"
     box.put(old, "[ROOT]", signer="stranger")
     box.put("eve-asks@example.invalid", "[ASKS]", in_reply_to=old, signer="stranger")
-    store.write_text(store.read_text().replace("name: alpha", f'name: alpha\nmail_root: "{old}"'))
+    store.write_text(store.read_text(encoding="utf-8").replace("name: alpha", f'name: alpha\nmail_root: "{old}"'), encoding="utf-8")
     subprocess.run(["git", "-C", str(store.parent), *PINNED, "commit", "-qam", "hint"], check=True)
     before = tree(mailroot)
     assert refused(_init.init, BOX, env=env, record=store).code == 3
     assert mta.calls() == []
     r = _init.init(BOX, env=env, supersede=True, record=store)
     assert r.superseded == old and r.minted == ("[ROOT]", *DEFAULT) and r.existing == ()
-    assert f"Supersedes: <{old}>" in delivered(mailroot)[r.root_id].read_text()
+    assert f"Supersedes: <{old}>" in delivered(mailroot)[r.root_id].read_text(encoding="utf-8")
     assert names(store) == r.root_id
     assert {k: v for k, v in tree(mailroot).items() if k in before} == before
     state = _root.read_root(BOX, env=env, record=store, key_source=_init.KEY_SOURCE)

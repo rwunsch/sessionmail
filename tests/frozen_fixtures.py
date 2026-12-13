@@ -159,12 +159,12 @@ class Script:
         folder = Path(config) / "projects" / project
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"{session or self.session}.jsonl"
-        path.write_text(self.text())
+        path.write_text(self.text(), encoding="utf-8")
         return path
 
     def append(self, path: Path, since: int) -> int:
         """Append ENTRIES[SINCE:] to PATH; return the new length."""
-        with open(path, "a") as fh:
+        with open(path, "a", encoding="utf-8") as fh:
             fh.writelines(json.dumps(e) + "\n" for e in self.entries[since:])
         return len(self.entries)
 
@@ -193,5 +193,5 @@ def watch(home: Path, data: dict | None = None, **env_extra: str):
     env = {"HOME": str(home), **env_extra}
     p = _settings.path(env)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({"frozen_watch": True} if data is None else data))
+    p.write_text(json.dumps({"frozen_watch": True} if data is None else data), encoding="utf-8")
     return _settings.frozen(env)

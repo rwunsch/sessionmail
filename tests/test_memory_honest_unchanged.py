@@ -287,11 +287,11 @@ def honest(tmp_path_factory, new_banner):
             # `sig OK` became the UNPINNED badge, the only other byte allowed to move.
             # SM-878: and the DEFAULT boot command names the interpreter (golden_878).
             "golden": {c: R.fenced(v) for c, v in
-                       golden_878(golden_now(json.loads(GOLDEN.read_text()), new_banner)).items()}}
+                       golden_878(golden_now(json.loads(GOLDEN.read_text(encoding="utf-8")), new_banner)).items()}}
 
 
 def test_the_set_is_the_44():
-    golden = json.loads(GOLDEN.read_text())
+    golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
     assert len(golden) == 44
     assert sum(c.startswith("v2-") for c in golden) == 26
     assert sum(c.startswith("v1-") for c in golden) == 18
@@ -313,7 +313,7 @@ def test_the_banner_is_the_only_run_list_change(new_banner):
     """SM-853: a golden run_list holds the old one-line banner at most once; today's
     banner starts with that same headline and adds lines under it; and swapping it is the
     whole of what golden_now does."""
-    golden = json.loads(GOLDEN.read_text())
+    golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
     assert new_banner.startswith(OLD_BANNER), new_banner
     assert new_banner.count("\n") > 1, "the banner grew lines under its headline"
     assert all(ln.startswith("# ") for ln in new_banner.splitlines()), new_banner
@@ -332,7 +332,7 @@ def test_the_banner_is_the_only_run_list_change(new_banner):
 def test_the_interpreter_is_the_only_default_change():
     """SM-878: golden_878 moves exactly the DEFAULT run_lists, each by the one masked word
     in front of the boot command, and undoing that word gives the golden back."""
-    golden = json.loads(GOLDEN.read_text())
+    golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
     now = golden_878(golden)
     defaults = {c for c, v in golden.items() if DEFAULT_BOOT in v["run_list"]["out"]}
     assert len(defaults) == 6, sorted(defaults)
@@ -342,7 +342,7 @@ def test_the_interpreter_is_the_only_default_change():
         assert now[case]["run_list"]["out"].replace(f"{PYTHON_MASK} ", "") == want["run_list"]["out"]
 
 
-CASES = sorted(json.loads(GOLDEN.read_text())) if GOLDEN.exists() else []
+CASES = sorted(json.loads(GOLDEN.read_text(encoding="utf-8"))) if GOLDEN.exists() else []
 PYTHONS = R.pythons()
 #: A row that only runs the READERS takes one interpreter (sm827_rig.reader_pythons): the
 #: readers run on the package's Python since SM-878; a reader on 3.9 is refused by design
@@ -408,5 +408,5 @@ if __name__ == "__main__":
     pkg = Path(sys.argv[2]).resolve()
     assert (pkg / "mhs" / "mhs-thread").exists(), f"{pkg} is not a sessionmail package dir"
     GOLDEN.parent.mkdir(parents=True, exist_ok=True)
-    GOLDEN.write_text(json.dumps(record(pkg), indent=1, ensure_ascii=False, sort_keys=True) + "\n")
+    GOLDEN.write_text(json.dumps(record(pkg), indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
     print(f"wrote {GOLDEN}")

@@ -22,6 +22,7 @@ sessionmail home under tmp_path, conftest's sandbox HOME).
 
 from __future__ import annotations
 
+from platform_support import MODES_NOT_ENFORCED
 import json
 import os
 import subprocess
@@ -208,10 +209,10 @@ def test_a_file_that_exists_and_cannot_be_read_raises_oserror(tmp_path, reader):
     as_dir.mkdir()
     with pytest.raises(OSError):
         reader(as_dir)
-    if os.geteuid() == 0:
+    if MODES_NOT_ENFORCED:
         pytest.skip("root reads a mode-000 file")
     locked = tmp_path / "locked"
-    locked.write_text(SIX + "\n")
+    locked.write_text(SIX + "\n", encoding="utf-8")
     locked.chmod(0)
     try:
         with pytest.raises(OSError):
@@ -279,7 +280,7 @@ def test_a_bad_byte_no_longer_raises_out_of_message_list_unread(tmp_path, monkey
         (mail / sid / d).mkdir(parents=True)
     (mail / sid / "new" / "1923171201.M1P1.test").write_text(
         "From: beta@example.invalid\nTo: alpha@example.invalid\nSubject: hello\n"
-        "Message-ID: <bad1@x.invalid>\n\nbody\n")
+        "Message-ID: <bad1@x.invalid>\n\nbody\n", encoding="utf-8")
     monkeypatch.setenv("SESSIONMAIL_ROOT", str(mail.parent))
     monkeypatch.setenv("SESSIONMAIL_HOME", str(tmp_path / "sessionmail"))
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", sid)

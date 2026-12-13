@@ -396,7 +396,7 @@ def test_14_the_trap_can_fail():
     (path, size, mtime and inode stay), so mode and ctime must be in it."""
     root = make_mail()
     write_marks(root, six())
-    (root / ".gitignore").write_text("*\n")
+    (root / ".gitignore").write_text("*\n", encoding="utf-8")
     before = snapshot(*trees())
     _seat.make_root(root)
     after = snapshot(*trees())
@@ -455,7 +455,8 @@ def test_17_an_old_root_linked_elsewhere_is_2_nothing_read_through_it(locked_awa
 def _hold_lock(path: Path) -> subprocess.Popen:
     child = subprocess.Popen(
         [sys.executable, "-c",
-         ("import fcntl, os, sys\n"
+         ("from sessionplatform import locks as fcntl\n"
+          "import os, sys\n"
           f"fd = os.open({str(path)!r}, os.O_RDONLY)\n"
           "fcntl.flock(fd, fcntl.LOCK_EX)\n"
           "print('locked', flush=True)\n"
@@ -628,7 +629,7 @@ def test_m1_no_sessiontools_is_2(monkeypatch):
 def test_m2_an_old_root_that_is_a_regular_file_is_2():
     old = old_root()
     old.parent.mkdir(parents=True)
-    old.write_text("not a dir\n")
+    old.write_text("not a dir\n", encoding="utf-8")
     write_marks(make_mail(), six())
     err = unmeasured(receipt(ID, "--session", S))
     assert f"not moved; at {old}" in err and "not a directory" in err

@@ -617,7 +617,7 @@ def test_a_planted_test_line_is_caught_through_the_archive(tmp_path):
             "tests/fixtures/sig_v2/x.eml")
     for rel in rels:
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
-        (repo / rel).write_text(planted)
+        (repo / rel).write_text(planted, encoding="utf-8")
     shutil.copy(ROOT / ".gitattributes", repo / ".gitattributes")
     cfg = ["-c", "user.name=t", "-c", "user.email=t@example.invalid",
            "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
@@ -748,7 +748,7 @@ def test_a_planted_marker_is_caught_through_the_archive(tmp_path):
     for rel in ("docs/planted.md", "tests/fixtures/x.md", ".gitready",
                 "docs/architecture/x.html", "src/x.py"):
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
-        (repo / rel).write_text(planted)
+        (repo / rel).write_text(planted, encoding="utf-8")
     shutil.copy(ROOT / ".gitattributes", repo / ".gitattributes")
     cfg = ["-c", "user.name=t", "-c", "user.email=t@example.invalid",
            "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
@@ -775,7 +775,7 @@ def test_a_planted_source_line_is_caught_through_the_archive(tmp_path):
                 ".github/CODEOWNERS", "src/x.md", "tests/x.py",
                 "src/sessionmail/postfix/vmailbox-gen"):
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
-        (repo / rel).write_text(planted)
+        (repo / rel).write_text(planted, encoding="utf-8")
     shutil.copy(ROOT / ".gitattributes", repo / ".gitattributes")
     cfg = ["-c", "user.name=t", "-c", "user.email=t@example.invalid",
            "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
@@ -796,5 +796,5 @@ def test_a_planted_source_line_is_caught_through_the_archive(tmp_path):
 
 def test_this_file_never_matches_itself():
     """The guard will widen to tests/: it must not then hit its own source."""
-    hits, _used = scan({"tests/x.md": Path(__file__).read_text()}, [], set())
+    hits, _used = scan({"tests/x.md": Path(__file__).read_text(encoding="utf-8")}, [], set())
     assert not hits, hits

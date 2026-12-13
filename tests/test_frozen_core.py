@@ -516,11 +516,11 @@ def test_tail_carries_a_partial_line_over(tmp_path):
     tail = Tail(path)
     tail.read()
     line = json.dumps(Script().assistant(5, "toolu_1").entries[0]) + "\n"
-    with open(path, "a") as fh:
+    with open(path, "a", encoding="utf-8") as fh:
         fh.write(line[:20])                        # half-written by Claude Code
     state = tail.read()
     assert state.open_tools == set() and state.bad == 0
-    with open(path, "a") as fh:
+    with open(path, "a", encoding="utf-8") as fh:
         fh.write(line[20:])
     state = tail.read()
     assert state.open_tools == {"toolu_1"} and state.bad == 0
@@ -531,7 +531,7 @@ def test_tail_resets_on_a_shorter_file(tmp_path):
     path = s.write(tmp_path)
     tail = Tail(path)
     assert tail.read().open_tools == {"toolu_1"}
-    path.write_text(Script().prompt(100).text())   # truncated and rewritten
+    path.write_text(Script().prompt(100).text(), encoding="utf-8")   # truncated and rewritten
     state = tail.read()
     assert tail.resets == 1
     assert (state.open_tools, state.clock, state.entries) == (set(), epoch(100), 1)
@@ -544,7 +544,7 @@ def test_tail_resets_on_a_new_inode(tmp_path):
     tail.read()
     bigger = Script().prompt(100).api_request(101).api_request(102).api_request(103)
     new = tmp_path / "new.jsonl"
-    new.write_text(bigger.text() + s.text())      # longer than the old offset
+    new.write_text(bigger.text() + s.text(), encoding="utf-8")      # longer than the old offset
     os.replace(new, path)
     state = tail.read()
     assert tail.resets == 1
@@ -554,10 +554,10 @@ def test_tail_resets_on_a_new_inode(tmp_path):
 def test_tail_matches_a_whole_fold(tmp_path):
     s = _paged_frozen_turn().assistant(800, "toolu_a", "toolu_b").tool_result(801, "toolu_a")
     path = tmp_path / "t.jsonl"
-    path.write_text("")
+    path.write_text("", encoding="utf-8")
     tail = Tail(path)
     for i in range(len(s.entries)):
-        with open(path, "a") as fh:
+        with open(path, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(s.entries[i]) + "\n")
         tail.read()
     whole = fold(s.entries)

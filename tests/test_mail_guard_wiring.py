@@ -46,7 +46,7 @@ def run_shim(shim: Path, command: str, env: dict | None = None):
 def test_hooks_json_registers_the_guard_on_bash_through_the_shim():
     """Bash, and (SM-815) the message and pager servers' MCP tools, and
     (SM-837) `memory_init`: the same shim, so one guard judges both doors."""
-    spec = json.loads((ROOT / "hooks/hooks.json").read_text())
+    spec = json.loads((ROOT / "hooks/hooks.json").read_text(encoding="utf-8"))
     groups = spec["hooks"]["PreToolUse"]
     assert [g.get("matcher") for g in groups] == [
         "Bash", "mcp__plugin_sessionmail_(message|pager)__.*"
@@ -61,7 +61,7 @@ def test_hooks_json_registers_the_guard_on_bash_through_the_shim():
 def test_the_shim_is_executable_and_never_execs():
     assert SHIM.stat().st_mode & stat.S_IXUSR
     assert (ROOT / "hooks/mail-guard/hook.py").stat().st_mode & stat.S_IXUSR
-    body = SHIM.read_text()
+    body = SHIM.read_text(encoding="utf-8")
     assert "|| exit 0" in body
     assert "exec " not in body.replace("# No `exec`", ""), "exec would skip the `|| exit 0`"
 
@@ -96,7 +96,7 @@ def test_a_broken_guard_allows(tmp_path, hook_py):
     shim = hooks / "mail-guard-hook"
     shutil.copy2(SHIM, shim)
     if hook_py is not None:
-        (hooks / "mail-guard" / "hook.py").write_text(hook_py)
+        (hooks / "mail-guard" / "hook.py").write_text(hook_py, encoding="utf-8")
     proc = run_shim(shim, LAMP_1)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
     assert proc.stdout == ""
@@ -119,8 +119,8 @@ def test_sm450_mail_guard_does_not_read_the_settings_file():
     pager hooks OFF in the settings file, a damaged send is still denied."""
     settings = Path(os.environ["HOME"]) / _settings.RELATIVE
     settings.parent.mkdir(parents=True, exist_ok=True)
-    settings.write_text('{"version": 1, "hooks": false}\n')
+    settings.write_text('{"version": 1, "hooks": false}\n', encoding="utf-8")
     proc = run_shim(SHIM, LAMP_1)
     assert proc.returncode == 0, proc.stderr
     assert json.loads(proc.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
-    assert "settings.json" not in (ROOT / "hooks/mail-guard/hook.py").read_text()
+    assert "settings.json" not in (ROOT / "hooks/mail-guard/hook.py").read_text(encoding="utf-8")

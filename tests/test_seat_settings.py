@@ -28,7 +28,7 @@ def home() -> Path:
 
 def write(p: Path, data) -> Path:
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(data if isinstance(data, str) else json.dumps(data))
+    p.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
     return p
 
 
@@ -128,7 +128,7 @@ def test_set_entry_adds_removes_and_never_writes_an_empty_map(tmp_path):
     assert not d.exists(), "nothing to remove makes no dir"
     assert _layer.set_entry(d, "subscriptions", "x", True) is True
     assert _layer.set_entry(d, "subscriptions", "x", True) is False
-    assert json.loads((d / "mail.json").read_text()) == {"subscriptions": {"x": True}}
+    assert json.loads((d / "mail.json").read_text(encoding="utf-8")) == {"subscriptions": {"x": True}}
     assert _layer.set_entry(d, "subscriptions", "x", None) is True
     assert not (d / "mail.json").exists()
     assert [p.name for p in d.iterdir() if not p.name.startswith(".")] == []
@@ -138,7 +138,7 @@ def test_set_entry_keeps_what_it_does_not_touch(tmp_path):
     d = tmp_path / "settings"
     write(d / "mail.json", {"$schema": "s", "rules": {"10": "ride from:x"}})
     _layer.set_entry(d, "subscriptions", "work/demo", True)
-    assert json.loads((d / "mail.json").read_text()) == {
+    assert json.loads((d / "mail.json").read_text(encoding="utf-8")) == {
         "$schema": "s", "rules": {"10": "ride from:x"},
         "subscriptions": {"work/demo": True}}
 
@@ -148,21 +148,21 @@ def test_set_entry_refuses_a_section_that_is_not_a_map(tmp_path):
     write(d / "mail.json", {"subscriptions": ["x"]})
     with pytest.raises(_layer.LayerError, match="not a map"):
         _layer.set_entry(d, "subscriptions", "y", True)
-    assert json.loads((d / "mail.json").read_text()) == {"subscriptions": ["x"]}
+    assert json.loads((d / "mail.json").read_text(encoding="utf-8")) == {"subscriptions": ["x"]}
 
 
 def test_true_and_one_are_different_values(tmp_path):
     d = tmp_path / "settings"
     write(d / "mail.json", {"subscriptions": {"x": 1}})
     assert _layer.set_entry(d, "subscriptions", "x", True) is True
-    assert json.loads((d / "mail.json").read_text()) == {"subscriptions": {"x": True}}
+    assert json.loads((d / "mail.json").read_text(encoding="utf-8")) == {"subscriptions": {"x": True}}
 
 
 def test_the_log_is_one_json_line_per_change(tmp_path):
     _layer.log(tmp_path, "subscriptions.x", True, by="ivan", argv="message subscription add x",
                why="  for\nthe  test ")
     _layer.log(tmp_path, "subscriptions.x", None, by="ivan", argv="message subscription remove x")
-    a, b = [json.loads(line) for line in (tmp_path / "log/settings.jsonl").read_text().splitlines()]
+    a, b = [json.loads(line) for line in (tmp_path / "log/settings.jsonl").read_text(encoding="utf-8").splitlines()]
     assert (a["key"], a["value"], a["why"]) == ("subscriptions.x", True, "for the test")
     assert b["value"] is None and "why" not in b
 

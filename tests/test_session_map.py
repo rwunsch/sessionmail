@@ -42,7 +42,7 @@ def old(sid: str, name: str, body: str = NOTE) -> Path:
     """A file in SID's OLD folder, as a session before 3.3b wrote it."""
     p = smhome() / "sessions" / sid / ("address" if name == "address" else f"subscriptions/{name}")
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(body)
+    p.write_text(body, encoding="utf-8")
     return p
 
 
@@ -85,9 +85,9 @@ def test_a_session_that_is_not_live_is_never_read():
 def test_the_layer_wins_over_a_file_and_the_file_is_left_and_named():
     session_declare(LIVE, "a+kept")
     p = session_map_path(LIVE)
-    data = json.loads(p.read_text())
+    data = json.loads(p.read_text(encoding="utf-8"))
     data["subscriptions"] = {"atomnote": False}
-    p.write_text(json.dumps(data))
+    p.write_text(json.dumps(data), encoding="utf-8")
     f = old(LIVE, "atomnote")
     g = old(LIVE, "address", "a+other\n")
     r = _migrate.migrate(live={LIVE})
@@ -134,7 +134,7 @@ def test_the_reader_routes_the_map_and_names_an_old_box_file_as_not_converted():
 def test_an_old_address_file_writes_no_row_and_is_counted(generator, tmp_path):
     home = tmp_path / "sessionmail"
     (home / "sessions" / "s1").mkdir(parents=True)
-    (home / "sessions" / "s1" / "address").write_text("sessionmail+sm-1.foreman\n")
+    (home / "sessions" / "s1" / "address").write_text("sessionmail+sm-1.foreman\n", encoding="utf-8")
     done = _valias(generator, tmp_path, [{"session_id": "s1", "agent": "foreman"}], {}, ["s1"])
     assert done.returncode == 0, done.stderr
     assert "sessionmail+sm-1.foreman@" not in done.stdout
@@ -155,7 +155,7 @@ def test_the_layer_address_is_trimmed_folded_and_routed(generator, tmp_path):
 def test_a_layer_that_cannot_be_read_writes_no_row_and_is_named(generator, tmp_path):
     p = session_map_path("s1", tmp_path / "home")
     p.parent.mkdir(parents=True)
-    p.write_text('{"address": "a+b",')                     # torn
+    p.write_text('{"address": "a+b",', encoding="utf-8")                     # torn
     done = _valias(generator, tmp_path, [{"session_id": "s1", "agent": "foreman"}], {}, ["s1"])
     assert done.returncode == 0, done.stderr
     assert "a+b@" not in done.stdout
@@ -178,7 +178,7 @@ def test_a_dead_sessions_layer_is_never_read(generator, tmp_path):
 def test_the_listen_converts_its_own_sessions_old_files_and_routes_them(fresh):
     f = fresh.session_file(NEW, "atomnote")
     f.parent.mkdir(parents=True)
-    f.write_text(NOTE)
+    f.write_text(NOTE, encoding="utf-8")
     result = listen()
     assert result.exit_code == 124, result.output
     assert fresh.subscribed(NEW) == ["atomnote"]

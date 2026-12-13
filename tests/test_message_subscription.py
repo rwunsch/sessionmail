@@ -11,6 +11,7 @@ generator at a path that does not exist unless a test says otherwise
 (`test_a_test_without_a_generator_cannot_reach_the_live_one`)."""
 from __future__ import annotations
 
+from platform_support import MODES_NOT_ENFORCED
 import json
 import os
 import shutil
@@ -62,7 +63,7 @@ def make_live(tmp_path, sid: str, agent: str) -> None:
     sidecars.mkdir(exist_ok=True)
     pid = 40000 + len(list(sidecars.glob("*.json")))
     (sidecars / f"{pid}.json").write_text(json.dumps(
-        {"pid": pid, "sessionId": sid, "agent": agent, "procStart": STARTED}))
+        {"pid": pid, "sessionId": sid, "agent": agent, "procStart": STARTED}), encoding="utf-8")
     with table.open("a") as fh:
         fh.write(f"{pid} {STARTED}\n")
 
@@ -91,10 +92,10 @@ class Fleet:
 
     @property
     def valias(self) -> str:
-        return (self.maps / "valias").read_text()
+        return (self.maps / "valias").read_text(encoding="utf-8")
 
     def runs(self) -> int:
-        return len(self.log.read_text().splitlines()) if self.log.exists() else 0
+        return len(self.log.read_text(encoding="utf-8").splitlines()) if self.log.exists() else 0
 
     def session_file(self, sid: str, stored: str) -> Path:
         """A session's OLD box file (before 3.3b): routes nothing now."""
@@ -141,7 +142,7 @@ def fleet(tmp_path, monkeypatch) -> Fleet:
         _maildir(f.agents / flat)
     store = f.agents / "st"
     store.mkdir()
-    (store / _boxes.STORE_MARKER).write_text("")
+    (store / _boxes.STORE_MARKER).write_text("", encoding="utf-8")
     _maildir(store / "atomnote")
     _maildir(store / "voicemode")
     _maildir(f.agents / "loose" / "pr")         # a project-shaped dir, no store marker
@@ -158,7 +159,7 @@ def fleet(tmp_path, monkeypatch) -> Fleet:
     write_fake(bin_dir / "postconf", FAKE_POSTCONF)
     write_fake(bin_dir / "postmap", FAKE_POSTMAP)
     for name, text in (("ps", FAKE_PS), ("vmailbox-gen-wrapped", WRAPPED_GEN)):
-        (bin_dir / name).write_text(text)
+        (bin_dir / name).write_text(text, encoding="utf-8")
         (bin_dir / name).chmod(0o755)
     for sid, agent in ((SID, "worker"), (IVAN_SID, "ivan"), (JUDY_SID, "judy"), (OTHER, "eve")):
         make_live(tmp_path, sid, agent)
@@ -214,7 +215,7 @@ def test_add_defaults_to_the_session_rebuilds_and_prints_the_row(fleet):
     assert fleet.session_log(SID)[-1]["argv"] == "message subscription add atomnote"
     assert str(fleet.session_live(SID)) in done.output                # the verbs' file (3.4)
     assert fleet.runs() == 1
-    assert "--valias-only" in fleet.log.read_text()
+    assert "--valias-only" in fleet.log.read_text(encoding="utf-8")
     assert rows(fleet.valias)[f"atomnote@{HOST}"] == f"atomnote@{HOST}, {SID}@{HOST}"
     assert f"row: atomnote@{HOST} -> atomnote@{HOST}, {SID}@{HOST}" in done.output
     assert fleet.files() == [f"sessions/{SID}#atomnote"]
@@ -245,12 +246,12 @@ def test_adding_it_twice_changes_nothing_and_does_not_rebuild(fleet):
     """Scenario "Adding it twice"."""
     assert sub("add", "atomnote").exit_code == 0
     path = fleet.session_live(SID)
-    before = path.read_text()
+    before = path.read_text(encoding="utf-8")
     done = sub("add", "atomnote")
     assert done.exit_code == 0, done.output
     assert "already subscribed" in done.output
     assert fleet.runs() == 1
-    assert path.read_text() == before
+    assert path.read_text(encoding="utf-8") == before
     assert len(fleet.session_log(SID)) == 1
 
 
@@ -268,14 +269,14 @@ def test_a_saved_query_or_unreadable_file_is_not_already_subscribed(fleet, monke
     if body is None:
         old.mkdir()                               # a name add cannot read as a file
     else:
-        old.write_text(body)
+        old.write_text(body, encoding="utf-8")
     done = sub("add", "atomnote", "--seat")
     assert done.exit_code == EX_REFUSED, done.output
     assert "already subscribed" not in done.output
     assert str(old) in done.stderr
     assert fleet.runs() == 0
     if body is not None:
-        assert old.read_text() == body
+        assert old.read_text(encoding="utf-8") == body
     assert f"atomnote@{HOST}" not in rows(fleet.valias)
 
 
@@ -284,11 +285,11 @@ def _shape(path: Path, shape: str, outside: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     real, query = outside / "real", outside / "query"
     if shape == "file":
-        path.write_text("# a subscription\n")
+        path.write_text("# a subscription\n", encoding="utf-8")
     elif shape == "empty":
-        path.write_text("")
+        path.write_text("", encoding="utf-8")
     elif shape == "query":
-        path.write_text("query: to:atomnote and date:1d..\n")
+        path.write_text("query: to:atomnote and date:1d..\n", encoding="utf-8")
     elif shape == "folder":
         path.mkdir()
     elif shape == "fifo":
@@ -300,7 +301,7 @@ def _shape(path: Path, shape: str, outside: Path) -> None:
     elif shape == "link-to-query":
         path.symlink_to(query)
     elif shape == "unreadable":
-        path.write_text("# a subscription\n")
+        path.write_text("# a subscription\n", encoding="utf-8")
         path.chmod(0)
     else:
         raise AssertionError(shape)
@@ -317,12 +318,12 @@ def test_add_counts_as_there_exactly_what_the_generator_routes(fleet, tmp_path):
     so add must call it subscribed, not refuse it as "not a subscription";
     a query, a folder, a fifo, a dangling or unreadable name is skipped, so
     add must refuse (8db3b2d refused the routed link: SM-374 do-006 rework)."""
-    if os.geteuid() == 0:
+    if MODES_NOT_ENFORCED:
         pytest.skip("root reads a mode-0 file")
     outside = tmp_path / "outside"
     outside.mkdir()
-    (outside / "real").write_text("# a subscription, kept elsewhere\n")
-    (outside / "query").write_text("query: to:atomnote\n")
+    (outside / "real").write_text("# a subscription, kept elsewhere\n", encoding="utf-8")
+    (outside / "query").write_text("query: to:atomnote\n", encoding="utf-8")
     paths = []
     for i, shape in enumerate(SHAPES):
         f = fleet.seat_file(f"z{i:02d}", "atomnote")
@@ -353,7 +354,7 @@ def test_a_link_to_a_subscription_is_already_subscribed(fleet, monkeypatch, tmp_
     leaves the link alone and does not rebuild."""
     as_seat(monkeypatch, "ivan", IVAN_SID)
     real = tmp_path / "kept-elsewhere"
-    real.write_text("# a subscription\n")
+    real.write_text("# a subscription\n", encoding="utf-8")
     link = fleet.seat_file("ivan", "atomnote")
     link.parent.mkdir(parents=True)
     link.symlink_to(real)
@@ -519,7 +520,7 @@ def test_remove_never_touches_an_old_saved_query(fleet, monkeypatch):
     as_seat(monkeypatch, "ivan", IVAN_SID)
     old = fleet.seat_file("ivan", "seat")
     old.parent.mkdir(parents=True)
-    old.write_text("query: to:$SEAT\n")
+    old.write_text("query: to:$SEAT\n", encoding="utf-8")
     done = sub("remove", "seat", "--seat")
     assert done.exit_code == EX_REFUSED
     assert "saved query" in done.stderr
@@ -568,15 +569,15 @@ def test_add_into_a_file_squatting_the_folder_is_refused_cleanly(fleet):
     exits 2, rather than dying with a traceback (do-011 review, observation
     2; the folder is the layer's since 3.3b)."""
     squat = fleet.session_map(SID).parent
-    squat.write_text("not a folder")
+    squat.write_text("not a folder", encoding="utf-8")
     done = sub("add", "atomnote")
     _refused_cleanly(done, "atomnote", "NOT written", str(squat), "File exists")
-    assert squat.read_text() == "not a folder"
+    assert squat.read_text(encoding="utf-8") == "not a folder"
     assert fleet.runs() == 0
 
 
 def test_add_into_a_read_only_home_is_refused_cleanly(fleet):
-    if os.geteuid() == 0:
+    if MODES_NOT_ENFORCED:
         pytest.skip("root writes into a mode-0500 folder")
     folder = session_dir(SID, fleet.userhome)       # the layer's parent (3.3b)
     folder.chmod(0o500)
@@ -592,7 +593,7 @@ def test_add_into_a_read_only_home_is_refused_cleanly(fleet):
 def test_remove_from_a_read_only_folder_is_refused_cleanly(fleet):
     """remove shares the verb: an unlink the home refuses is named the same
     way, and the file and the map stay as they were."""
-    if os.geteuid() == 0:
+    if MODES_NOT_ENFORCED:
         pytest.skip("root unlinks from a mode-0500 folder")
     assert sub("add", "atomnote").exit_code == 0
     path = fleet.session_live(SID)                       # mail.d/, the verbs' (3.4)
@@ -663,11 +664,11 @@ def test_add_refuses_exactly_what_the_generator_refuses(fleet, monkeypatch):
     # "more than one '/'" rule can refuse it: resolution alone would not.
     deep = fleet.agents / "st" / "deep"
     _maildir(deep / "x")
-    (deep / _boxes.STORE_MARKER).write_text("")
+    (deep / _boxes.STORE_MARKER).write_text("", encoding="utf-8")
     for i, box in enumerate(PARITY):
         f = fleet.seat_file(f"z{i:02d}", _subscription.file_name(box))
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text("# parity\n")
+        f.write_text("# parity\n", encoding="utf-8")
     done = subprocess.run([os.environ["REAL_GEN"], "--print-valias", "--host", HOST,
                            "--root", str(fleet.agents.parent)],
                           capture_output=True, text=True, check=False)
@@ -710,14 +711,14 @@ def seat_map(seat: str) -> Path:
 
 def seat_log(seat: str) -> list[dict]:
     p = Path(os.environ["HOME"]) / ".session" / "seats" / seat / "log" / "settings.jsonl"
-    return [json.loads(line) for line in p.read_text().splitlines()] if p.exists() else []
+    return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines()] if p.exists() else []
 
 
 def test_a_seat_subscription_is_a_key_in_the_seats_map_and_the_row_follows(fleet, monkeypatch):
     as_seat(monkeypatch, "ivan", IVAN_SID)
     done = sub("add", "atomnote", "--for", "voicemode+super", "--seat")
     assert done.exit_code == 0, done.output
-    assert json.loads(seat_map("voicemode+super").read_text()) == {"subscriptions": {"atomnote": True}}
+    assert json.loads(seat_map("voicemode+super").read_text(encoding="utf-8")) == {"subscriptions": {"atomnote": True}}
     assert not fleet.seat_file("voicemode+super", "atomnote").exists(), "never the old folder"
     assert rows(fleet.valias)[f"atomnote@{HOST}"] == f"atomnote@{HOST}, voicemode+super@{HOST}"
     [rec] = seat_log("voicemode+super")
@@ -753,9 +754,9 @@ def test_removing_one_box_keeps_the_rest_of_the_seats_file(fleet, monkeypatch):
     as_seat(monkeypatch, "ivan", IVAN_SID)
     p = seat_map("voicemode+super")
     p.parent.mkdir(parents=True)
-    p.write_text(json.dumps({"rules": {"10": "ride from:x"}, "subscriptions": {"atomnote": True}}))
+    p.write_text(json.dumps({"rules": {"10": "ride from:x"}, "subscriptions": {"atomnote": True}}), encoding="utf-8")
     assert sub("remove", "atomnote", "--for", "voicemode+super", "--seat").exit_code == 0
-    assert json.loads(p.read_text()) == {"rules": {"10": "ride from:x"}}
+    assert json.loads(p.read_text(encoding="utf-8")) == {"rules": {"10": "ride from:x"}}
 
 
 def test_an_agents_bare_name_keeps_its_old_folder(fleet, monkeypatch):
@@ -771,7 +772,7 @@ def test_a_box_set_by_a_file_these_verbs_do_not_write_is_refused(fleet, monkeypa
     as_seat(monkeypatch, "ivan", IVAN_SID)
     d = seat_map("voicemode+super").parent / "mail.d"
     d.mkdir(parents=True)
-    (d / "90-judy.json").write_text(json.dumps({"subscriptions": {"atomnote": False}}))
+    (d / "90-judy.json").write_text(json.dumps({"subscriptions": {"atomnote": False}}), encoding="utf-8")
     done = sub("add", "atomnote", "--for", "voicemode+super", "--seat")
     assert done.exit_code == 2
     assert "90-judy.json" in done.output and "nothing written" in done.output
@@ -783,10 +784,10 @@ def test_a_seat_map_that_is_not_json_is_refused_and_left_alone(fleet, monkeypatc
     as_seat(monkeypatch, "ivan", IVAN_SID)
     p = seat_map("voicemode+super")
     p.parent.mkdir(parents=True)
-    p.write_text("{ not json")
+    p.write_text("{ not json", encoding="utf-8")
     done = sub("add", "atomnote", "--for", "voicemode+super", "--seat")
     assert done.exit_code == 2 and "not JSON" in done.output
-    assert p.read_text() == "{ not json"
+    assert p.read_text(encoding="utf-8") == "{ not json"
 
 
 def test_a_seat_box_file_left_in_the_old_folder_routes_nothing(fleet, monkeypatch):
@@ -795,7 +796,7 @@ def test_a_seat_box_file_left_in_the_old_folder_routes_nothing(fleet, monkeypatc
     names `pager settings migrate`."""
     f = fleet.seat_file("voicemode+super", "atomnote")
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text("# added by hand\n")
+    f.write_text("# added by hand\n", encoding="utf-8")
     assert _seat.regen_maps(fleet.agents).startswith("generator ran")
     assert f"atomnote@{HOST}" not in rows(fleet.valias)
 

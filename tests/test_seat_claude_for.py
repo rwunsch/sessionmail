@@ -46,7 +46,7 @@ def _sidecar(pid: int, session: str = SESSION, proc_start: str = PROC_START) -> 
     path.write_text(json.dumps({
         "pid": pid, "sessionId": session, "status": "idle",
         "updatedAt": 1_923_482_096_000, "procStart": proc_start,
-    }))
+    }), encoding="utf-8")
     return path
 
 

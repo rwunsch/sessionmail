@@ -190,7 +190,7 @@ def test_a_stale_cursor_tmp_from_a_crash_does_not_wedge_the_cursor(tmp_path):
     target = _pull_imap.parse("imaps://alpha@testhost/INBOX")
     path = _pull_imap.cursor_path(target, tmp_path)
     path.parent.mkdir(parents=True)
-    path.with_name(f"{path.name}.{os.getpid()}.tmp").write_text("junk")
+    path.with_name(f"{path.name}.{os.getpid()}.tmp").write_text("junk", encoding="utf-8")
     _pull_imap.write_cursor(path, 7, 42)
     assert _pull_imap.read_cursor(path) == (7, 42)
     assert mode(path) == 0o600
@@ -255,7 +255,7 @@ def test_make_private_dirs_leaves_a_dir_a_racing_maker_made(tmp_path, monkeypatc
 
 
 def test_make_private_dirs_refuses_a_file_in_the_way(tmp_path):
-    (tmp_path / "f").write_text("")
+    (tmp_path / "f").write_text("", encoding="utf-8")
     with pytest.raises(NotADirectoryError):
         _maildir.make_private_dirs(tmp_path / "f")
 

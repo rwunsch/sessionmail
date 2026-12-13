@@ -208,7 +208,7 @@ def test_f2_the_hook_timeouts_are_unchanged():
     """F2 is in the hook, not the plugin's settings: hooks/hooks.json keeps
     its 5-second timeouts (a design call the slice did not make)."""
     from pathlib import Path
-    hooks = json.loads((Path(__file__).parents[1] / "hooks" / "hooks.json").read_text())
+    hooks = json.loads((Path(__file__).parents[1] / "hooks" / "hooks.json").read_text(encoding="utf-8"))
     timeouts = {h.get("timeout") for event in hooks["hooks"].values()
                 for group in event for h in group["hooks"] if "timeout" in h}
     assert timeouts <= {5}, timeouts

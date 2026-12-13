@@ -34,7 +34,7 @@ CARD_RULES = [
 
 def paragraphs_after_h1(rel: str) -> list[str]:
     """The body after the H1, split on blank lines."""
-    text = (ROOT / rel).read_text()
+    text = (ROOT / rel).read_text(encoding="utf-8")
     body = text.split("\n# ", 1)[1].split("\n", 1)[1]
     return [p.strip("\n") for p in re.split(r"\n[ \t]*\n", body) if p.strip()]
 
@@ -46,7 +46,7 @@ def test_the_pointer_is_one_short_line_with_no_url():
 
 @pytest.mark.parametrize("rel", SKILLS)
 def test_the_skill_carries_the_pointer_once_as_its_own_paragraph(rel):
-    text = (ROOT / rel).read_text()
+    text = (ROOT / rel).read_text(encoding="utf-8")
     assert text.count(POINTER) == 1, f"{rel}: the pointer line is not there exactly once"
     assert f"\n\n{POINTER}\n\n" in text, f"{rel}: the pointer line is not its own paragraph"
 
@@ -65,7 +65,7 @@ def test_the_pointer_follows_the_lead_paragraph(rel):
 
 @pytest.mark.parametrize("path", sorted(str(p.relative_to(ROOT)) for p in (ROOT / "skills").rglob("*.md")))
 def test_no_skill_file_copies_the_card(path):
-    text = " ".join((ROOT / path).read_text().split())
+    text = " ".join((ROOT / path).read_text(encoding="utf-8").split())
     copied = [rule for rule in CARD_RULES if rule.lower() in text.lower()]
     assert not copied, f"{path} restates the card: {copied}"
 
@@ -74,7 +74,7 @@ def test_the_send_bullet_does_not_say_every_mail_is_signed():
     """The card: on a kit install mail is unsigned by default. `send` signs
     only when the session holds a key (`_sender.keyed`), so the message
     skill's `send` bullet must not call every send signed."""
-    text = (ROOT / "skills/message/SKILL.md").read_text()
+    text = (ROOT / "skills/message/SKILL.md").read_text(encoding="utf-8")
     body = text.split("\n# ", 1)[1]
     send = body.split("\n- `send`", 1)[1].split("\n- `", 1)[0]
     assert "signed" not in " ".join(send.split()), send

@@ -32,7 +32,7 @@ JSON_OK = ('{"Version":"1.0","BackendState":"Running",'
 def cli(path: Path, body: str, *, shebang: str | None = "#!/bin/sh") -> Path:
     """An executable at PATH whose text is BODY (under SHEBANG, when given)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text((shebang + "\n" if shebang else "") + body + "\n")
+    path.write_text((shebang + "\n" if shebang else "") + body + "\n", encoding="utf-8")
     path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     return path
 
@@ -224,7 +224,7 @@ def test_the_bundle_that_is_the_path_cli_is_asked_once(tmp_path):
     env, cwd = build(tmp_path, on_path=f'echo "$*" >> {calls}\n' + FAIL, bundle_is_path_cli=True)
     out = assert_alike([], env, cwd, exit_code=1)
     assert "app bundle" not in out[1]
-    assert calls.read_text().count("status --json") == 2   # once per implementation
+    assert calls.read_text(encoding="utf-8").count("status --json") == 2   # once per implementation
 
 
 def test_an_empty_bundle_seam_is_no_bundle(tmp_path):

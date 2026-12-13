@@ -50,7 +50,7 @@ def write_mail_config(text: str | None) -> Path:
     if text is None:
         path.unlink(missing_ok=True)
     else:
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
     return path
 
 
@@ -99,7 +99,7 @@ def test_registry_from_config_never_a_home_path(sender, seat_agent, tmp_path,  #
     assert "SESSION_REGISTRY" in err and HOW in err
 
     # 4. The script carries no home path: nothing in code names a registry.
-    text = VERIFIER.read_text()
+    text = VERIFIER.read_text(encoding="utf-8")
     assert "~/Code" not in text and "github.com/mbailey" not in text
     # 5. The key is in the mail tool's schema (additionalProperties: false).
     assert json.loads(_settings.schema())["properties"]["registry"]["type"] == "string"
@@ -166,7 +166,7 @@ def cert_registry(where: Path, pubkey: str, agent: str) -> Path:
     reg = where / "registry"
     (reg / "certs").mkdir(parents=True, exist_ok=True)
     (reg / "certs" / f"{sid}.cert").write_text(
-        f"session-birth-v1\nsession-id: {sid}\npubkey: {kt} {kb}\nagent: {agent}\n")
+        f"session-birth-v1\nsession-id: {sid}\npubkey: {kt} {kb}\nagent: {agent}\n", encoding="utf-8")
     return reg
 
 
@@ -225,7 +225,7 @@ SENT_IDS = ["plus-seat-qualified-from", "plus-seat", "project-key-vs-plus-seat",
 def test_leg_2_compares_the_seat_on_both_sides(sender, seat_agent, tmp_path, fake_sendmail,  # noqa: F811
                                                minted, agent, frm, want):  # noqa: F811
     eml = mail_from(sender, seat_agent, tmp_path, fake_sendmail, frm)
-    reg = cert_registry(tmp_path, minted["pub"].read_text(), agent)
+    reg = cert_registry(tmp_path, minted["pub"].read_text(encoding="utf-8"), agent)
     rc, said = trust_run(eml, reg)
     assert (rc, said.strip().splitlines()[-1]) == want, said
     if want == FAIL:
@@ -257,7 +257,7 @@ def v1_mail(tmp_path: Path, frm: str) -> tuple[Path, str]:
         f"h=from:to:subject:date:message-id; b={b64}"]
     eml = tmp_path / "v1.eml"
     eml.write_bytes(("\n".join(lines) + "\n\n").encode() + body)
-    return eml, " ".join(Path(f"{key}.pub").read_text().split()[:2])
+    return eml, " ".join(Path(f"{key}.pub").read_text(encoding="utf-8").split()[:2])
 
 
 #: (cert agent, signed From, verdict) on a v1 mail.
@@ -283,17 +283,17 @@ def test_leg_2_on_old_v1_mail(tmp_path, agent, frm, want):
 # Leg 1 is untouched (they still verify), and leg 2 now passes their own seat.
 
 SIG_V2 = Path(__file__).resolve().parents[1] / "fixtures" / "sig_v2"
-SIG_V2_PUB = json.loads((SIG_V2 / "vectors.json").read_text())["pubkey"]
+SIG_V2_PUB = json.loads((SIG_V2 / "vectors.json").read_text(encoding="utf-8"))["pubkey"]
 
 
-SIG_V2_NAMES = sorted(json.loads((SIG_V2 / "vectors.json").read_text())["vectors"])
+SIG_V2_NAMES = sorted(json.loads((SIG_V2 / "vectors.json").read_text(encoding="utf-8"))["vectors"])
 
 
 @pytest.mark.parametrize("name", SIG_V2_NAMES)
 def test_old_signed_mail_still_verifies_and_passes_as_its_own_seat(tmp_path, name):
     from email.utils import parseaddr
     eml = SIG_V2 / f"{name}.eml"
-    frm = next(ln for ln in eml.read_text().splitlines() if ln.startswith("From: "))
+    frm = next(ln for ln in eml.read_text(encoding="utf-8").splitlines() if ln.startswith("From: "))
     seat = parseaddr(frm[len("From: "):])[1].split("@")[0].lower()   # NOT the code under test
     assert seat
     rc, said = trust_run(eml, cert_registry(tmp_path / "own", SIG_V2_PUB, seat),
@@ -320,7 +320,7 @@ PARITY_FORMS = [
 
 
 def verifier_local_part():
-    src = VERIFIER.read_text()
+    src = VERIFIER.read_text(encoding="utf-8")
     start = src.index("def local_part(")
     ns: dict = {}
     exec(src[start:src.index("\ndef ", start + 1)], ns)
@@ -336,7 +336,7 @@ def test_the_sender_and_leg_2_share_one_reduction(value):
 def test_leg_2_reduces_both_sides_with_local_part_and_strips_no_tag():
     """The fix's shape, pinned in the source: no strip_tag anywhere, and the
     cert agent goes through local_part() like the From."""
-    src = VERIFIER.read_text()
+    src = VERIFIER.read_text(encoding="utf-8")
     assert "def local_part(v):" in src and "strip_tag=" not in src and "if strip_tag" not in src
     assert 'local_part(fields["agent"])' in src
     assert 'local_part(msg.get("from", ""))' in src
@@ -346,6 +346,6 @@ def test_leg_2_refuses_a_domain_qualified_cert_agent_beside_the_reduction():
     """NO LOOSENING (SM-803 fix-002, SM-606): the '@' refusal reads the RAW
     cert agent, and local_part() itself is unchanged (it still drops the
     domain, so canon_addr == local_part holds on every form)."""
-    src = VERIFIER.read_text()
+    src = VERIFIER.read_text(encoding="utf-8")
     assert 'if "@" in fields["agent"]:' in src
     assert verifier_local_part()("eve@testhost") == "eve"

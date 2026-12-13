@@ -180,14 +180,14 @@ def generator_maps(tmp_path: Path, gen_host: str) -> tuple[Path, Path]:
             done = subprocess.run([str(gen), "--host", gen_host, "--no-fqdn", *args],
                                   capture_output=True, text=True, check=True, timeout=60)
             return done.stdout
-        (maps / "vmailbox").write_text(run("--root", str(base), "--print"))
+        (maps / "vmailbox").write_text(run("--root", str(base), "--print"), encoding="utf-8")
         union: dict[str, list[str]] = {}       # BY KEY UNION, `, `-joined, as it writes valias
         for line in run("--plus-rows", "alpha+sm-1.worker", "sess").splitlines():
             key, dest = line.split("\t")
             union.setdefault(key, []).append(dest)
         union[f"widget@{gen_host}"] = [f"sess@{gen_host}"]
-        (maps / "valias").write_text("".join(f"{k}\t{', '.join(d)}\n" for k, d in union.items()))
-    assert f"alpha@{gen_host}\tagents/alpha/" in (maps / "vmailbox").read_text()
+        (maps / "valias").write_text("".join(f"{k}\t{', '.join(d)}\n" for k, d in union.items()), encoding="utf-8")
+    assert f"alpha@{gen_host}\tagents/alpha/" in (maps / "vmailbox").read_text(encoding="utf-8")
     return base, maps
 
 
@@ -384,7 +384,7 @@ def test_the_suite_seam_never_answers_with_the_hosts_own_scutil():
 def test_the_sender_refuses_when_this_host_has_no_name(monkeypatch, tmp_path):
     hostname(monkeypatch, "")
     body = tmp_path / "body.md"
-    body.write_text("hello\n")
+    body.write_text("hello\n", encoding="utf-8")
     env = {"HOME": str(tmp_path), "PATH": str(tmp_path), "SESSIONMAIL_SENDMAIL": "drop",
            "SESSIONMAIL_ROOT": str(tmp_path / "agents")}
     rc, out, err = _sender.run(["alpha", "--from", "beta", "--subject", "s", "--body-file",
@@ -406,7 +406,7 @@ def test_ensure_pins_the_live_name_lowercased_when_it_creates_the_file(monkeypat
     hostname(monkeypatch, "MacBook-Air.local")
     settings, created = _settings.ensure({"HOME": str(tmp_path)})
     assert (settings.state, created) == (_settings.OFF, True)
-    text = _settings.path({"HOME": str(tmp_path)}).read_text()
+    text = _settings.path({"HOME": str(tmp_path)}).read_text(encoding="utf-8")
     assert json.loads(text) == {"version": 1, "hooks": False, "sendmail": "drop",
                                 "host": "macbook-air"}
     assert text == _settings.template().replace('"drop"}', '"drop", "host": "macbook-air"}')
@@ -415,7 +415,7 @@ def test_ensure_pins_the_live_name_lowercased_when_it_creates_the_file(monkeypat
 def test_ensure_pins_nothing_when_the_hostname_is_empty(monkeypatch, tmp_path):
     hostname(monkeypatch, "")
     _settings.ensure({"HOME": str(tmp_path)})
-    assert _settings.path({"HOME": str(tmp_path)}).read_text() == _settings.template()
+    assert _settings.path({"HOME": str(tmp_path)}).read_text(encoding="utf-8") == _settings.template()
 
 
 def test_the_conversion_adds_no_pin(monkeypatch, tmp_path):
@@ -423,9 +423,9 @@ def test_the_conversion_adds_no_pin(monkeypatch, tmp_path):
     env = {"HOME": str(tmp_path)}
     old = _settings.old_path(env)
     old.parent.mkdir(parents=True)
-    old.write_text('{"version": 1, "hooks": true}\n')
+    old.write_text('{"version": 1, "hooks": true}\n', encoding="utf-8")
     _settings.ensure(env)
-    assert _settings.path(env).read_text() == '{"version": 1, "hooks": true}\n'
+    assert _settings.path(env).read_text(encoding="utf-8") == '{"version": 1, "hooks": true}\n'
 
 
 def test_an_existing_file_is_never_given_a_pin_by_ensure(monkeypatch, tmp_path):
@@ -433,9 +433,9 @@ def test_an_existing_file_is_never_given_a_pin_by_ensure(monkeypatch, tmp_path):
     env = {"HOME": str(tmp_path)}
     p = _settings.path(env)
     p.parent.mkdir(parents=True)
-    p.write_text('{"version": 1, "hooks": true}\n')
+    p.write_text('{"version": 1, "hooks": true}\n', encoding="utf-8")
     _settings.ensure(env)
-    assert p.read_text() == '{"version": 1, "hooks": true}\n'
+    assert p.read_text(encoding="utf-8") == '{"version": 1, "hooks": true}\n'
 
 
 # ── the writer: one key added, every other byte kept ─────────────────────────
@@ -462,15 +462,15 @@ def test_with_key_leaves_a_present_key_and_refuses_what_is_not_an_object():
 
 def test_add_key_writes_through_a_symlink_and_keeps_the_mode(tmp_path):
     real = tmp_path / "real.json"
-    real.write_text('{"a": 1}\n')
+    real.write_text('{"a": 1}\n', encoding="utf-8")
     real.chmod(0o640)
     link = tmp_path / "mail.json"
     link.symlink_to(real)
     assert _settings.add_key(link, "host", "h") is True
-    assert link.is_symlink() and real.read_text() == '{"a": 1, "host": "h"}\n'
+    assert link.is_symlink() and real.read_text(encoding="utf-8") == '{"a": 1, "host": "h"}\n'
     assert real.stat().st_mode & 0o777 == 0o640
     assert _settings.add_key(link, "host", "other") is False
-    assert real.read_text() == '{"a": 1, "host": "h"}\n'
+    assert real.read_text(encoding="utf-8") == '{"a": 1, "host": "h"}\n'
     assert sorted(os.listdir(tmp_path)) == ["mail.json", "real.json"], "no temp file left"
     with pytest.raises(FileNotFoundError):
         _settings.add_key(tmp_path / "missing.json", "host", "h")

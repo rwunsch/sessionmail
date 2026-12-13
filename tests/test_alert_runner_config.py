@@ -158,7 +158,7 @@ def test_a_mail_file_that_is_not_a_json_object_is_no_runner(text):
     assert default_list() == boss()
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a mode-000 file")
+@pytest.mark.skipif(MODES_NOT_ENFORCED, reason="root reads a mode-000 file")
 def test_an_unreadable_mail_file_is_no_runner():
     """Row 6: a file that cannot be read is no runner, never a traceback."""
     configure(RUNNER)
@@ -192,7 +192,7 @@ def test_a_runner_set_only_in_a_seat_or_session_layer_is_never_read(where):
     for home in (_operator.settings_home(), Path(os.environ["HOME"])):
         path = home / where
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({rules.ALERT_RUNNER_KEY: RUNNER}))
+        path.write_text(json.dumps({rules.ALERT_RUNNER_KEY: RUNNER}), encoding="utf-8")
     assert rules.alert_runner() is None
     assert default_list() == boss()
 
@@ -211,7 +211,7 @@ def test_set_urgent_in_the_locked_file_is_the_list_and_the_key_is_not_consulted(
     """Row 9: a locked `set urgent` line is the list, exactly as before; the
     configured runner is not added to it."""
     rules.locked_path().parent.mkdir(parents=True, exist_ok=True)
-    rules.locked_path().write_text("set urgent ops@*\n")
+    rules.locked_path().write_text("set urgent ops@*\n", encoding="utf-8")
     settings = rules.read_settings()
     assert settings.runner == RUNNER                     # read, but not consulted
     assert urgent_senders(FORMS, settings=settings) == ("ops@*",)
@@ -228,14 +228,14 @@ def test_a_runner_with_no_host_forms_is_not_on_the_list(alert_runner):
 def test_the_template_layer_is_read():
     tool = mail_dir(_operator.settings_home())
     tool.mkdir(parents=True, exist_ok=True)
-    (tool / "mail.template.json").write_text(json.dumps({rules.ALERT_RUNNER_KEY: RUNNER}))
+    (tool / "mail.template.json").write_text(json.dumps({rules.ALERT_RUNNER_KEY: RUNNER}), encoding="utf-8")
     assert rules.alert_runner() == RUNNER
 
 
 def test_the_host_file_wins_over_the_template():
     tool = mail_dir(_operator.settings_home())
     tool.mkdir(parents=True, exist_ok=True)
-    (tool / "mail.template.json").write_text(json.dumps({rules.ALERT_RUNNER_KEY: "template-runner"}))
+    (tool / "mail.template.json").write_text(json.dumps({rules.ALERT_RUNNER_KEY: "template-runner"}), encoding="utf-8")
     configure(RUNNER)
     assert rules.alert_runner() == RUNNER
 
@@ -243,7 +243,7 @@ def test_the_host_file_wins_over_the_template():
 def test_a_host_drop_in_is_read():
     drop_in = mail_dir(_operator.settings_home()) / "mail.d" / "10-runner.json"
     drop_in.parent.mkdir(parents=True, exist_ok=True)
-    drop_in.write_text(json.dumps({rules.ALERT_RUNNER_KEY: RUNNER}))
+    drop_in.write_text(json.dumps({rules.ALERT_RUNNER_KEY: RUNNER}), encoding="utf-8")
     assert rules.alert_runner() == RUNNER
 
 
@@ -253,7 +253,7 @@ def test_read_settings_fills_the_runner_on_every_path(alert_runner):
     """With no locked file (the default host's state) and with one."""
     assert rules.read_settings().runner == RUNNER
     rules.locked_path().parent.mkdir(parents=True, exist_ok=True)
-    rules.locked_path().write_text("set carry on\n")
+    rules.locked_path().write_text("set carry on\n", encoding="utf-8")
     assert rules.read_settings().runner == RUNNER
 
 
@@ -329,7 +329,7 @@ def test_a_running_listener_picks_up_a_runner_added_by_drop_in(tmp_path):
     assert live.current().settings.runner is None
     drop_in = mail_dir(_operator.settings_home()) / "mail.d" / "10-runner.json"
     drop_in.parent.mkdir(parents=True, exist_ok=True)
-    drop_in.write_text(json.dumps({rules.ALERT_RUNNER_KEY: RUNNER}))
+    drop_in.write_text(json.dumps({rules.ALERT_RUNNER_KEY: RUNNER}), encoding="utf-8")
     assert live.current().settings.runner == RUNNER
 
 
@@ -346,7 +346,7 @@ def test_the_watched_files_include_the_mail_tools(tmp_path):
 def test_operator_files_for_the_mail_tool_names_its_drop_ins():
     drop_in = mail_dir(_operator.settings_home()) / "mail.d" / "20-x.json"
     drop_in.parent.mkdir(parents=True, exist_ok=True)
-    drop_in.write_text("{}")
+    drop_in.write_text("{}", encoding="utf-8")
     assert drop_in in _operator.files("mail")
     assert drop_in not in _operator.files()
 

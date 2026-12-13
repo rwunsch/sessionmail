@@ -60,7 +60,7 @@ def sandbox(world, tmp_path):  # noqa: F811
 def _lock(*lines: str) -> None:
     path = rules.locked_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(f"{line}\n" for line in lines))
+    path.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
 
 
 def _notices(r, said, door):
@@ -235,7 +235,7 @@ def test_json_subject_is_not_on_a_refusal(sandbox):
 def _via_mcp(sandbox, monkeypatch, subject, *, locked=None, **more):
     wrapper = _setup(sandbox, monkeypatch, host_on=False)   # the child's file: absent
     if locked:
-        (sandbox.tmp / "locked" / "rules.locked").write_text(f"{locked}\n")
+        (sandbox.tmp / "locked" / "rules.locked").write_text(f"{locked}\n", encoding="utf-8")
     wire = sandbox.tmp / "wire-mcp"
     monkeypatch.setenv("FAKE_SENDMAIL_WIRE", str(wire))
     monkeypatch.setattr(_mcp, "SEND_COMMAND", [sys.executable, str(wrapper), "send"])

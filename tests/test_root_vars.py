@@ -63,7 +63,7 @@ def load(path: Path, name: str):
 # ── the one name, the one default ────────────────────────────────────────────
 
 def test_the_one_variable_is_the_schemas_and_names_the_root():
-    schema = json.loads((SRC / "mail.schema.json").read_text())
+    schema = json.loads((SRC / "mail.schema.json").read_text(encoding="utf-8"))
     assert schema["properties"]["root"]["x-env"] == VAR == _maildir.ROOT_VAR
     assert _settings.KEYS["root"].default == _maildir.DEFAULT_MAIL_ROOT == "~/.sessionkit/mail"
     assert not hasattr(_settings.KEYS["root"], "parent"), "the variable names the root itself now"
@@ -114,7 +114,7 @@ def test_the_boxes_folder_is_stores_except_on_an_old_tree(tmp_path, make, want):
 
 
 def test_a_file_named_agents_is_not_a_folder(tmp_path):
-    (tmp_path / "agents").write_text("")
+    (tmp_path / "agents").write_text("", encoding="utf-8")
     assert _maildir.boxes_name(tmp_path) == "stores"
 
 
@@ -208,7 +208,7 @@ def drop_env(tmp_path, monkeypatch):
         monkeypatch.setenv(k, v)
     monkeypatch.setattr(_seat, "_postfix_maps", lambda p: None)     # no postfix here
     body = tmp_path / "body.md"
-    body.write_text("hello\n")
+    body.write_text("hello\n", encoding="utf-8")
     return tmp_path, body
 
 

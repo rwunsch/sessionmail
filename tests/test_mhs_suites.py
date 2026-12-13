@@ -81,7 +81,7 @@ def test_every_suite_starts_a_python_script_on_the_package_interpreter():
     loader = '"${SESSIONMAIL_PYTHON:-python3}" - '
     bad = []
     for name in sorted(SUITES):
-        for n, line in enumerate((HERE / name).read_text().splitlines(), 1):
+        for n, line in enumerate((HERE / name).read_text(encoding="utf-8").splitlines(), 1):
             code = line.strip()
             if code.startswith("#") or re.match(r"[A-Z_]+=", code):
                 continue

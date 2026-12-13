@@ -93,7 +93,7 @@ def child(tmp_path, monkeypatch):
 
         @property
         def seen(self):
-            return json.loads(out.read_text()) if out.exists() else None
+            return json.loads(out.read_text(encoding="utf-8")) if out.exists() else None
 
         def mode(self, name):
             monkeypatch.setenv("FAKE_CHILD_MODE", name)
@@ -202,8 +202,8 @@ def test_a_package_in_the_current_directory_is_never_the_one_that_sends(tmp_path
     decoy = tmp_path / "project" / "sessionmail"
     decoy.mkdir(parents=True)
     marker = tmp_path / "decoy-ran"
-    (decoy / "__init__.py").write_text("")
-    (decoy / "message.py").write_text(f"open({str(marker)!r}, 'w').write('shadowed')\n")
+    (decoy / "__init__.py").write_text("", encoding="utf-8")
+    (decoy / "message.py").write_text(f"open({str(marker)!r}, 'w').write('shadowed')\n", encoding="utf-8")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     write_fake(bin_dir / "sendmail", FAKE_SENDMAIL.format(python=sys.executable))

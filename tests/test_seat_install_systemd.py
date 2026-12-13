@@ -71,10 +71,10 @@ def test_install_starts_the_agent_reinstall_is_idempotent_uninstall_takes_it_awa
                            f"message seat agent: service {service} (enabled: true)\n")
     held = subprocess.run(["ssh-add", "-L"], capture_output=True, text=True,
                           env={"PATH": "/usr/bin:/bin", "SSH_AUTH_SOCK": sd["sock"]})
-    assert sd["pub"].read_text().split()[1] in held.stdout
+    assert sd["pub"].read_text(encoding="utf-8").split()[1] in held.stdout
     # the unit: 0644, the wrapper in the foreground, restarted always, logged
     assert stat.S_IMODE(sd["unit"].stat().st_mode) == 0o644
-    text = sd["unit"].read_text()
+    text = sd["unit"].read_text(encoding="utf-8")
     assert f"ExecStart={MESSAGE} seat agent {ADDRESS} {sd['sock']}\n" in text
     assert "Restart=always\n" in text and "RestartSec=10\n" in text
     assert f"StandardOutput=append:{sd['log']}\n" in text
@@ -139,7 +139,7 @@ def test_an_agent_that_never_answers_is_stopped_and_rolled_back(sd, monkeypatch)
     monkeypatch.setenv("HOME", sd["env"]["HOME"])   # the fake finds units under its own HOME
     sd["fake"].knob("no-start")
     sd["log"].parent.mkdir(parents=True)
-    sd["log"].write_text("message seat agent: FAILED - something the agent said\n")
+    sd["log"].write_text("message seat agent: FAILED - something the agent said\n", encoding="utf-8")
     rc, out, err = in_process("install", ADDRESS, env=sd["env"])
     assert rc == 1 and out == ""
     assert "did not answer" in err and "stopped and disabled it" in err
@@ -153,11 +153,11 @@ def test_an_agent_that_never_answers_is_stopped_and_rolled_back(sd, monkeypatch)
 
 def test_a_different_unit_at_the_label_is_never_overwritten(sd):
     sd["unit"].parent.mkdir(parents=True)
-    sd["unit"].write_text("[Service]\nExecStart=/bin/true\n")
+    sd["unit"].write_text("[Service]\nExecStart=/bin/true\n", encoding="utf-8")
     done = message(sd["env"], "seat", "agent", "--install", ADDRESS)
     assert done.returncode == 2 and "a different unit file" in done.stderr
     assert "--uninstall bot.alice` first" in done.stderr
-    assert sd["unit"].read_text() == "[Service]\nExecStart=/bin/true\n"
+    assert sd["unit"].read_text(encoding="utf-8") == "[Service]\nExecStart=/bin/true\n"
     assert "enable" not in sd["fake"].verbs()
 
 
@@ -172,7 +172,7 @@ def test_a_job_already_holding_the_unit_with_no_file_is_refused(sd):
 
 def test_uninstall_refuses_a_unit_that_is_not_ours(sd):
     sd["unit"].parent.mkdir(parents=True)
-    sd["unit"].write_text("[Unit]\nDescription=someone else\n\n[Service]\nExecStart=/bin/true\n")
+    sd["unit"].write_text("[Unit]\nDescription=someone else\n\n[Service]\nExecStart=/bin/true\n", encoding="utf-8")
     done = message(sd["env"], "seat", "agent", "--uninstall", ADDRESS)
     assert done.returncode == 2 and "not this tool's to remove" in done.stderr
     assert sd["unit"].exists() and sd["fake"].calls() == []

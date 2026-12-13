@@ -42,7 +42,7 @@ def seat(tmp_path, monkeypatch):
     payload = tmp_path / "answer.json"
     payload.write_text(
         json.dumps(forest(message(ID, 1, "beta@example.invalid", "hello")))
-    )
+    , encoding="utf-8")
 
     monkeypatch.setenv("SESSIONMAIL_HOME", str(home))
     monkeypatch.setenv("TM_AGENT_ADDRESS", "alpha")
@@ -66,10 +66,10 @@ def seat(tmp_path, monkeypatch):
         @property
         def marks(self) -> str:
             path = self.marks_file()
-            return path.read_text() if path.exists() else ""
+            return path.read_text(encoding="utf-8") if path.exists() else ""
 
         def nothing_matches(self) -> None:
-            self.payload.write_text(json.dumps(forest()))
+            self.payload.write_text(json.dumps(forest()), encoding="utf-8")
 
     return Fixture()
 
@@ -102,7 +102,7 @@ def test_an_old_only_home_keeps_its_marks_in_the_old_session_dir(seat):
     (old / "earlier-session").mkdir(parents=True)
     assert run(ID, "done").exit_code == EX_OK
     marks = old / SESSION / "mail" / "marks"
-    assert marks.read_text().split()[1:4] == [ID, "done", "alpha"]
+    assert marks.read_text(encoding="utf-8").split()[1:4] == [ID, "done", "alpha"]
     assert not (home / ".sessionkit" / "tools" / "state" / "sessions").exists()
 
 
@@ -169,7 +169,7 @@ def test_a_bare_session_writes_its_own_id_as_the_seat_never_none(seat, monkeypat
     assert run(ID, "done").exit_code == EX_OK
     bare = _seat.resolve()
     assert bare.name == "7ed6b16b-31bd"
-    line = _seat.marks_path(bare, SESSION).read_text().splitlines()[0]
+    line = _seat.marks_path(bare, SESSION).read_text(encoding="utf-8").splitlines()[0]
     assert line.split()[3] == "7ed6b16b-31bd"
     assert "none" not in line
 
@@ -232,7 +232,7 @@ def test_both_forms_in_one_file_read_as_one_history(seat):
     seat.marks_file().write_text(
         f"{ID} read 7ed6b16b 2030-06-09T14:00:00+10:00\n"
         f"2030-12-08T01:40:00+10:00 {ID} done alpha 7ed6b16b-31bd created TM-99\n"
-    )
+    , encoding="utf-8")
     events = _seat.read_mark_events(_seat.resolve(), SESSION)
     assert [e.mark for e in events] == ["read", "done"]
     assert [e.seat for e in events] == ["-", "alpha"]
@@ -285,7 +285,7 @@ def test_a_seat_with_no_session_records_a_dash_not_an_invented_id(seat, monkeypa
         monkeypatch.delenv(var, raising=False)
     assert run(ID, "done").exit_code == EX_OK
     assert seat.marks == ""                      # not the session's file
-    line = (seat.root / "marks").read_text()
+    line = (seat.root / "marks").read_text(encoding="utf-8")
     assert line.split()[4] == "-"
 
 
@@ -299,7 +299,7 @@ def test_done_here_quiets_the_ride_along_there(seat, tmp_path, monkeypatch):
         (mail / SESSION / d).mkdir(parents=True)
     (mail / SESSION / "new" / "1923171201.M1P1.test").write_text(
         f"From: beta@example.invalid\nTo: alpha@example.invalid\nSubject: hello\n"
-        f"Message-ID: <{ID}>\n\nbody\n")
+        f"Message-ID: <{ID}>\n\nbody\n", encoding="utf-8")
     monkeypatch.setenv("SESSIONMAIL_ROOT", str(mail.parent))
     box_before = sorted(p.name for p in (mail / SESSION).rglob("*"))
 
@@ -662,7 +662,7 @@ def _rows(fixture) -> list[str]:
     alt = fixture.root / "marks"
     for p in (path, alt):
         if p.exists():
-            return [l.split()[1] for l in p.read_text().splitlines()]
+            return [l.split()[1] for l in p.read_text(encoding="utf-8").splitlines()]
     return []
 
 

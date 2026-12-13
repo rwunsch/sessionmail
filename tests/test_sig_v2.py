@@ -40,7 +40,7 @@ from sessionmail import _mhs, _sig
 
 VERIFIER = Path(_mhs.MHS_DIR) / "session-mail-verify"
 D = Path(__file__).parent / "fixtures" / "sig_v2"
-MANIFEST = json.loads((D / "vectors.json").read_text())["vectors"]
+MANIFEST = json.loads((D / "vectors.json").read_text(encoding="utf-8"))["vectors"]
 NAMES = sorted(MANIFEST)
 ORIGIN = MANIFEST["atom-three-part"]["origin"]          # hq.example.net
 

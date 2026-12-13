@@ -116,7 +116,7 @@ class Host:
         self.theirs = self.their_mail / ".notmuch" / "hooks"
         self.their_mail.mkdir()
         self.default = self.home / ".notmuch-config"
-        self.default.write_text(f"[database]\npath={self.their_mail}\n[user]\nname=Them\n")
+        self.default.write_text(f"[database]\npath={self.their_mail}\n[user]\nname=Them\n", encoding="utf-8")
         self.log = tmp / "nm.log"
         bin_dir = tmp / "bin"
         bin_dir.mkdir()
@@ -129,7 +129,7 @@ class Host:
             exe = Path(NOTMUCH)
             self._index(self.default)           # their database exists, as theirs does
         self.theirs.mkdir(parents=True, exist_ok=True)
-        (self.theirs / "post-new").write_text("#!/bin/sh\n# their own hook\n")
+        (self.theirs / "post-new").write_text("#!/bin/sh\n# their own hook\n", encoding="utf-8")
         agents = str(self.mailroot / "agents")
         self.env = {
             "HOME": str(self.home), "XDG_CONFIG_HOME": str(self.xdg),
@@ -158,7 +158,7 @@ class Host:
         host's own `notmuch new` would have)."""
         path = _index.profile_config(env=self.env)
         path.parent.mkdir(parents=True)
-        path.write_text(f"[database]\npath={self.mailroot}\n")
+        path.write_text(f"[database]\npath={self.mailroot}\n", encoding="utf-8")
         (self.mailroot / "agents").mkdir(parents=True, exist_ok=True)
         if self.env["SESSIONMAIL_NOTMUCH"] == NOTMUCH:
             self._index(path)
@@ -170,13 +170,13 @@ class Host:
         import json
         if not self.log.exists():
             return []
-        return [json.loads(line) for line in self.log.read_text().splitlines()]
+        return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
 
     def stranger_untouched(self) -> None:
         assert self.sha() == self.before[0], "~/.notmuch-config changed"
         assert tree(self.their_mail) == self.before[1], "the stranger's database dir changed"
         assert sorted(os.listdir(self.theirs)) == ["post-new"]
-        assert (self.theirs / "post-new").read_text() == "#!/bin/sh\n# their own hook\n"
+        assert (self.theirs / "post-new").read_text(encoding="utf-8") == "#!/bin/sh\n# their own hook\n"
 
 
 def setup(env, *argv):
@@ -268,7 +268,7 @@ def test_setup_adopts_no_database(tmp_path):
     host = Host(tmp_path, "fake")
     db = host.mailroot / ".notmuch"
     (db / "xapian").mkdir(parents=True)
-    (db / "xapian" / "iamglass").write_text("x")
+    (db / "xapian" / "iamglass").write_text("x", encoding="utf-8")
     before = tree(db)
     rc, out, err = setup(host.env)
     assert state(out, "notmuch-profile") == "MANUAL", out
@@ -296,7 +296,7 @@ def test_setup_writes_the_profile_from_the_template(tmp_path):
     assert state(out, "notmuch-profile") == "TODO" and not path.exists()
     assert detail(out, "notmuch-profile") == f"write {path} (database.path={host.mailroot})"
     rc, out, _err = setup(host.env)
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     assert f"\npath={host.mailroot}\n" in text
     database = text.split("\n[database]\n", 1)[1].split("\n[", 1)[0]
     assert f"\nhook_dir={host.mailroot}/.notmuch/hooks\n" in database
@@ -309,7 +309,7 @@ def test_setup_writes_the_profile_from_the_template(tmp_path):
     assert sorted(os.listdir(path.parent)) == ["config"], "a hooks dir beside the profile"
     rc, out, _err = setup(host.env)
     assert state(out, "notmuch-profile") == "DONE"
-    assert path.read_text() == text
+    assert path.read_text(encoding="utf-8") == text
     host.stranger_untouched()
 
 
@@ -317,10 +317,10 @@ def test_an_existing_profile_is_never_replaced(tmp_path):
     host = Host(tmp_path, "fake")
     path = _index.profile_config(env=host.env)
     path.parent.mkdir(parents=True)
-    path.write_text("# mine\n[database]\npath=/elsewhere\n")
+    path.write_text("# mine\n[database]\npath=/elsewhere\n", encoding="utf-8")
     rc, out, _err = setup(host.env)
     assert state(out, "notmuch-profile") == "DONE"
-    assert path.read_text() == "# mine\n[database]\npath=/elsewhere\n"
+    assert path.read_text(encoding="utf-8") == "# mine\n[database]\npath=/elsewhere\n"
 
 
 def test_the_template_ships_in_the_package():
@@ -347,7 +347,7 @@ def fallback(host: Host, xdg: str) -> Path:
         base = host.xdg
     folder = base / "notmuch" / "default" / "hooks"
     folder.mkdir(parents=True)
-    (folder / "pre-new").write_text("#!/bin/sh\n# the user's own\n")
+    (folder / "pre-new").write_text("#!/bin/sh\n# the user's own\n", encoding="utf-8")
     return folder
 
 
@@ -444,7 +444,7 @@ def test_the_deferred_hook_step_refuses_the_fallback_too(tmp_path, engine):
     host = Host(tmp_path, engine)
     path = _index.profile_config(env=host.env)
     path.parent.mkdir(parents=True)
-    path.write_text(f"[database]\npath={host.mailroot}\n")
+    path.write_text(f"[database]\npath={host.mailroot}\n", encoding="utf-8")
     theirs = fallback(host, "XDG_CONFIG_HOME")
     rc, out, err = setup(host.env)
     assert rc == _setup.EX_REMAINS, (out, err)
@@ -462,7 +462,7 @@ def test_a_hook_dir_the_profile_pins_outside_the_root_is_honoured(tmp_path, engi
     host = Host(tmp_path, engine)
     path = host.profile()
     chosen = tmp_path / "chosen" / "hooks"
-    path.write_text(f"[database]\npath={host.mailroot}\nhook_dir={chosen}\n")
+    path.write_text(f"[database]\npath={host.mailroot}\nhook_dir={chosen}\n", encoding="utf-8")
     theirs = fallback(host, "XDG_CONFIG_HOME")
     rc, out, err = setup(host.env)
     assert rc == _setup.EX_OK, (out, err)
@@ -482,7 +482,7 @@ def test_a_pinned_profile_with_no_index_still_builds_it(tmp_path, engine):
     gone = {**host.env, "SESSIONMAIL_NOTMUCH": str(tmp_path / "no-notmuch-here")}
     rc, out, _err = setup(gone)
     path = _index.profile_config(env=host.env)
-    assert rc == _setup.EX_REMAINS and "\nhook_dir=" in path.read_text(), out
+    assert rc == _setup.EX_REMAINS and "\nhook_dir=" in path.read_text(encoding="utf-8"), out
     assert state(out, "notmuch-index") == "BLOCKED"
     rc, out, err = setup(host.env)
     assert rc == _setup.EX_OK, (out, err)
@@ -501,7 +501,7 @@ def test_a_hooks_folder_is_no_database(tmp_path, engine):
     host = Host(tmp_path, engine)
     path = _index.profile_config(env=host.env)
     path.parent.mkdir(parents=True)
-    path.write_text(f"[database]\npath={host.mailroot}\nhook_dir={host.ours}\n")
+    path.write_text(f"[database]\npath={host.mailroot}\nhook_dir={host.ours}\n", encoding="utf-8")
     host.ours.mkdir(parents=True)
     rc, out, err = setup(host.env)
     assert rc == _setup.EX_OK, (out, err)
@@ -519,6 +519,6 @@ def test_a_hooks_folder_is_no_database(tmp_path, engine):
 ])
 def test_the_pin_is_read_from_the_file(tmp_path, text, pinned):
     profile = tmp_path / "config"
-    profile.write_text(text)
+    profile.write_text(text, encoding="utf-8")
     assert _setup.pins_hook_dir(profile) is pinned
     assert _setup.pins_hook_dir(tmp_path / "not-there") is False

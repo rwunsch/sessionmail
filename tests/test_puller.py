@@ -9,7 +9,7 @@ stubs or scratch scripts; the settings home is the suite's sandbox.
 from __future__ import annotations
 
 import dataclasses
-import fcntl
+import platform_support as fcntl   # flock on any host
 import imaplib
 import json
 import os
@@ -40,7 +40,7 @@ WHEN = "Sun, 09 Jun 2030 12:34:56 +0000"
 
 
 def script(path: Path, body: str) -> Path:
-    path.write_text(f"#!{sys.executable}\n{body}")
+    path.write_text(f"#!{sys.executable}\n{body}", encoding="utf-8")
     path.chmod(path.stat().st_mode | stat.S_IXUSR)
     return path
 
@@ -52,7 +52,7 @@ def env(tmp_path) -> dict[str, str]:
     home = tmp_path / "user"
     home.mkdir()
     boxes = tmp_path / "pull.boxes"
-    boxes.write_text("# boxes\nalpha\n\nbeta  # a comment\nnot a box\n")
+    boxes.write_text("# boxes\nalpha\n\nbeta  # a comment\nnot a box\n", encoding="utf-8")
     return {
         "HOME": str(home),
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
@@ -81,7 +81,7 @@ def cfg(env) -> _puller.Config:
 def host_file(data: dict) -> Path:
     p = _operator.settings_home() / _settings.RELATIVE
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({"version": 1, "hooks": False, **data}) + "\n")
+    p.write_text(json.dumps({"version": 1, "hooks": False, **data}) + "\n", encoding="utf-8")
     return p
 
 
@@ -457,7 +457,7 @@ def test_tailscale_prose_refuses_with_2(env, tmp_path, monkeypatch, capsys):
 
 def test_read_boxes(tmp_path):
     p = tmp_path / "boxes"
-    p.write_text("beta\nalpha # comment\n# all comment\n\nalpha\nnot a box\n-dash\n")
+    p.write_text("beta\nalpha # comment\n# all comment\n\nalpha\nnot a box\n-dash\n", encoding="utf-8")
     assert _puller.read_boxes(p) == ["alpha", "beta"]
     assert _puller.read_boxes(tmp_path / "absent") == []
 
@@ -614,7 +614,7 @@ def test_the_audit_alerts_on_this_hosts_mail_with_no_copy(cfg, stubs, tmp_path):
     raw = mail("Message-ID: <digest@x>", body=json.dumps({"entries": entries}))
     v = puller(aud, "_audit").handle(1, raw, None)
     assert v == "audit: 2 entries, 1 sent here, 1 with no copy here: mailed alpha@example.org"
-    sent = log.read_text()
+    sent = log.read_text(encoding="utf-8")
     assert "-f mailhost-audit@host-a alpha@example.org" in sent
     assert "X-Mailhost-Audit: alert" in sent and "<m1@x>" in sent and "m2@x" not in sent
     dry = dataclasses.replace(aud, dry_run=True)
@@ -630,13 +630,13 @@ def test_held_asks_notmuch_through_the_profile(cfg, tmp_path):
     (box / "cur").mkdir()
     profile = Path(cfg.env["HOME"]) / ".config" / "notmuch" / "sessionkit" / "config"
     profile.parent.mkdir(parents=True)
-    profile.write_text("[database]\n")
+    profile.write_text("[database]\n", encoding="utf-8")
     argv_log = tmp_path / "notmuch.argv"
     fake = script(tmp_path / "notmuch", f"import json, sys\nopen({str(argv_log)!r}, 'w')"
                   f".write(json.dumps(sys.argv[1:]))\nprint({str(box / 'cur' / 'x')!r})\n")
     c = _puller.config({**cfg.env, "SESSIONMAIL_NOTMUCH": str(fake)})
     assert _puller.held(c, box, "a@example.org")
-    assert json.loads(argv_log.read_text()) == [
+    assert json.loads(argv_log.read_text(encoding="utf-8")) == [
         f"--config={profile}", "search", "--output=files", "id:a@example.org"]
     # not under this box: the answer is no (and the scan finds nothing)
     assert not _puller.held(c, tmp_path / "mail" / "beta", "a@example.org")
@@ -653,7 +653,7 @@ def test_held_falls_through_to_the_scan_when_notmuch_cannot_answer(cfg, tmp_path
     if why != "no profile":
         profile = Path(env["HOME"]) / ".config" / "notmuch" / "sessionkit" / "config"
         profile.parent.mkdir(parents=True)
-        profile.write_text("[database]\n")
+        profile.write_text("[database]\n", encoding="utf-8")
     if why == "missing binary":
         env["SESSIONMAIL_NOTMUCH"] = str(tmp_path / "no-such-notmuch")
     elif why == "timeout":
@@ -827,7 +827,7 @@ def test_a_run_is_read_only_on_the_wire(env, wire, stubs, tmp_path):
            "SESSIONMAIL_PULL_AUDIT_BOX": "_audit",
            "SESSIONMAIL_PULL_AUDIT_TO": "alpha@example.org",
            "SESSIONMAIL_PULL_AUDIT_SENDMAIL": str(sendmail)}
-    (tmp_path / "pull.boxes").write_text("alpha\n")
+    (tmp_path / "pull.boxes").write_text("alpha\n", encoding="utf-8")
     digest = json.dumps({"entries": [{"ip": OWN_IP, "box": "alpha", "to": "alpha@host-b",
                                       "mid": "lost@x", "t": 1}]})
     wire.BOXES.update({
@@ -871,7 +871,7 @@ def test_idle_is_read_only_and_fetches_after_the_push(cfg, wire, stubs, monkeypa
 
 def hold_lock(state: Path):
     state.mkdir(parents=True, exist_ok=True)
-    f = open(state / "puller.lock", "a+")
+    f = open(state / "puller.lock", "a+", encoding="utf-8")
     fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
     f.write("4242\n")
     f.flush()
@@ -901,7 +901,7 @@ def test_the_lock_is_taken_and_released(env, wire, stubs, tmp_path):
                        "beta*master": Mailbox({})})
     assert _puller.main(["--once"], env=env) == 0
     lock = tmp_path / "state" / "puller.lock"
-    assert lock.read_text().strip() == str(os.getpid())
+    assert lock.read_text(encoding="utf-8").strip() == str(os.getpid())
     hold_lock(tmp_path / "state").close()          # free again after main returned
 
 
@@ -930,7 +930,7 @@ def test_advance_cursors_dry_run_writes_nothing(env, wire, stubs, tmp_path):
 
 
 def test_no_boxes_exits_1(env, tmp_path):
-    (tmp_path / "pull.boxes").write_text("# nothing\n")
+    (tmp_path / "pull.boxes").write_text("# nothing\n", encoding="utf-8")
     assert _puller.main(["--once"], env=env) == 1
 
 
@@ -953,7 +953,7 @@ def test_the_secret_waits_and_says_so_once(cfg, capsys):
         sleeps.append(s)
         if len(sleeps) == 3:
             flag.parent.mkdir(parents=True, exist_ok=True)
-            flag.write_text("late-secret\n")
+            flag.write_text("late-secret\n", encoding="utf-8")
     assert _puller.wait_for_secret(c, sleep) == "late-secret"
     assert sleeps == [60.0] * 3
     assert capsys.readouterr().out.count("the secret command gave nothing") == 1

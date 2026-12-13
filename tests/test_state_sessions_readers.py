@@ -58,7 +58,7 @@ def session_values(sid: str) -> dict:
     """SID's `mail.json` as written, under sessiontools' pinned session
     dir; {} when absent."""
     p = _leaves.session_settings(sid)
-    return json.loads(p.read_text()) if p.is_file() else {}
+    return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
 
 
 def chosen(host: Host, case: str, leaf: str) -> Path:
@@ -81,7 +81,7 @@ def decoy_root(host: Host, case: str, leaf: str) -> Path | None:
 
 def write(p: Path, body: str = NOTE) -> Path:
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(body)
+    p.write_text(body, encoding="utf-8")
     return p
 
 
@@ -112,10 +112,10 @@ def test_the_mover_renames_out_of_the_folder_it_read(host, monkeypatch, case):
         write(decoy / SID / "marks", "a decoy\n")
     _seat.move_session_state(SID)
     new = _seat.session_root(SID)
-    assert (new / "marks").read_text() == "a mark\n"
+    assert (new / "marks").read_text(encoding="utf-8") == "a mark\n"
     assert (where / SID).is_symlink() and (where / SID).resolve() == new.resolve()
     if decoy is not None:                           # the other root is never touched
-        assert (decoy / SID / "marks").read_text() == "a decoy\n"
+        assert (decoy / SID / "marks").read_text(encoding="utf-8") == "a decoy\n"
         assert not (decoy / SID).is_symlink()
 
 
@@ -210,9 +210,9 @@ def test_migrate_moves_a_seats_box_file_and_removes_it_in_the_folder_it_read(hos
     assert [(s, b) for s, b, _ in r.moved] == [(SEAT, "atomnote")]
     assert [p for _, _, p in r.moved] == [f]
     assert not f.exists()
-    assert json.loads(seat_map_path(SEAT).read_text())["subscriptions"] == {"atomnote": True}
+    assert json.loads(seat_map_path(SEAT).read_text(encoding="utf-8"))["subscriptions"] == {"atomnote": True}
     if g is not None:
-        assert g.read_text() == NOTE                # never read, never removed
+        assert g.read_text(encoding="utf-8") == NOTE                # never read, never removed
 
 
 @pytest.mark.parametrize("case", CASES)
@@ -231,7 +231,7 @@ def test_convert_session_removes_only_in_the_folder_it_read(host, monkeypatch, c
     assert session_values(SID) == {"subscriptions": {"atomnote": True},
                                    "address": "sessionmail+sm-969.worker"}
     if decoy is not None:
-        assert g.read_text() == NOTE and b.read_text() == "a+decoy\n"
+        assert g.read_text(encoding="utf-8") == NOTE and b.read_text(encoding="utf-8") == "a+decoy\n"
 
 
 @pytest.mark.parametrize("case", CASES)

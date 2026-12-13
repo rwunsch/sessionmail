@@ -104,7 +104,7 @@ def send_as_seat(sender, env, tmp_path, fake_sendmail, to: str, subject: str, bo
     lands in BOX/new/ as postfix delivers it (test_sender_v2's `delivered`): the
     sender writes bare addresses, and postfix qualifies them with its origin."""
     body_path = tmp_path / f"{name}.body"
-    body_path.write_text(body)
+    body_path.write_text(body, encoding="utf-8")
     rc, _, err = sender.run([to, "--from", ADDRESS, "--subject", subject,
                              "--body-file", str(body_path), "--raw"], env)
     assert rc == EX_OK, broken(2, f"the send as {ADDRESS} to {to} was refused (rc {rc})", err)
@@ -146,7 +146,7 @@ def test_a_seat_with_no_hardware_key_inits_sends_verifies_unblessed_and_runs_its
     assert not list(registry.glob("certs/*blessed-by*")), broken(
         1, "seat init RAN the bless: a keyless seat is never blessed by init", out)
     pub, key = seat.home / "seat.pub", seat.home / "id_ed25519"
-    publine = " ".join(pub.read_text().split()[:2])
+    publine = " ".join(pub.read_text(encoding="utf-8").split()[:2])
     assert publine.startswith("ssh-ed25519 ") and key.is_file(), broken(
         1, f"the seat key is not a SOFTWARE ed25519 key on disk: {publine[:40]!r}")
     assert (registry / "certs" / f"{sid}.cert").is_file(), broken(1, "no cert in the registry")
@@ -198,11 +198,11 @@ def test_a_seat_with_no_hardware_key_inits_sends_verifies_unblessed_and_runs_its
     root_m, boot_m, wake_m, item_m = (notmuch_message(p, w, 2000 + i) for i, (p, w) in enumerate(sent))
     stub = tmp_path / "nm"
     (stub / "bin").mkdir(parents=True)
-    (stub / "bin" / "notmuch").write_text(NOTMUCH.format(T=stub))
+    (stub / "bin" / "notmuch").write_text(NOTMUCH.format(T=stub), encoding="utf-8")
     (stub / "bin" / "notmuch").chmod(0o755)
     (stub / "thread.json").write_text(json.dumps(
-        [[[root_m, [[boot_m, [[wake_m, [[item_m, []]]]]]]]]]))
-    (stub / "root.json").write_text(json.dumps([[[root_m, []]]]))
+        [[[root_m, [[boot_m, [[wake_m, [[item_m, []]]]]]]]]]), encoding="utf-8")
+    (stub / "root.json").write_text(json.dumps([[[root_m, []]]]), encoding="utf-8")
 
     run_env = {k: v for k, v in child.items() if k not in ("SESSION_MAIL_VERIFY", "SESSION_AGENT")}
     run_env.update({"PATH": f"{stub / 'bin'}{os.pathsep}{child['PATH']}",

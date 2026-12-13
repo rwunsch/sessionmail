@@ -53,7 +53,7 @@ def tree(tmp_path):
         fake.write_text(f'#!/bin/sh\necho "{tool} $*" >> "{log}"\n'
                         'if [ "$1 $2" = "store list" ]; then\n'
                         '  echo "{\\"stores\\": [{\\"id\\": \\"${FAKE_STORE_ID:-sessionmail}\\"}]}"\n'
-                        'fi\n')
+                        'fi\n', encoding="utf-8")
         fake.chmod(0o755)
     return work, bin_, log
 
@@ -77,7 +77,7 @@ def check(work: Path, bin_: Path, path: str | None = None,
 
 
 def calls(log: Path) -> list[str]:
-    return log.read_text().splitlines() if log.exists() else []
+    return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
 
 
 def git(repo: Path, *args: str) -> None:
@@ -98,7 +98,7 @@ def private_checkout(work: Path) -> Path:
     """WORK as the private checkout: the openspec/ pointer committed, so
     tracked."""
     (work / "openspec").mkdir()
-    (work / "openspec" / "config.yaml").write_text(POINTER)
+    (work / "openspec" / "config.yaml").write_text(POINTER, encoding="utf-8")
     return committed(work)
 
 
@@ -134,7 +134,7 @@ def test_in_a_clone_of_the_export_the_openspec_leg_skips_though_git_is_there(tre
 @pytest.mark.parametrize("dotgit", ["dir", "file"])
 def test_a_fake_dotgit_that_is_no_repo_decides_nothing_the_leg_skips(tree, dotgit):
     work, bin_, log = tree
-    (work / ".git").mkdir() if dotgit == "dir" else (work / ".git").write_text("gitdir: x\n")
+    (work / ".git").mkdir() if dotgit == "dir" else (work / ".git").write_text("gitdir: x\n", encoding="utf-8")
     assert_skipped(check(work, bin_), log)
 
 
@@ -199,11 +199,11 @@ def test_a_pointer_to_an_unregistered_store_skips_naming_it(tree, tmp_path, shap
 def test_this_repos_pointer_is_the_one_the_leg_reads():
     """The real openspec/config.yaml is the shape the fixture plants, so the
     leg's `sed` reads a store id from it."""
-    assert export_ignored("openspec/config.yaml").read_text() == POINTER
+    assert export_ignored("openspec/config.yaml").read_text(encoding="utf-8") == POINTER
 
 
 def test_test_export_runs_make_check_inside_the_export():
     """`make test-export` covers the check, not only the suite."""
-    recipe = (ROOT / "Makefile").read_text().split("\ntest-export:", 1)[1].split("\n\n", 1)[0]
+    recipe = (ROOT / "Makefile").read_text(encoding="utf-8").split("\ntest-export:", 1)[1].split("\n\n", 1)[0]
     assert "$(MAKE) --no-print-directory check" in recipe
     assert recipe.index("check;") < recipe.index("pytest")

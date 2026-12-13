@@ -55,7 +55,7 @@ def world(tmp_path, monkeypatch):
     # tripwire there proves --json never looks for one.
     write_fake(bin_dir / "session-mail-send", TRIPWIRE)
     body = tmp_path / "body.md"
-    body.write_text("dear beta\n")
+    body.write_text("dear beta\n", encoding="utf-8")
 
     class World:
         pass
@@ -115,7 +115,7 @@ def _keyed_seat(world, monkeypatch):
     no ssh-keygen on this world's PATH, so the send goes unsigned and says so; the v2
     signature on every door is test_sender_v2's to prove. This proves the ROUTE."""
     pub = world.tmp / "session-key.pub"
-    pub.write_text("ssh-ed25519 AAAA test\n")
+    pub.write_text("ssh-ed25519 AAAA test\n", encoding="utf-8")
     monkeypatch.setenv("CLAUDE_SESSION_AGENT_SOCK", str(world.tmp / "agent.sock"))
     monkeypatch.setenv("CLAUDE_SESSION_PUB", str(pub))
 
@@ -177,7 +177,7 @@ def test_a_usage_refusal_is_an_object_too_in_words_that_fit_both_doors(world, ar
 
 def test_the_bodys_own_refusals_reach_a_file_and_a_stdin_alike(world):
     blank = world.tmp / "blank"
-    blank.write_text("  \n")
+    blank.write_text("  \n", encoding="utf-8")
     for args, stdin in ((["-f", str(blank)], None), (["-f", "-"], b" \n")):
         r, said = run("beta", "-s", "s", *args, "--json", input=stdin)
         assert r.exit_code == 2 and said["kind"] == "body" and said["sent"] == "no", r.output
@@ -338,7 +338,7 @@ def _host_on(word: str = "on", *more: str) -> None:
     into tmp): the switch, and any MORE lines (SM-792's cap)."""
     path = rules.locked_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(f"{line}\n" for line in (f"set subject-shorten {word}", *more)))
+    path.write_text("".join(f"{line}\n" for line in (f"set subject-shorten {word}", *more)), encoding="utf-8")
 
 
 def _send_it(world, door, subject, *more, body=True):
@@ -628,7 +628,7 @@ def _series(world) -> dict[str, int]:
     if not path.exists():
         return {}
     return {name: int(value) for name, value in
-            (line.rsplit(" ", 1) for line in path.read_text().splitlines()
+            (line.rsplit(" ", 1) for line in path.read_text(encoding="utf-8").splitlines()
              if line and not line.startswith("#"))}
 
 
@@ -674,7 +674,7 @@ def test_with_the_shortener_off_nothing_is_counted(world, collector):
     assert r.exit_code == 2 and not (collector / _metrics.FILE).exists()
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root writes anywhere")
+@pytest.mark.skipif(MODES_NOT_ENFORCED, reason="root writes anywhere")
 @pytest.mark.parametrize("door", ["cli", "json"])
 def test_an_unwritable_collector_is_a_notice_and_the_send_still_exits_0(world, door, collector):
     _host_on()
@@ -840,7 +840,7 @@ def test_a_seat_cannot_raise_the_cap_by_a_rules_file(world, door, monkeypatch):
     for f in (home / "seats" / "alpha" / "rules", world.tmp / ".sessionmail" / "rules.locked",
               home / "rules.locked"):
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(line)
+        f.write_text(line, encoding="utf-8")
     monkeypatch.setenv(rules.PAGE_RULES_VAR, line)
     r, said = _send_it(world, door, _over(11))
     _capped(world, r, said, door, _over(11), 11, 10)

@@ -31,7 +31,8 @@ file, and the caller must return while the gate is still shut.
 
 from __future__ import annotations
 
-import fcntl
+from platform_support import home_of_user
+import platform_support as fcntl   # flock on any host
 import os
 import re
 import shutil
@@ -52,7 +53,7 @@ LINK = ROOT / "hooks" / "notmuch-post-new"
 #: launchd's PATH: no /opt/homebrew/bin, no agent's `grep` shim.
 LAUNCHD_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 #: The hook's fallback list, read from the hook so the two cannot drift.
-NOTMUCH_PATHS = re.search(r'^NOTMUCH_PATHS="([^"]+)"$', HOOK.read_text(), re.M).group(1).split()
+NOTMUCH_PATHS = re.search(r'^NOTMUCH_PATHS="([^"]+)"$', HOOK.read_text(encoding="utf-8"), re.M).group(1).split()
 #: The binary the hook finds under Db's env (launchd's PATH, no
 #: SESSIONMAIL_NOTMUCH): notmuch on that PATH, else the list's first runnable.
 NOTMUCH = shutil.which("notmuch", path=LAUNCHD_PATH) or next(
@@ -60,7 +61,7 @@ NOTMUCH = shutil.which("notmuch", path=LAUNCHD_PATH) or next(
 #: The setting the hook reads first (src/sessionmail/_notmuch.py BINARY_VAR).
 BINARY_VAR = "SESSIONMAIL_NOTMUCH"
 #: The perl the seam detaches with, read from the hook.
-PERL = re.search(r"^PERL=(\S+)$", HOOK.read_text(), re.M).group(1)
+PERL = re.search(r"^PERL=(\S+)$", HOOK.read_text(encoding="utf-8"), re.M).group(1)
 INDEXED = "[index]\nheader.Supersedes=Supersedes\nheader.XSupersedes=X-Supersedes\n"
 
 
@@ -86,7 +87,7 @@ class Db:
         config.write_text(
             f"[database]\npath={self.root}\nhook_dir={hooks}\n"
             "[user]\nname=t\nprimary_email=t@example.invalid\n"
-            "[new]\ntags=unread\n" + (INDEXED if indexed else ""))
+            "[new]\ntags=unread\n" + (INDEXED if indexed else ""), encoding="utf-8")
         self.env = {**os.environ, "NOTMUCH_CONFIG": str(config), "HOME": str(self.home),
                     "XDG_CONFIG_HOME": str(tmp / "xdg"), "PATH": LAUNCHD_PATH}
         # BINARY_VAR too: conftest points it at a fake engine for every test,
@@ -105,7 +106,7 @@ class Db:
             (f"From: {sender}\n" if sender is not None else "") +
             f"To: alpha@example.invalid\n"
             f"Subject: item {self.count}\nDate: Sun, 09 Jun 2030 12:00:00 +0000\n"
-            f"Message-ID: <{msgid}>\n{headers}\nbody\n")
+            f"Message-ID: <{msgid}>\n{headers}\nbody\n", encoding="utf-8")
         return path
 
     def notmuch(self, *args: str) -> subprocess.CompletedProcess:
@@ -145,7 +146,7 @@ class Db:
             if not again.exists():
                 if not lock.exists():
                     return
-                with open(lock, "a") as f:
+                with open(lock, "a", encoding="utf-8") as f:
                     try:
                         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
                         fcntl.flock(f, fcntl.LOCK_UN)
@@ -238,7 +239,7 @@ def test_a_failed_count_leaves_the_carrier_pending(tmp_path):
         pytest.skip(f"no {NOTMUCH}: no notmuch for the hook to find")
     shim = tmp_path / "notmuch-shim"
     failing = f'#!/bin/sh\n[ "$1" = count ] && exit 1\nexec {NOTMUCH} "$@"\n'
-    shim.write_text(failing)
+    shim.write_text(failing, encoding="utf-8")
     shim.chmod(0o755)
     db = Db(tmp_path)
     db.env[BINARY_VAR] = str(shim)
@@ -247,7 +248,7 @@ def test_a_failed_count_leaves_the_carrier_pending(tmp_path):
     assert "superseded" in db.tags(old), "the retag does not depend on the count"
     assert "supersedes-applied" not in db.tags(new), "applied on a count that failed"
 
-    shim.write_text(f'#!/bin/sh\nexec {NOTMUCH} "$@"\n')
+    shim.write_text(f'#!/bin/sh\nexec {NOTMUCH} "$@"\n', encoding="utf-8")
     db.new()
     assert "supersedes-applied" in db.tags(new), "the next run did not retry"
 
@@ -542,7 +543,7 @@ def path_shim(tmp: Path, name: str = "notmuch") -> tuple[Path, Path]:
     bindir, log = tmp / "bin", tmp / "path-shim.log"
     bindir.mkdir()
     shim = bindir / name
-    shim.write_text(f'#!/bin/sh\necho "$1" >> {log}\nexec {NOTMUCH} "$@"\n')
+    shim.write_text(f'#!/bin/sh\necho "$1" >> {log}\nexec {NOTMUCH} "$@"\n', encoding="utf-8")
     shim.chmod(0o755)
     return bindir, log
 
@@ -562,7 +563,7 @@ def test_the_hook_finds_notmuch_on_a_scratch_path(tmp_path, how):
         db.env[BINARY_VAR] = name
     old, new = supersede(db)
     assert "superseded" in db.tags(old) and "supersedes-applied" in db.tags(new)
-    calls = log.read_text().split()
+    calls = log.read_text(encoding="utf-8").split()
     assert {"config", "search", "tag", "count"} <= set(calls), calls
 
 
@@ -600,7 +601,7 @@ def test_no_notmuch_anywhere_is_one_stderr_line_and_a_failure(tmp_path):
 def test_the_hook_names_no_notmuch_path_as_the_one_it_runs():
     """The Homebrew prefix may appear only as a candidate in NOTMUCH_PATHS
     (launchd's PATH has none), never assigned as THE binary."""
-    text = HOOK.read_text()
+    text = HOOK.read_text(encoding="utf-8")
     assert not re.search(r"^NOTMUCH=/", text, re.M), "a hardcoded NOTMUCH= is back"
     code = [line for line in text.splitlines()
             if "/opt/homebrew" in line and not line.lstrip().startswith("#")]
@@ -641,7 +642,7 @@ def batch_recorder(tmp: Path) -> tuple[Path, Path]:
         f'  n=$(/bin/ls {log} | /usr/bin/wc -l | /usr/bin/tr -d " ")\n'
         f'  /usr/bin/tee {log}/$n | {NOTMUCH} "$@"; exit $?\n'
         "fi\n"
-        f'exec {NOTMUCH} "$@"\n')
+        f'exec {NOTMUCH} "$@"\n', encoding="utf-8")
     shim.chmod(0o755)
     return shim, log
 
@@ -657,7 +658,7 @@ def test_keys_unset_the_tag_batch_is_byte_identical_to_todays(tmp_path):
     db.deliver("alpha", "a@example.invalid")
     db.deliver("memory", "m@example.invalid")
     db.new()
-    assert (log / "0").read_text() == TODAYS_BATCH
+    assert (log / "0").read_text(encoding="utf-8") == TODAYS_BATCH
     assert "agent" in db.tags("a@example.invalid") and "memory" not in db.tags("a@example.invalid")
     assert {"agent", "memory"} <= db.tags("m@example.invalid")
 
@@ -666,7 +667,7 @@ def test_keys_unset_the_tag_batch_is_byte_identical_to_todays(tmp_path):
     first = len(list(log.iterdir()))
     db.deliver("alpha", "b@example.invalid")
     db.new()
-    assert (log / str(first)).read_text() == TODAYS_BATCH, "an empty key is not unset"
+    assert (log / str(first)).read_text(encoding="utf-8") == TODAYS_BATCH, "an empty key is not unset"
 
 
 def store_db(tmp: Path) -> tuple[Db, Path]:
@@ -679,17 +680,17 @@ def store_db(tmp: Path) -> tuple[Db, Path]:
     for box in (store, store / "proj", store / "memory"):
         for sub in ("cur", "new", "tmp"):
             (box / sub).mkdir(parents=True)
-    (store / ".tm-store").write_text("")
-    text, n = re.subn(r"^path=.*$", f"path={store}", db.config.read_text(), flags=re.M)
+    (store / ".tm-store").write_text("", encoding="utf-8")
+    text, n = re.subn(r"^path=.*$", f"path={store}", db.config.read_text(encoding="utf-8"), flags=re.M)
     assert n == 1
-    db.config.write_text(text)
+    db.config.write_text(text, encoding="utf-8")
     return db, store
 
 
 def put(box: Path, msgid: str, n: int) -> None:
     (box / "new" / f"{1908540800 + n}.M1P1.test").write_text(
         f"From: beta@example.invalid\nTo: alpha@example.invalid\nSubject: s{n}\n"
-        f"Message-ID: <{msgid}>\n\nbody\n")
+        f"Message-ID: <{msgid}>\n\nbody\n", encoding="utf-8")
 
 
 STORE_MAIL = {"store.box@example.invalid": "", "proj@example.invalid": "proj",
@@ -751,9 +752,8 @@ def test_a_wheel_carries_every_notmuch_file_with_its_mode(tmp_path):
     # which then has no hatchling. Offline, the build reads the USER's uv
     # cache (uv's own store, nothing under ~/.mail), found by the passwd
     # entry since HOME no longer says.
-    import pwd
     env = {**os.environ}
-    env.setdefault("UV_CACHE_DIR", str(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".cache" / "uv"))
+    env.setdefault("UV_CACHE_DIR", str(Path(str(home_of_user())) / ".cache" / "uv"))
     run = subprocess.run([uv, "build", "--offline", "--wheel", "--out-dir", str(out), str(copy)],
                          capture_output=True, text=True, timeout=120, env=env)
     if run.returncode != 0 and ("network was disabled" in run.stderr or "offline" in run.stderr):
@@ -783,7 +783,7 @@ def test_both_artifacts_lines_name_the_index_at_delivery_files():
     """The twin of the next test, for SM-791's two postfix files: each is
     named in both artifacts lists, and is executable in the tree."""
     import tomllib
-    build = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["hatch"]["build"]["targets"]
+    build = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["hatch"]["build"]["targets"]
     for path in POSTFIX_INSERT_PATH:
         rel = path.relative_to(ROOT).as_posix()
         assert path.stat().st_mode & 0o111 == 0o111, f"{rel} is not executable"
@@ -795,7 +795,7 @@ def test_both_artifacts_lines_name_the_notmuch_dir():
     """The precedent's guard (pyproject's own comment): `artifacts` names
     the dir so a later exclude cannot drop it from the wheel silently."""
     import tomllib
-    build = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["hatch"]["build"]["targets"]
+    build = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["hatch"]["build"]["targets"]
     for target in ("wheel", "sdist"):
         assert "src/sessionmail/notmuch" in build[target]["artifacts"], target
 
@@ -832,11 +832,11 @@ class Recorder:
             f'echo "start pid=$$ pgid=$(/bin/ps -o pgid= -p $$ | /usr/bin/tr -d \' \') cwd=$(pwd)'
             f' guard=${{SESSIONMAIL_IN_POST_NEW_COMMAND:-}} path=$PATH" >> {self.runs}\n'
             f"{body}\n"
-            f'echo "end pid=$$" >> {self.runs}\n')
+            f'echo "end pid=$$" >> {self.runs}\n', encoding="utf-8")
         self.path.chmod(0o755)
 
     def lines(self) -> list[str]:
-        return self.runs.read_text().splitlines() if self.runs.exists() else []
+        return self.runs.read_text(encoding="utf-8").splitlines() if self.runs.exists() else []
 
     def starts(self) -> list[str]:
         return [line for line in self.lines() if line.startswith("start ")]
@@ -855,12 +855,12 @@ def gated(tmp: Path, name: str = "recorder", then: str = "") -> tuple[Recorder, 
 def copy_hook(tmp: Path, name: str, *edits: tuple[str, str, int]) -> Path:
     """A copy of the hook with each (pattern, replacement) applied exactly
     once (re.M)."""
-    text = HOOK.read_text()
+    text = HOOK.read_text(encoding="utf-8")
     for pattern, replacement, flags in edits:
         text, n = re.subn(pattern, replacement, text, flags=re.M | flags)
         assert n == 1, f"the hook's {pattern!r} line moved"
     hook = tmp / name
-    hook.write_text(text)
+    hook.write_text(text, encoding="utf-8")
     hook.chmod(0o755)
     return hook
 
@@ -904,7 +904,7 @@ def test_unset_the_hook_is_what_it_was(seam, tmp_path):
     control sets the key on the same copy and the shim is called."""
     called = tmp_path / "perl-called"
     shim = tmp_path / "perl-shim"
-    shim.write_text(f"#!/bin/sh\necho \"$@\" >> {called}\n")
+    shim.write_text(f"#!/bin/sh\necho \"$@\" >> {called}\n", encoding="utf-8")
     shim.chmod(0o755)
     hook = copy_hook(tmp_path, "post-new-perl-shim", (r"^PERL=\S+$", f"PERL={shim}", 0))
     tmpdir = tmp_path / "tmpdir"
@@ -938,7 +938,7 @@ def test_set_the_command_runs_once_per_batch(seam, tmp_path):
     rec = tmp_path / "env-recorder"
     rec.write_text("#!/usr/bin/perl\n"
                    f'open my $f, ">>", "{out}" or die;\n'
-                   'use Cwd; print $f join(" ", $$, getpgrp(), getcwd(), sort keys %ENV), "\\n";\n')
+                   'use Cwd; print $f join(" ", $$, getpgrp(), getcwd(), sort keys %ENV), "\\n";\n', encoding="utf-8")
     rec.chmod(0o755)
     db = seam()
     db.env["SM_TEST_MARKER"] = "caller-only"
@@ -949,14 +949,14 @@ def test_set_the_command_runs_once_per_batch(seam, tmp_path):
     assert run.returncode == 0 and run.stderr == ""
     db.quiet()
 
-    lines = out.read_text().splitlines()
+    lines = out.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1, lines
     pid, pgid, cwd, *names = lines[0].split()
     assert pid == pgid, "the command does not lead its own process group"
     assert cwd == "/"
     assert set(names) == {"HOME", "PATH", "NOTMUCH_CONFIG", "SESSIONMAIL_IN_POST_NEW_COMMAND"}, names
     assert all("agent" in db.tags(f"b{i}@example.invalid") for i in range(3))
-    log = (db.state / "log").read_text()
+    log = (db.state / "log").read_text(encoding="utf-8")
     assert f"start {rec}" in log and "end exit=0" in log, log
 
 
@@ -972,7 +972,7 @@ def test_the_command_gets_launchds_path_and_the_guard(seam, tmp_path):
     db.quiet()
     [start] = rec.starts()
     assert f"path={LAUNCHD_PATH}" in start and "guard=1" in start and "cwd=/ " in start, start
-    assert (tmp_path / "vals").read_text().strip() == \
+    assert (tmp_path / "vals").read_text(encoding="utf-8").strip() == \
         f"home={db.home} config={db.env['NOTMUCH_CONFIG']}"
 
 
@@ -1009,7 +1009,7 @@ def test_a_failing_command_leaves_the_hook_alone(seam, tmp_path):
     assert run.returncode == 0 and run.stderr == ""
     db.quiet()
     assert "agent" in db.tags("d@example.invalid")
-    log = (db.state / "log").read_text()
+    log = (db.state / "log").read_text(encoding="utf-8")
     assert "boom-on-stderr" in log and "end exit=7" in log, log
 
 
@@ -1049,13 +1049,13 @@ def test_a_hung_command_is_killed_at_the_timeout(seam, tmp_path):
     db.deliver("alpha", "f@example.invalid")
     db.new()
     db.quiet()
-    log = (db.state / "log").read_text()
+    log = (db.state / "log").read_text(encoding="utf-8")
     assert "end timeout=1s" in log, log
     db.deliver("alpha", "f2@example.invalid")
     db.new()
     db.quiet()
     assert len(rec.starts()) == 2, rec.lines()
-    assert (db.state / "log").read_text().count("end exit=0") == 1
+    assert (db.state / "log").read_text(encoding="utf-8").count("end exit=0") == 1
 
 
 def test_the_commands_own_notmuch_new_does_not_refire(seam, tmp_path):
@@ -1161,11 +1161,11 @@ def test_a_relative_command_is_refused_in_the_log(seam, tmp_path):
         assert run.returncode == 0 and run.stderr == ""
         db.quiet()
         assert f"not run: '{value}' is not an absolute path to an executable" in \
-            (db.state / "log").read_text()
+            (db.state / "log").read_text(encoding="utf-8")
     assert rec.lines() == []
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores the mode")
+@pytest.mark.skipif(MODES_NOT_ENFORCED, reason="root ignores the mode")
 @pytest.mark.parametrize("shell", ["/bin/sh", "/bin/dash"])
 def test_an_unwritable_state_dir_is_silent(seam, tmp_path, shell):
     """Key set, state dir mode 555 with no `again`: rc 0, nothing on
@@ -1189,7 +1189,7 @@ def test_an_unwritable_state_dir_is_silent(seam, tmp_path, shell):
     assert rec.lines() == []
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores the mode")
+@pytest.mark.skipif(MODES_NOT_ENFORCED, reason="root ignores the mode")
 def test_an_again_it_cannot_clear_ends_the_runner(seam, tmp_path):
     """Run 1 is held; an insert sets `again`; the state dir goes to 555; on
     release the runner cannot clear `again`, logs why and exits instead of
@@ -1204,7 +1204,7 @@ def test_an_again_it_cannot_clear_ends_the_runner(seam, tmp_path):
     db.insert("s1@example.invalid")
     db.state.chmod(0o555)
     gate.touch()
-    wait_for(lambda: "cannot clear again" in (db.state / "log").read_text(), "the runner logged why")
+    wait_for(lambda: "cannot clear again" in (db.state / "log").read_text(encoding="utf-8"), "the runner logged why")
     wait_for(lambda: not runner_alive(db.state), "the runner exited")
     assert (db.state / "again").exists()
     assert len(rec.starts()) == 1
@@ -1252,7 +1252,7 @@ def _lay_post_new(home: Path, case: str) -> None:
         old.mkdir(parents=True)
     if case in ("new", "stranded", "old-links-new"):
         new.mkdir(parents=True)
-        (new / "kept").write_text("from elsewhere\n")
+        (new / "kept").write_text("from elsewhere\n", encoding="utf-8")
     if case == "old-links-new":
         old.parent.mkdir(parents=True)
         old.symlink_to(new)
@@ -1261,7 +1261,7 @@ def _lay_post_new(home: Path, case: str) -> None:
         new.parent.mkdir(parents=True)
     if case == "new-a-file":
         new.parent.mkdir(parents=True)
-        new.write_text("not a folder\n")
+        new.write_text("not a folder\n", encoding="utf-8")
 
 
 def _names(top: Path) -> list[str]:
@@ -1282,7 +1282,7 @@ def _snapshot(home: Path) -> dict[str, str | None]:
         elif p.is_dir():
             out[str(rel)] = " ".join(_names(p))
         elif p.is_file():
-            out[str(rel)] = p.read_text()
+            out[str(rel)] = p.read_text(encoding="utf-8")
         else:
             out[str(rel)] = None
     return out
@@ -1315,7 +1315,7 @@ def test_the_seam_state_folder_is_chosen_by_the_state_rule(seam, tmp_path, monke
 
     assert len(rec.starts()) == 1, rec.lines()
     assert {"lock", "log"} <= set(_names(chosen)), _names(chosen)
-    assert f"start {rec.path}" in (chosen / "log").read_text()
+    assert f"start {rec.path}" in (chosen / "log").read_text(encoding="utf-8")
     after = _snapshot(db.home)
     other = str(PN_NEW if PN_CASES[case] == PN_OLD else PN_OLD)
     if case != "old-links-new":                # there the two are one folder
@@ -1325,7 +1325,7 @@ def test_the_seam_state_folder_is_chosen_by_the_state_rule(seam, tmp_path, monke
     if PN_CASES[case] == PN_NEW and case != "old-links-new":
         assert after[str(PN_OLD)] is None, "the old folder was made"
     if case in ("new", "old-links-new", "stranded"):
-        assert (db.home / PN_NEW / "kept").read_text() == "from elsewhere\n"
+        assert (db.home / PN_NEW / "kept").read_text(encoding="utf-8") == "from elsewhere\n"
     assert not elsewhere.exists() and list(tmpdir.iterdir()) == []
 
 
@@ -1344,7 +1344,7 @@ def test_the_lock_is_taken_in_the_chosen_folder(seam, tmp_path, case):
     db.deliver("alpha", "l0@example.invalid")
     db.new()
     wait_for(lambda: len(rec.starts()) == 1, "run 1 started")
-    with open(chosen / "lock", "a") as f:
+    with open(chosen / "lock", "a", encoding="utf-8") as f:
         with pytest.raises(BlockingIOError):
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
     if case != "old-links-new":
@@ -1380,7 +1380,7 @@ def test_a_file_at_the_new_leaf_is_the_fresh_default_and_the_seam_is_silent(seam
     run = db.new()
     assert run.returncode == 0 and run.stderr == ""
     assert rec.starts() == []
-    assert (db.home / PN_NEW).read_text() == "not a folder\n"
+    assert (db.home / PN_NEW).read_text(encoding="utf-8") == "not a folder\n"
     assert not os.path.lexists(db.home / PN_OLD)
 
 
@@ -1410,7 +1410,7 @@ def test_unmigrated_the_seam_leaves_what_the_base_hook_leaves(seam, tmp_path, ca
         run = db.new()
         db.quiet()
         log = [re.sub(r"^\S+ \[\d+\] ", "", line).replace(str(rec.path), "REC")
-               for line in (db.state / "log").read_text().splitlines()]
+               for line in (db.state / "log").read_text(encoding="utf-8").splitlines()]
         log = [re.sub(r"secs=\d+", "secs=N", line) for line in log]
         seen.append((run.returncode, run.stderr, _names(db.home), log, len(rec.starts())))
     assert seen[0] == seen[1]

@@ -153,7 +153,7 @@ def test_the_tarball_walk_keeps_shipped_files_and_leaves_generated_ones(tmp_path
                 ".claude-plugin/plugin.json", ".venv/lib/x.md", ".git/config",
                 ".pytest_cache/v/x", "src/p/__pycache__/m.pyc", "src/p.egg-info/PKG-INFO"]:
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / rel).write_text("x\n")
+        (tmp_path / rel).write_text("x\n", encoding="utf-8")
     walked = [p.relative_to(tmp_path).as_posix() for p in shipped_files(tmp_path, checkout=False)]
     assert walked == [".claude-plugin/plugin.json", ".gitattributes", "README.md",
                       "docs/a.md", "src/p/m.py"]

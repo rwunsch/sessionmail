@@ -20,6 +20,7 @@ import datetime
 import json
 import os
 import signal
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -28,6 +29,7 @@ import pytest
 
 import _leaves
 import tool_call
+from platform_support import executable_script_reason, posix_only_reason
 from fake_launchctl import FakeLaunchctl
 from fake_systemctl import FakeSystemctl
 from fakes import claude_interactive, fake_scutil_only, write_fake  # fake_scutil_only: re-exported (test_host_rule)
@@ -76,7 +78,7 @@ def write_operator(home, text: str | None):
             path.unlink()
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     return path
 
 
@@ -98,7 +100,7 @@ def write_mail_settings(home, text: str | None):
             path.unlink()
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     return path
 
 
@@ -177,6 +179,33 @@ def interpreter_path(shim_dir: Path, path: str) -> str:
 
 
 @pytest.fixture(autouse=True)
+def _posix_programs_skip_on_windows(monkeypatch):
+    """On Windows, a test that starts `/bin/sh`, `true`, `sleep` or a `#!` script,
+    or makes a `#!` stub executable, is skipped, naming it, instead of failing with
+    WinError 2 or 193 or "no MTA". Nothing happens on a POSIX host."""
+    if os.name != "nt":
+        return
+    real = subprocess.Popen.__init__
+
+    def guarded(self, *args, **kwargs):
+        why = posix_only_reason(args, kwargs)
+        if why is not None:
+            pytest.skip(why)
+        real(self, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess.Popen, "__init__", guarded)
+    real_chmod = os.chmod
+
+    def chmod(path, mode, *args, **kwargs):
+        why = executable_script_reason(path, mode)
+        if why is not None:
+            pytest.skip(why)
+        real_chmod(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(os, "chmod", chmod)
+
+
+@pytest.fixture(autouse=True)
 def hermetic(tmp_path_factory, monkeypatch):
     sandbox = tmp_path_factory.mktemp("hermetic")
     # EVERY `SESSIONMAIL_*` the runner carries goes first (SM-150 rca-001
@@ -202,6 +231,21 @@ def hermetic(tmp_path_factory, monkeypatch):
     # it, as several already do; never relax this line to fix one.
     (sandbox / "user").mkdir()   # a HOME that exists, as a real one does
     monkeypatch.setenv("HOME", str(sandbox / "user"))
+    if os.name == "nt":
+        # Windows' expanduser and Path.home() read USERPROFILE, never HOME: left
+        # alone, every `~` in the product would reach the real profile.
+        monkeypatch.setenv("USERPROFILE", str(sandbox / "user"))
+        monkeypatch.delenv("HOMEPATH", raising=False)
+        monkeypatch.delenv("HOMEDRIVE", raising=False)
+        # A test that sets HOME itself means "the home": make it USERPROFILE's too.
+        set_env = monkeypatch.setenv
+
+        def setenv(name, value, prepend=None):
+            set_env(name, value, prepend)
+            if name == "HOME":
+                set_env("USERPROFILE", value)
+
+        monkeypatch.setenv = setenv
     # A session's mail state (ride, stamps, marks, key) is under the SESSION
     # DIR sessiontools keeps (session-settings 3.3a): `$HOME/.session/sessions/
     # <sid>/mail/`, or `$SESSIONS_DIR/<sid>/mail/` - a launcher may set
@@ -399,7 +443,7 @@ def hermetic(tmp_path_factory, monkeypatch):
     xdg = sandbox / "xdg"
     profile = xdg / "notmuch" / "sessionkit" / "config"
     profile.parent.mkdir(parents=True)
-    profile.write_text(f"[database]\npath={sandbox / 'no-notmuch-database'}\n")
+    profile.write_text(f"[database]\npath={sandbox / 'no-notmuch-database'}\n", encoding="utf-8")
     monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg))
     # And any notmuch the suite runs outside sessionmail's own calls reads
     # a config that does not exist ("cannot load config file").
@@ -716,7 +760,7 @@ def _port_rail(tmp_path_factory) -> str:
         here = Path(__file__).resolve().parent.parent / "src" / "sessionmail" / "mhs"
         shim = tmp_path_factory.mktemp("port-rail") / "bash"
         shim.write_text(PORT_RAIL_SHIM.format(python=sys.executable, bash=bash,
-                                              bashless=str(here / "bashless.py")))
+                                              bashless=str(here / "bashless.py")), encoding="utf-8")
         shim.chmod(0o755)
         _PORT_RAIL_PATH = str(shim)
     return _PORT_RAIL_PATH

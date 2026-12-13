@@ -127,7 +127,7 @@ def verify(mail: Path, cwd: Path, **env):
 
 def plant(where: Path, module: str) -> Path:
     where.mkdir()
-    (where / f"{module}.py").write_text(PLANTS[module])
+    (where / f"{module}.py").write_text(PLANTS[module], encoding="utf-8")
     return where
 
 
@@ -219,16 +219,16 @@ def trusted(tmp_path):
     mail = tmp_path / "trusted.eml"
     mail.write_bytes(("\n".join(lines) + "\n\n").encode() + body)
 
-    keytype, blob = Path(f"{key}.pub").read_text().split()[:2]
+    keytype, blob = Path(f"{key}.pub").read_text(encoding="utf-8").split()[:2]
     import base64, hashlib
     h = hashlib.sha256(base64.b64decode(blob)).digest()[:16].hex()
     sid = f"{h[0:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:32]}"
     reg = tmp_path / "registry"
     (reg / "certs").mkdir(parents=True)
     cert = reg / "certs" / f"{sid}.cert"
-    cert.write_text(f"session-birth-v1\nsession-id: {sid}\npubkey: {keytype} {blob}\nagent: eve\n")
-    bpub = " ".join(Path(f"{bkey}.pub").read_text().split()[:2])
-    (reg / "allowed_signers").write_text(f'{BLESS_PRINCIPAL} namespaces="{BLESS_NS}" {bpub}\n')
+    cert.write_text(f"session-birth-v1\nsession-id: {sid}\npubkey: {keytype} {blob}\nagent: eve\n", encoding="utf-8")
+    bpub = " ".join(Path(f"{bkey}.pub").read_text(encoding="utf-8").split()[:2])
+    (reg / "allowed_signers").write_text(f'{BLESS_PRINCIPAL} namespaces="{BLESS_NS}" {bpub}\n', encoding="utf-8")
     copy = tmp_path / "bless-input"
     copy.write_bytes(cert.read_bytes())
     subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(bkey), "-n", BLESS_NS, str(copy)],
@@ -298,7 +298,7 @@ def test_sessionmail_origin_still_qualifies_a_captured_wire(tmp_path):
     import json
     from sessionmail import _sig
     d = Path(__file__).parent / "fixtures" / "sig_v2"
-    origin = json.loads((d / "vectors.json").read_text())["vectors"]["single"]["origin"]
+    origin = json.loads((d / "vectors.json").read_text(encoding="utf-8"))["vectors"]["single"]["origin"]
     value = [v for n, v in _sig.fields((d / "single.eml").read_bytes()) if n == "x-session-signature"][0]
     wire = tmp_path / "single.wire.eml"
     wire.write_bytes(_sig.insert_header((d / "single.wire").read_bytes(),

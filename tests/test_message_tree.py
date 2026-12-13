@@ -21,7 +21,7 @@ def run(*args):
 def reply(box, key, subject, parent, **kw):
     mid = deliver(box, "alpha", key, subject=subject, **kw)
     p = box / "alpha" / "new" / f"{key}.M1P1.host"
-    p.write_text(p.read_text().replace("Subject:", f"In-Reply-To: <{parent}>\r\nReferences: <{parent}>\r\nSubject:", 1))
+    p.write_text(p.read_text(encoding="utf-8").replace("Subject:", f"In-Reply-To: <{parent}>\r\nReferences: <{parent}>\r\nSubject:", 1), encoding="utf-8")
     return mid
 
 

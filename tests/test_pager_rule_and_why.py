@@ -88,7 +88,7 @@ def snapshot(root: Path) -> dict[str, bytes]:
 def test_add_writes_the_session_layer_by_default(rig):
     result = pager_cmd("rule", "add", "ride", "from:*@delta.chat")
     assert result.exit_code == EX_OK, (result.stdout, result.stderr)
-    assert session_file(rig).read_text() == "ride from:*@delta.chat\n"
+    assert session_file(rig).read_text(encoding="utf-8") == "ride from:*@delta.chat\n"
     assert str(session_file(rig)) in result.stdout
     assert not seat_file(rig).exists()
 
@@ -96,7 +96,7 @@ def test_add_writes_the_session_layer_by_default(rig):
 def test_a_quoted_rule_is_one_argument_as_the_spec_writes_it(rig):
     result = pager_cmd("rule", "add", "wake x-project:atomnote")
     assert result.exit_code == EX_OK, result.stderr
-    assert session_file(rig).read_text() == "wake x-project:atomnote\n"
+    assert session_file(rig).read_text(encoding="utf-8") == "wake x-project:atomnote\n"
 
 
 def test_the_added_rule_decides_the_next_verdict(rig):
@@ -113,7 +113,7 @@ def test_add_keeps_what_the_file_already_holds_comments_too(rig):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("# mine\nride to:kith@*", encoding="utf-8")       # no final newline
     assert pager_cmd("rule", "add", "wake", "from:eve@*").exit_code == EX_OK
-    assert path.read_text() == "# mine\nride to:kith@*\nwake from:eve@*\n"
+    assert path.read_text(encoding="utf-8") == "# mine\nride to:kith@*\nwake from:eve@*\n"
 
 
 def test_adding_a_rule_already_there_changes_nothing(rig):
@@ -156,7 +156,7 @@ def test_remove_takes_the_rule_out_and_keeps_the_rest(rig):
     path.write_text("# mine\nride to:kith@*\nwake from:eve@*  # eve\n", encoding="utf-8")
     result = pager_cmd("rule", "remove", "wake", "from:eve@*")
     assert result.exit_code == EX_OK, result.stderr
-    assert path.read_text() == "# mine\nride to:kith@*\n"
+    assert path.read_text(encoding="utf-8") == "# mine\nride to:kith@*\n"
 
 
 def test_removing_a_rule_that_is_not_there_changes_nothing(rig):
@@ -166,7 +166,7 @@ def test_removing_a_rule_that_is_not_there_changes_nothing(rig):
     result = pager_cmd("rule", "remove", "ride", "*")
     assert result.exit_code == EX_NOTHING
     assert "nothing changed" in result.stdout
-    assert path.read_text() == "ride to:kith@*\n"
+    assert path.read_text(encoding="utf-8") == "ride to:kith@*\n"
 
 
 def test_list_shows_the_session_layer_with_line_numbers(rig):
@@ -270,10 +270,10 @@ def test_ivan_and_judy_may_write_their_seat_layer(rig, monkeypatch, who):
     seat = as_seat(monkeypatch, who)
     result = pager_cmd("rule", "add", "--seat", "ride", "from:*@delta.chat")
     assert result.exit_code == EX_OK, result.stderr
-    assert (Path(seat.root) / rules.RULES_FILE).read_text() == "ride from:*@delta.chat\n"
+    assert (Path(seat.root) / rules.RULES_FILE).read_text(encoding="utf-8") == "ride from:*@delta.chat\n"
     removed = pager_cmd("rule", "remove", "--seat", "ride from:*@delta.chat")
     assert removed.exit_code == EX_OK, removed.stderr
-    assert (Path(seat.root) / rules.RULES_FILE).read_text() == ""
+    assert (Path(seat.root) / rules.RULES_FILE).read_text(encoding="utf-8") == ""
 
 
 def test_ivan_may_write_the_locked_file_and_its_set_lines(rig, monkeypatch):
@@ -281,7 +281,7 @@ def test_ivan_may_write_the_locked_file_and_its_set_lines(rig, monkeypatch):
     assert pager_cmd("rule", "add", "--locked", "wake! from:eve@*").exit_code == EX_OK
     assert pager_cmd("rule", "add", "--locked", "set urgent $operator eve@*").exit_code == EX_OK
     path = rules.locked_path()
-    assert path.read_text() == "wake! from:eve@*\nset urgent $operator eve@*\n"
+    assert path.read_text(encoding="utf-8") == "wake! from:eve@*\nset urgent $operator eve@*\n"
     settings = rules.load_layers(None, SESSION).settings
     assert settings.urgent == ("$operator", "eve@*")
 
@@ -310,7 +310,7 @@ def test_a_good_shorten_cap_is_written_to_the_locked_file(rig, monkeypatch):
     as_seat(monkeypatch, "ivan")
     result = pager_cmd("rule", "add", "--locked", "set subject-shorten-max 24")
     assert result.exit_code == EX_OK, result.stderr
-    assert rules.locked_path().read_text() == "set subject-shorten-max 24\n"
+    assert rules.locked_path().read_text(encoding="utf-8") == "set subject-shorten-max 24\n"
     assert rules.shorten_max(rules.read_settings()) == 24
 
 
@@ -320,7 +320,7 @@ def test_a_start_rule_added_says_nothing_honours_it_yet(rig, monkeypatch):
     result = pager_cmd("rule", "add", "start", "from:eve@*")
     assert result.exit_code == EX_OK, result.stderr
     assert "nothing honours" in result.stdout
-    assert session_file(rig).read_text() == "start from:eve@*\n"
+    assert session_file(rig).read_text(encoding="utf-8") == "start from:eve@*\n"
 
 
 def test_seat_and_locked_together_is_a_usage_error(rig, monkeypatch):
@@ -336,7 +336,7 @@ def verdicts(rig) -> list[dict]:
     path = _seat.verdicts_path(rig.seat, SESSION)
     if not path.exists():
         return []
-    return [json.loads(ln) for ln in path.read_text().splitlines() if ln.strip()]
+    return [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
 
 
 def test_the_verdicts_file_lives_beside_the_marks(rig):

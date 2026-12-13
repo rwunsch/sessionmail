@@ -630,7 +630,7 @@ print(json.dumps(out))
 
 def reader(d, files, block=False, env=None, mhs=MHS):
     helper = os.path.join(d, "helper.py")
-    with open(helper, "w") as fh:
+    with open(helper, "w", encoding="utf-8") as fh:
         fh.write(HELPER)
     # As production runs it (SM-878): on the package's Python, and naming it in
     # $SESSIONMAIL_PYTHON, as mhs-thread does for itself as a script.
@@ -745,7 +745,7 @@ def test_a_named_verifier_is_never_second_guessed(corpus, tmp_path):
     """SESSION_MAIL_VERIFY (the tests' stub) is THE verifier: no port."""
     d, files, _ = corpus
     stub = tmp_path / "stub"
-    stub.write_text("#!/bin/sh\nexit 1\n")
+    stub.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
     stub.chmod(0o755)
     env = {**_env(), "SESSION_MAIL_VERIFY": str(stub)}
     good = files["good"][0]
@@ -769,12 +769,12 @@ def test_the_gate_follows_the_wrappers_interpreter_rule(corpus, tmp_path):
     good = files["good"][0]
     other = tmp_path / "other"
     other.mkdir()
-    (other / "python3").write_text("#!/bin/sh\nexit 97\n")
+    (other / "python3").write_text("#!/bin/sh\nexit 97\n", encoding="utf-8")
     (other / "python3").chmod(0o755)
     base = {**_env(), "PATH": os.pathsep.join(
         [str(other), os.path.dirname(shutil.which("ssh-keygen")), "/usr/bin", "/bin"])}
     helper = os.path.join(str(tmp_path), "helper.py")
-    with open(helper, "w") as fh:
+    with open(helper, "w", encoding="utf-8") as fh:
         fh.write(HELPER)
 
     def gate(**extra):
@@ -811,7 +811,7 @@ def test_a_changed_reference_turns_the_port_off(corpus, tmp_path):
     shutil.copytree(HERE, mhs_dir, ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy2(SIG, tmp_path / "_sig.py")   # an install: the reference needs it (SM-787)
     ref = mhs_dir / "session-mail-verify"
-    ref.write_text(ref.read_text().replace("\ndef canonical(msg)", "\n# a comment\ndef canonical(msg)", 1))
+    ref.write_text(ref.read_text(encoding="utf-8").replace("\ndef canonical(msg)", "\n# a comment\ndef canonical(msg)", 1), encoding="utf-8")
     good = files["good"][0]
     got = reader(d, [good], mhs=str(mhs_dir / "mhs-thread"))
     assert got["port"] is False and got["v"][good][0] is None
@@ -827,10 +827,10 @@ def test_a_changed_wrapper_turns_the_port_off(corpus, tmp_path):
     shutil.copytree(HERE, mhs_dir, ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy2(SIG, tmp_path / "_sig.py")   # an install: the reference needs it (SM-787)
     ref = mhs_dir / "session-mail-verify"
-    text = ref.read_text()
+    text = ref.read_text(encoding="utf-8")
     head = text.index("<<'PYEOF'\n")
-    ref.write_text(text.replace("\n#", "\n# wrapper edit\n#", 1))
-    assert ref.read_text()[ref.read_text().index("<<'PYEOF'\n"):] == text[head:]
+    ref.write_text(text.replace("\n#", "\n# wrapper edit\n#", 1), encoding="utf-8")
+    assert ref.read_text(encoding="utf-8")[ref.read_text(encoding="utf-8").index("<<'PYEOF'\n"):] == text[head:]
     good = files["good"][0]
     got = reader(d, [good], mhs=str(mhs_dir / "mhs-thread"))
     assert got["port"] is False and got["v"][good][0] is None

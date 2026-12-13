@@ -56,10 +56,10 @@ def order(tmp_path, monkeypatch):
     monkeypatch.delenv(_fresh.VAR, raising=False)
     profile = _index.profile_config()
     profile.parent.mkdir(parents=True)
-    profile.write_text("[database]\npath=/nonexistent\n")
+    profile.write_text("[database]\npath=/nonexistent\n", encoding="utf-8")
     _index.clear_cache()
     assert _index.resolve().host
-    yield lambda: log.read_text().splitlines() if log.exists() else []
+    yield lambda: log.read_text(encoding="utf-8").splitlines() if log.exists() else []
     _index.clear_cache()
 
 
@@ -118,7 +118,7 @@ def test_a_refused_profile_does_not_refresh(order):
 
 def test_store_mode_does_not_refresh(order, monkeypatch, tmp_path):
     home = Path(os.environ["HOME"])
-    (home / ".notmuch-config.somestore").write_text("[database]\npath=/nonexistent\n")
+    (home / ".notmuch-config.somestore").write_text("[database]\npath=/nonexistent\n", encoding="utf-8")
     monkeypatch.setenv(_index.VAR, _index.STORE)
     monkeypatch.setenv("NOTMUCH_PROFILE", "somestore")
     _index.clear_cache()

@@ -33,7 +33,7 @@ SEAT = "proj+task.worker"          # a seat name, so it has a seat layer (`_laye
 
 def write(path: Path, data) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(data if isinstance(data, str) else json.dumps(data))
+    path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
     return path
 
 
@@ -207,7 +207,7 @@ def test_the_modes_and_the_gitignore(seat, monkeypatch):
     assert cd.as_posix().endswith(f"/{SESSION}/log/mail/capture"), "the rework ruling's path"
     assert stat.S_IMODE(log_dir().stat().st_mode) == 0o700
     assert stat.S_IMODE(cd.stat().st_mode) == 0o700
-    assert (cd / ".gitignore").read_text() == "*\n", "as mail/'s: ignore everything"
+    assert (cd / ".gitignore").read_text(encoding="utf-8") == "*\n", "as mail/'s: ignore everything"
     for p in cd.iterdir():
         assert stat.S_IMODE(p.stat().st_mode) == 0o600, p.name
 
@@ -244,7 +244,7 @@ def test_a_capture_that_cannot_be_written_costs_only_the_capture(seat, monkeypat
     monkeypatch.setenv(_injectlog.CAPTURE_VAR, "on")
     d = log_dir()
     d.mkdir(parents=True)
-    (d / _injectlog.CAPTURE_DIR).write_text("a FILE where capture/ goes")
+    (d / _injectlog.CAPTURE_DIR).write_text("a FILE where capture/ goes", encoding="utf-8")
     r = batch()
     assert r.exit_code == 0 and context(r)
     [row] = rows()
@@ -256,7 +256,7 @@ def test_a_repeated_seq_never_overwrites_a_capture(seat, monkeypatch):
     capture is made O_EXCL, so the first bytes stay and the row says none."""
     monkeypatch.setenv(_injectlog.CAPTURE_VAR, "on")
     _injectlog.write(SESSION, via="batch", s="first", seat=seat)
-    (log_dir() / _injectlog.SEQ_FILE).write_text("garbage")
+    (log_dir() / _injectlog.SEQ_FILE).write_text("garbage", encoding="utf-8")
     assert _injectlog.write(SESSION, via="batch", s="second", seat=seat) == 1
     first, second = rows()
     assert captured(first) == b"first"
@@ -299,7 +299,7 @@ for i in range(int(sys.argv[2])):
 def test_concurrent_writers_say_capture_full_exactly_once(seat, monkeypatch, tmp_path):
     monkeypatch.setenv(_injectlog.CAPTURE_VAR, "on")
     script = tmp_path / "full.py"
-    script.write_text(FULL_WRITER)
+    script.write_text(FULL_WRITER, encoding="utf-8")
     env = dict(os.environ)
     env["PYTHONPATH"] = str(Path(_injectlog.__file__).resolve().parents[1])
     procs = [subprocess.Popen([sys.executable, str(script), SESSION, "40", via], env=env)

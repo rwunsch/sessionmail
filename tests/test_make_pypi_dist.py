@@ -68,9 +68,9 @@ def rig(tmp_path):
     work = tmp_path / "repo"
     (work / "docs").mkdir(parents=True)
     shutil.copy(ROOT / "Makefile", work / "Makefile")
-    (work / "pyproject.toml").write_text(f'[project]\nname = "sessionmail"\nversion = "{VERSION}"\n')
-    (work / "README.md").write_text(README)
-    (work / "docs" / "pager.md").write_text("# pager\n")
+    (work / "pyproject.toml").write_text(f'[project]\nname = "sessionmail"\nversion = "{VERSION}"\n', encoding="utf-8")
+    (work / "README.md").write_text(README, encoding="utf-8")
+    (work / "docs" / "pager.md").write_text("# pager\n", encoding="utf-8")
     git(work, "init", "-q")
     git(work, "add", "-A")
     git(work, "commit", "-q", "-m", "x")
@@ -91,7 +91,7 @@ def rig(tmp_path):
         'while [ $# -gt 0 ]; do [ "$1" = --out-dir ] && out="$2"; shift; done\n'
         'mkdir -p "$out"\n'
         f'touch "$out/sessionmail-{VERSION}-py3-none-any.whl" "$out/sessionmail-{VERSION}.tar.gz"\n'
-    )
+    , encoding="utf-8")
     uv.chmod(0o755)
     kit = tmp_path / "kit"
     (kit / "scripts").mkdir(parents=True)
@@ -133,7 +133,7 @@ def rig(tmp_path):
         f"        f.write({MARK!r})\n"
         "if sys.argv[1] == 'check':\n"
         "    sys.exit(int(os.environ.get('STUB_CHECK_EXIT', '0')))\n"
-    )
+    , encoding="utf-8")
     remote = tmp_path / "public.git"
     git(tmp_path, "clone", "-q", "--bare", str(work), str(remote))
     return {"work": work, "bin": bin_, "log": log, "kit": kit, "stub": stub, "remote": remote,
@@ -152,7 +152,7 @@ def make(rig, *assignments: str, env_extra: dict | None = None) -> subprocess.Co
 
 
 def calls(rig) -> list[str]:
-    return rig["log"].read_text().splitlines() if rig["log"].exists() else []
+    return rig["log"].read_text(encoding="utf-8").splitlines() if rig["log"].exists() else []
 
 
 def kit_env(kit: str) -> dict:
@@ -169,7 +169,7 @@ def move_the_local_tag(rig) -> tuple[str, str]:
     returns (public sha, local sha)."""
     work = rig["work"]
     public = git(work, "rev-parse", f"{TAG}^{{commit}}").strip()
-    (work / "docs" / "pager.md").write_text("# pager, after the tag\n")
+    (work / "docs" / "pager.md").write_text("# pager, after the tag\n", encoding="utf-8")
     git(work, "commit", "-q", "-am", "after the tag")
     git(work, "tag", "-f", TAG)
     local = git(work, "rev-parse", f"{TAG}^{{commit}}").strip()
@@ -260,7 +260,7 @@ def test_an_annotated_public_tag_is_judged_by_its_commit(rig, kit) -> None:
 
 
 def test_the_recipe_runs_the_kits_tag_check_not_a_bare_ls_remote() -> None:
-    text = (ROOT / "Makefile").read_text()
+    text = (ROOT / "Makefile").read_text(encoding="utf-8")
     recipe = text.split("\npypi-dist:", 1)[1].split("\n\n", 1)[0]
     assert '\t$(PYPI_README) tag-check --tag "$$v" --remote "$(PUBLIC_REMOTE)"; \\\n' in recipe
     assert "ls-remote" not in recipe, "the bare existence check is back"
@@ -284,17 +284,17 @@ def test_rewrites_the_staged_readme_builds_there_and_checks_both_dists(rig) -> N
     assert check.split() == ["check", f"dist/sessionmail-{VERSION}-py3-none-any.whl",
                              f"dist/sessionmail-{VERSION}.tar.gz"]
 
-    assert (rig["tmp"] / "built-from-README.md").read_text() == README + MARK
-    assert (rig["work"] / "README.md").read_text() == README, "the checkout's README was touched"
+    assert (rig["tmp"] / "built-from-README.md").read_text(encoding="utf-8") == README + MARK
+    assert (rig["work"] / "README.md").read_text(encoding="utf-8") == README, "the checkout's README was touched"
     assert git(rig["work"], "status", "--porcelain", "--untracked-files=no") == ""
 
 
 def test_builds_from_the_tag_not_the_checkout(rig) -> None:
-    (rig["work"] / "README.md").write_text(README + "after the tag\n")
+    (rig["work"] / "README.md").write_text(README + "after the tag\n", encoding="utf-8")
     git(rig["work"], "commit", "-q", "-am", "after the tag")
     r = make(rig, *wired(rig))
     assert r.returncode == 0, r.stderr
-    assert "after the tag" not in (rig["tmp"] / "built-from-README.md").read_text()
+    assert "after the tag" not in (rig["tmp"] / "built-from-README.md").read_text(encoding="utf-8")
 
 
 def test_a_failed_check_fails_the_target(rig) -> None:
@@ -304,12 +304,12 @@ def test_a_failed_check_fails_the_target(rig) -> None:
 
 
 def test_pypi_dist_is_phony() -> None:
-    phony = [line for line in (ROOT / "Makefile").read_text().splitlines()
+    phony = [line for line in (ROOT / "Makefile").read_text(encoding="utf-8").splitlines()
              if line.startswith(".PHONY:") and " build " in line]
     assert phony and "pypi-dist" in phony[0].split()
 
 
 def test_the_release_path_names_pypi_dist_not_a_bare_uv_build() -> None:
-    text = (ROOT / "scripts" / "release.py").read_text()
+    text = (ROOT / "scripts" / "release.py").read_text(encoding="utf-8")
     assert "make pypi-dist" in text
     assert "uv build &&" not in text

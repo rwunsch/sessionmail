@@ -271,7 +271,7 @@ def test_digests_never_call_the_check(monkeypatch):
         raise AssertionError("digests() must not call dispo_defects()")
 
     monkeypatch.setattr(_sig, "dispo_defects", boom)
-    manifest = json.loads((GOLDEN / "vectors.json").read_text())["vectors"]
+    manifest = json.loads((GOLDEN / "vectors.json").read_text(encoding="utf-8"))["vectors"]
     for name, v in manifest.items():
         assert _sig.digests((GOLDEN / f"{name}.eml").read_bytes()) == v["p"]
 
@@ -370,9 +370,9 @@ def test_a_traceback_in_the_check_fails_closed(rig, bases, tmp_path):
     lone = tmp_path / "mhs"
     lone.mkdir()
     shutil.copy(VERIFIER, lone / "session-mail-verify")
-    sig = Path(inspect.getsourcefile(_sig)).read_text()
+    sig = Path(inspect.getsourcefile(_sig)).read_text(encoding="utf-8")
     (tmp_path / "_sig.py").write_text(
-        sig + "\n\ndef dispo_defects(raw):\n    raise RuntimeError('broken')\n")
+        sig + "\n\ndef dispo_defects(raw):\n    raise RuntimeError('broken')\n", encoding="utf-8")
     done = rig.run(bases["alt"], "python3", "--trust", verifier=lone / "session-mail-verify")
     assert (done.returncode, done.stdout.strip().splitlines()[-1]) == (1, FAIL)
     assert "Traceback" not in done.stderr

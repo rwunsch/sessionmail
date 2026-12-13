@@ -19,6 +19,7 @@ touches the real one.
 
 from __future__ import annotations
 
+from platform_support import MODES_NOT_ENFORCED
 import json
 import os
 import stat
@@ -31,7 +32,7 @@ from sessionmail import _mcp, _seat, _settings, pager
 from sessionmail.pager import cli
 
 SESSION = "0ab5deee-7ec5-467b-9eda-08e512cc0983"
-AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
+AS_ROOT = MODES_NOT_ENFORCED   # root, or a host whose modes refuse nothing
 
 
 def home() -> Path:
@@ -60,7 +61,7 @@ def old_file() -> Path:
 def write_old(data: str) -> Path:
     p = old_file()
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(data)
+    p.write_text(data, encoding="utf-8")
     return p
 
 
@@ -96,7 +97,7 @@ def no_seat(monkeypatch):
     monkeypatch.delenv("SUDO_USER", raising=False)
     monkeypatch.delenv(_seat.PAGER_VAR, raising=False)
     if AS_ROOT:
-        monkeypatch.setattr(os, "geteuid", lambda: 1000)
+        monkeypatch.setattr(os, "geteuid", lambda: 1000, raising=False)
 
 
 # ── with_value: one value, in place ──────────────────────────────────────
@@ -177,12 +178,12 @@ def test_with_value_refuses_a_duplicate_only_when_a_write_is_needed():
 def test_add_key_still_adds_through_the_shared_replace(tmp_path):
     """`add_key` moved onto the shared helper: same answer, mode kept, link kept."""
     real = tmp_path / "real.json"
-    real.write_text('{"version": 1}')
+    real.write_text('{"version": 1}', encoding="utf-8")
     os.chmod(real, 0o640)
     link = tmp_path / "link.json"
     link.symlink_to(real)
     assert _settings.add_key(link, "host", "alpha") is True
-    assert link.is_symlink() and real.read_text() == '{"version": 1, "host": "alpha"}'
+    assert link.is_symlink() and real.read_text(encoding="utf-8") == '{"version": 1, "host": "alpha"}'
     assert stat.S_IMODE(os.stat(real).st_mode) == 0o640
     assert _settings.add_key(link, "host", "beta") is False
     assert sorted(os.listdir(tmp_path)) == ["link.json", "real.json"]
@@ -194,7 +195,7 @@ def test_set_hooks_with_no_file_makes_it_from_the_template_and_sets_it():
     r = _settings.set_hooks(True, env())
     assert (r.refused, r.made, r.wrote, r.state) == ("", True, True, _settings.ON)
     want = _settings.fresh_body().decode().replace('"hooks": false', '"hooks": true')
-    assert mail_json().read_text() == want
+    assert mail_json().read_text(encoding="utf-8") == want
     assert _settings.read(env()).state == _settings.ON
 
 
@@ -213,7 +214,7 @@ def test_set_hooks_flips_both_ways_and_the_read_back_says_so():
     r = _settings.set_hooks(False, env())
     assert (r.wrote, r.before, r.was) == (True, _settings.ON, True)
     assert _settings.read(env()).hooks is False
-    assert mail_json().read_text() == '{"version": 1, "hooks": false, "sendmail": "drop"}\n'
+    assert mail_json().read_text(encoding="utf-8") == '{"version": 1, "hooks": false, "sendmail": "drop"}\n'
 
 
 def test_a_second_run_touches_no_file():
@@ -230,12 +231,12 @@ def test_a_second_run_touches_no_file():
 def test_already_runs_no_ensure_even_with_a_stale_schema(monkeypatch):
     write('{"version": 1, "hooks": true}\n')
     schema = mail_json().parent / _settings.SCHEMA
-    schema.write_text("{}")                                    # stale: ensure would refresh it
+    schema.write_text("{}", encoding="utf-8")                                    # stale: ensure would refresh it
     called = []
     monkeypatch.setattr(_settings, "ensure", lambda *a, **k: called.append(1))
     r = _settings.set_hooks(True, env())
     assert r.already and not r.wrote and called == []
-    assert schema.read_text() == "{}"
+    assert schema.read_text(encoding="utf-8") == "{}"
     assert listing(mail_json().parent) == ["mail.json", "mail.schema.json"]
 
 
@@ -243,7 +244,7 @@ def test_other_keys_are_byte_preserved():
     raw = '{\n  "version": 1,\n  "sendmail": "/usr/sbin/sendmail",\n  "a": 1e2,\n  "hooks": false,\n  "z": "café"\n}\n'
     write(raw)
     _settings.set_hooks(True, env())
-    assert mail_json().read_text() == raw.replace('"hooks": false', '"hooks": true')
+    assert mail_json().read_text(encoding="utf-8") == raw.replace('"hooks": false', '"hooks": true')
 
 
 def test_ensure_loses_the_race_and_the_verb_still_sets_it(monkeypatch):
@@ -253,23 +254,23 @@ def test_ensure_loses_the_race_and_the_verb_still_sets_it(monkeypatch):
 
     def racer(target, body):
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text('{"version": 1, "hooks": false, "host": "other"}\n')
+        target.write_text('{"version": 1, "hooks": false, "host": "other"}\n', encoding="utf-8")
         return real_publish(target, body)
 
     monkeypatch.setattr(_settings, "_publish", racer)
     r = _settings.set_hooks(True, env())
     assert r.refused == "" and r.wrote
-    assert mail_json().read_text() == '{"version": 1, "hooks": true, "host": "other"}\n'
+    assert mail_json().read_text(encoding="utf-8") == '{"version": 1, "hooks": true, "host": "other"}\n'
 
 
 def test_a_symlinked_mail_json_survives_and_its_target_changes(tmp_path):
     target = tmp_path / "elsewhere.json"
-    target.write_text('{"version": 1, "hooks": false}')
+    target.write_text('{"version": 1, "hooks": false}', encoding="utf-8")
     mail_json().parent.mkdir(parents=True)
     mail_json().symlink_to(target)
     r = _settings.set_hooks(True, env())
     assert r.wrote and mail_json().is_symlink()
-    assert target.read_text() == '{"version": 1, "hooks": true}'
+    assert target.read_text(encoding="utf-8") == '{"version": 1, "hooks": true}'
 
 
 def test_a_0600_file_stays_0600():
@@ -288,7 +289,7 @@ def test_an_unreadable_file_is_refused_bytes_unchanged():
         assert r.refused == _settings.REFUSED_FAULT and "Permission denied" in r.why
     finally:
         os.chmod(p, 0o600)
-    assert p.read_text() == '{"hooks": false}'
+    assert p.read_text(encoding="utf-8") == '{"hooks": false}'
     assert listing(p.parent) == ["mail.json"]
 
 
@@ -318,7 +319,7 @@ def test_an_unwritable_folder_is_refused_and_leaves_no_temp_file():
         assert not r.wrote
     finally:
         os.chmod(p.parent, 0o700)
-    assert p.read_text() == '{"hooks": false}'
+    assert p.read_text(encoding="utf-8") == '{"hooks": false}'
     assert not [n for n in listing(p.parent) if n.startswith(".mail.json.")]
 
 
@@ -328,7 +329,7 @@ def test_not_json_is_refused_and_nothing_is_installed_beside_it():
     r = _settings.set_hooks(True, env())
     assert r.refused == _settings.REFUSED_FAULT and r.why.startswith("not JSON")
     assert listing(p.parent) == ["mail.json"]
-    assert p.read_text() == '{"version": 1, "hooks": false'
+    assert p.read_text(encoding="utf-8") == '{"version": 1, "hooks": false'
 
 
 def test_a_duplicate_member_is_refused_when_a_write_is_needed():
@@ -336,7 +337,7 @@ def test_a_duplicate_member_is_refused_when_a_write_is_needed():
     assert _settings.set_hooks(True, env()).already
     r = _settings.set_hooks(False, env())
     assert r.refused == _settings.REFUSED_FAULT and "is a member 2 times" in r.why
-    assert p.read_text() == '{"hooks": false, "hooks": true}'
+    assert p.read_text(encoding="utf-8") == '{"hooks": false, "hooks": true}'
 
 
 def test_an_old_file_that_is_not_json_is_refused_and_nothing_is_made():
@@ -351,7 +352,7 @@ def test_the_old_file_is_converted_then_set_and_linked():
     old = write_old('{"hooks": false, "sendmail": "/usr/sbin/sendmail"}')
     r = _settings.set_hooks(True, env())
     assert (r.refused, r.made, r.converted, r.wrote) == ("", True, True, True)
-    assert mail_json().read_text() == '{"hooks": true, "sendmail": "/usr/sbin/sendmail"}'
+    assert mail_json().read_text(encoding="utf-8") == '{"hooks": true, "sendmail": "/usr/sbin/sendmail"}'
     assert old.is_symlink() and old.resolve() == mail_json().resolve()
     assert _settings.drift(env()) is False
 
@@ -394,7 +395,7 @@ def test_an_unchecked_host_is_refused():
 def test_root_or_sudo_is_refused_and_nothing_is_written(how, monkeypatch):
     """Q8 (ruled): refuse at euid 0, or with SUDO_USER set; write nothing."""
     if how == "euid":
-        monkeypatch.setattr(os, "geteuid", lambda: 0)
+        monkeypatch.setattr(os, "geteuid", lambda: 0, raising=False)
     else:
         monkeypatch.setenv("SUDO_USER", "someone")
     r = _settings.set_hooks(True, {**env(), **({"SUDO_USER": "someone"} if how == "sudo" else {})})
@@ -412,12 +413,12 @@ def test_the_output_validates_against_the_schema():
     validator = jsonschema.Draft202012Validator(json.loads(_settings.schema()))
     for on in (True, False, True):
         _settings.set_hooks(on, env())
-        validator.validate(json.loads(mail_json().read_text()))
+        validator.validate(json.loads(mail_json().read_text(encoding="utf-8")))
 
 
 def test_setup_never_calls_set_hooks():
     """Setup's stance (design (d)): `message setup` never writes the key."""
-    src = (Path(__file__).resolve().parents[1] / "src/sessionmail/_setup.py").read_text()
+    src = (Path(__file__).resolve().parents[1] / "src/sessionmail/_setup.py").read_text(encoding="utf-8")
     assert "set_hooks" not in src and "with_value" not in src
 
 
@@ -511,7 +512,7 @@ def test_not_json_is_refused_on_stderr_exit_2_never_written():
     assert r.exit_code == 2 and r.stdout == ""
     assert r.stderr.startswith(f"pager settings hooks: refused: {P()}: not JSON: ")
     assert r.stderr.endswith("; nothing written: fix it by hand\n")
-    assert p.read_text() == '{"hooks": false'
+    assert p.read_text(encoding="utf-8") == '{"hooks": false'
 
 
 def test_a_duplicate_is_refused_naming_it():
@@ -542,7 +543,7 @@ def test_copied_is_refused_with_installs_line():
 @pytest.mark.parametrize("how", ["euid", "sudo"])
 def test_root_and_sudo_are_refused_exit_2(how, monkeypatch):
     if how == "euid":
-        monkeypatch.setattr(os, "geteuid", lambda: 0)
+        monkeypatch.setattr(os, "geteuid", lambda: 0, raising=False)
     else:
         monkeypatch.setenv("SUDO_USER", "someone")
     r = hooks("on")
@@ -557,7 +558,7 @@ def test_root_and_sudo_are_refused_exit_2(how, monkeypatch):
 def test_the_bare_read_stays_open_to_root_and_sudo(how, monkeypatch):
     write('{"hooks": true}')
     if how == "euid":
-        monkeypatch.setattr(os, "geteuid", lambda: 0)
+        monkeypatch.setattr(os, "geteuid", lambda: 0, raising=False)
     else:
         monkeypatch.setenv("SUDO_USER", "someone")
     r = hooks()
@@ -638,7 +639,7 @@ def _stranded_not_copied(tmp_path: Path) -> None:
     (home() / _settings.LEGACY_DIR).mkdir(parents=True)
     real = tmp_path / "real-settings"
     real.mkdir()
-    (real / "mail.json").write_text('{"hooks": true}')
+    (real / "mail.json").write_text('{"hooks": true}', encoding="utf-8")
     (home() / _settings.DIR).parent.mkdir(parents=True)
     (home() / _settings.DIR).symlink_to(real)
 
@@ -734,7 +735,7 @@ def audit_log() -> Path:
 
 def audit_rows() -> list[dict]:
     p = audit_log()
-    return [json.loads(line) for line in p.read_text().splitlines()] if p.exists() else []
+    return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines()] if p.exists() else []
 
 
 def test_the_audit_log_is_under_the_host_log_dir():
@@ -760,7 +761,7 @@ def test_a_flip_writes_one_audit_row_naming_who_when_what_and_where(seated):
 
 def test_the_row_is_one_line_and_the_session_log_gains_nothing(seated):
     hooks("on")
-    assert audit_log().read_text().count("\n") == 1
+    assert audit_log().read_text(encoding="utf-8").count("\n") == 1
     sessions = home() / ".session"
     assert not sessions.exists() or not list(sessions.rglob("pager.jsonl"))
 
@@ -776,7 +777,7 @@ def test_an_existing_log_dir_keeps_its_mode_and_rows_append(seated):
     d = audit_log().parent
     d.mkdir(parents=True)
     os.chmod(d, 0o755)
-    audit_log().write_text('{"ts": "earlier"}\n')
+    audit_log().write_text('{"ts": "earlier"}\n', encoding="utf-8")
     hooks("on")
     assert stat.S_IMODE(os.stat(d).st_mode) == 0o755
     assert [r.get("to") for r in audit_rows()] == [None, "on"]
@@ -873,7 +874,7 @@ def test_a_caller_that_cannot_be_read_still_logs_the_os_user(monkeypatch):
 def test_an_audit_that_cannot_be_written_never_fails_the_verb(seated):
     d = audit_log().parent
     d.parent.mkdir(parents=True, exist_ok=True)
-    d.write_text("not a folder")
+    d.write_text("not a folder", encoding="utf-8")
     r = hooks("on")
     assert r.exit_code == 0
     assert _settings.read(env()).state == _settings.ON

@@ -44,7 +44,7 @@ def _monitor_arms(monkeypatch) -> int:
     pid = os.getpid()
     d = _seat.stamp_dir(None, SID)
     d.mkdir(parents=True, exist_ok=True)
-    (d / _seat.LISTENING_STAMP).write_text(str(pid))
+    (d / _seat.LISTENING_STAMP).write_text(str(pid), encoding="utf-8")
     monkeypatch.setattr(_seat, "is_monitor", lambda p, ps=None: True if p == pid else None)
     return pid
 

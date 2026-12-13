@@ -81,7 +81,7 @@ def names_subscribe(path: Path) -> bool:
     """Does the installed schema name SESSIONMAIL_SUBSCRIBE with `x-env`?"""
     if not path.is_file():
         return False
-    props = json.loads(path.read_text()).get("properties", {})
+    props = json.loads(path.read_text(encoding="utf-8")).get("properties", {})
     return props.get("subscriptions", {}).get("x-env") == pager.SUBSCRIBE_VAR
 
 
@@ -95,7 +95,7 @@ def launcher_birth(sid: str, boxes: str, home: Path) -> Path | None:
     p = session_env_path(sid, home)
     p.parent.mkdir(parents=True, exist_ok=True)
     names = [b for b in boxes.replace(",", " ").split() if b]
-    p.write_text(json.dumps({"subscriptions": {b: True for b in names}}, indent=2) + "\n")
+    p.write_text(json.dumps({"subscriptions": {b: True for b in names}}, indent=2) + "\n", encoding="utf-8")
     return p
 
 
@@ -116,7 +116,7 @@ def test_the_first_listen_on_a_fresh_home_installs_the_mail_schema(fresh):
     assert result.exit_code == EX_TIMEOUT, result.output
     assert (fresh.agents / NEW / "new").is_dir()                     # it did birth
     assert names_subscribe(schema_path()), f"no schema at {schema_path()}"
-    assert template_path().read_text() == _settings.template()
+    assert template_path().read_text(encoding="utf-8") == _settings.template()
     assert not _settings.path().exists()
 
 
@@ -195,16 +195,16 @@ def test_a_box_born_unmapped_is_heard_and_a_never_routable_box_still_refuses(unm
     assert "newproj (from $SESSIONMAIL_SUBSCRIBE" in heard and "REFUSED" not in heard, heard
     assert "ghost REFUSED" in refused and "no such box 'ghost'" in refused, refused
     live = session_live_path(NEW, unmapped.userhome)
-    assert json.loads(live.read_text()) == {"subscriptions": {"ghost": False}}
+    assert json.loads(live.read_text(encoding="utf-8")) == {"subscriptions": {"ghost": False}}
     (rec,) = [json.loads(x) for x in
-              (session_dir(NEW, unmapped.userhome) / "log" / "settings.jsonl").read_text().splitlines()]
+              (session_dir(NEW, unmapped.userhome) / "log" / "settings.jsonl").read_text(encoding="utf-8").splitlines()]
     assert rec["key"] == "subscriptions.ghost" and rec["value"] is False, rec
     assert rec["by"] == "pager listen" and "no such box 'ghost'" in rec["why"], rec
     assert unmapped.subscribed(NEW) == ["newproj"]
-    assert f"newproj@{HOST}" in (unmapped.maps / "vmailbox").read_text()   # the regen mapped it
+    assert f"newproj@{HOST}" in (unmapped.maps / "vmailbox").read_text(encoding="utf-8")   # the regen mapped it
     again = listen()
     assert again.exit_code == EX_TIMEOUT, again.output
-    assert json.loads(live.read_text()) == {"subscriptions": {"ghost": False}}
+    assert json.loads(live.read_text(encoding="utf-8")) == {"subscriptions": {"ghost": False}}
     assert unmapped.subscribed(NEW) == ["newproj"]
 
 
@@ -246,8 +246,8 @@ def test_pager_settings_install_writes_the_schema_and_template_and_never_mail_js
     result = install()
     assert result.exit_code == 0, result.output
     assert names_subscribe(schema_path())
-    assert schema_path().read_text() == _settings.schema()
-    assert template_path().read_text() == _settings.template()
+    assert schema_path().read_text(encoding="utf-8") == _settings.schema()
+    assert template_path().read_text(encoding="utf-8") == _settings.template()
     assert result.output.count("installed ") == 2, result.output
     assert not _settings.path().exists()
     _settings_now, created = _settings.ensure()
@@ -263,11 +263,11 @@ def test_pager_settings_install_is_idempotent_and_replaces_a_hand_edit(fresh):
     assert again.exit_code == 0, again.output
     assert "already current" in again.output and "installed" not in again.output, again.output
     assert (schema_path().stat().st_mtime_ns, template_path().stat().st_mtime_ns) == before
-    schema_path().write_text("{}\n")
+    schema_path().write_text("{}\n", encoding="utf-8")
     fixed = install()
     assert fixed.exit_code == 0, fixed.output
     assert fixed.output.strip() == f"pager settings install: installed {schema_path()}"
-    assert schema_path().read_text() == _settings.schema()
+    assert schema_path().read_text(encoding="utf-8") == _settings.schema()
 
 
 def test_pager_settings_install_names_what_it_could_not_write(fresh):
@@ -275,12 +275,12 @@ def test_pager_settings_install_names_what_it_could_not_write(fresh):
     each file named on stderr, the file left as found."""
     d = _settings.path().parent
     d.parent.mkdir(parents=True, exist_ok=True)
-    d.write_text("not a directory\n")
+    d.write_text("not a directory\n", encoding="utf-8")
     result = install()
     assert result.exit_code == 2, result.output
     assert f"could not write {d / _settings.SCHEMA}" in result.stderr, result.stderr
     assert f"could not write {d / _settings.INSTALLED_TEMPLATE}" in result.stderr, result.stderr
-    assert d.read_text() == "not a directory\n"
+    assert d.read_text(encoding="utf-8") == "not a directory\n"
 
 
 def test_pager_settings_install_has_a_help_page():

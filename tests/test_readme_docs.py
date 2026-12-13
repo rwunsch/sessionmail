@@ -69,12 +69,12 @@ def slug(heading: str) -> str:
 
 
 def headings(path: Path) -> set[str]:
-    text = FENCE.sub("", path.read_text())   # a heading keeps its code spans
+    text = FENCE.sub("", path.read_text(encoding="utf-8"))   # a heading keeps its code spans
     return {slug(m.group(1)) for m in re.finditer(r"^#+ (.+)$", text, re.M)}
 
 
 def definitions(path: Path) -> dict[str, str]:
-    return {label(m.group(1)): m.group(2) for m in DEFINITION.finditer(path.read_text())}
+    return {label(m.group(1)): m.group(2) for m in DEFINITION.finditer(path.read_text(encoding="utf-8"))}
 
 
 def doc(rel: str) -> Path:
@@ -83,14 +83,14 @@ def doc(rel: str) -> Path:
 
 
 def test_the_readme_holds_the_front_door_and_nothing_else():
-    h2 = re.findall(r"^## (.+)$", prose(README.read_text()), re.M)
+    h2 = re.findall(r"^## (.+)$", prose(README.read_text(encoding="utf-8")), re.M)
     assert h2 == README_SECTIONS, h2
 
 
 @pytest.mark.parametrize("rel", REFERENCE_ONLY)
 def test_links_are_reference_style_and_every_label_resolves(rel):
     path = doc(rel)
-    text = prose(path.read_text())
+    text = prose(path.read_text(encoding="utf-8"))
     assert not INLINE.search(text), f"{rel} has an inline link"
     defined = definitions(path)
     used = {label(m.group(2) or m.group(1)) for m in USE.finditer(text)}
@@ -192,7 +192,7 @@ def test_shipped_prose_points_into_openspec_only_the_agents_md_way(rel):
     store pointer, and tests/test_openspec_pointer.py refuses any path into
     the old specs/ or changes/ layout outright; docs name a spec or change by
     its OpenSpec name instead."""
-    dead = dead_openspec_pointers((ROOT / rel).read_text())
+    dead = dead_openspec_pointers((ROOT / rel).read_text(encoding="utf-8"))
     assert not dead, f"{rel} points into openspec/ without saying the archive leaves it out: {dead}"
 
 
@@ -237,7 +237,7 @@ def test_the_prose_scope_skips_the_export_ignored_and_history(tmp_path):
     for rel in ["README.md", "CLAUDE.md", "CHANGELOG.md", "docs/a.md", "openspec/specs/x.md",
                 "tests/fixtures/f.md", ".venv/lib/pkg/README.md", "skills/s/CLAUDE.md"]:
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / rel).write_text("x\n")
+        (tmp_path / rel).write_text("x\n", encoding="utf-8")
     assert shipped_prose(tmp_path) == ["README.md", "docs/a.md", "skills/s/CLAUDE.md"]
 
 
@@ -288,7 +288,7 @@ TILDE_AFTER_EQUALS = re.compile(r"(?<![\w$])--[a-z][a-z-]*=~")
 
 @pytest.mark.parametrize("rel", SHIPPED_DOCS)
 def test_no_command_line_puts_a_tilde_after_equals(rel):
-    text = (ROOT / rel).read_text()
+    text = (ROOT / rel).read_text(encoding="utf-8")
     hits = [line.strip() for line in text.splitlines() if TILDE_AFTER_EQUALS.search(line)]
     assert not hits, f"{rel}: `~` after `=` is not expanded: {hits}"
 

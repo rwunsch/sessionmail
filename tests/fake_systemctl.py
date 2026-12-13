@@ -168,7 +168,7 @@ class FakeSystemctl:
     def __init__(self, directory: Path):
         directory.mkdir(parents=True, exist_ok=True)
         self.path = directory / "systemctl"
-        self.path.write_text(FAKE_SYSTEMCTL.replace("{python}", sys.executable, 1))
+        self.path.write_text(FAKE_SYSTEMCTL.replace("{python}", sys.executable, 1), encoding="utf-8")
         self.path.chmod(self.path.stat().st_mode | stat.S_IEXEC)
         self.state = directory / "fake-systemctl.d"
         self.state.mkdir(exist_ok=True)
@@ -181,7 +181,7 @@ class FakeSystemctl:
         log = self.state / "calls"
         if not log.exists():
             return []
-        return [json.loads(line) for line in log.read_text().splitlines()]
+        return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
 
     def verbs(self) -> list[str]:
         return [call[0] for call in self.calls()]
@@ -189,19 +189,19 @@ class FakeSystemctl:
     def knob(self, name: str, on: bool = True) -> None:
         path = self.state / name
         if on:
-            path.write_text("")
+            path.write_text("", encoding="utf-8")
         elif path.exists():
             path.unlink()
 
     def units(self) -> dict[str, dict]:
         path = self.state / "units.json"
-        return json.loads(path.read_text()) if path.exists() else {}
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
     def set_unit(self, unit: str, **fields) -> None:
         """Mark UNIT in the fake manager, as if the user had loaded it."""
         units = self.units()
         units[unit] = {"enabled": True, "active": True, "pid": None, **fields}
-        (self.state / "units.json").write_text(json.dumps(units))
+        (self.state / "units.json").write_text(json.dumps(units), encoding="utf-8")
 
     def forget(self) -> None:
         log = self.state / "calls"

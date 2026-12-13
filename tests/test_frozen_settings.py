@@ -21,6 +21,7 @@ reaches a test.
 
 from __future__ import annotations
 
+from platform_support import MODES_NOT_ENFORCED
 import json
 import os
 import sys
@@ -55,7 +56,7 @@ def host(env, data) -> Path:
     """Write DATA (a JSON-able object, or raw text) as ENV's host file."""
     p = _settings.path(env)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(data if isinstance(data, str) else json.dumps(data))
+    p.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
     return p
 
 
@@ -110,7 +111,7 @@ def test_a_file_that_is_not_an_object_is_off_with_a_why(env, text, why):
     if isinstance(text, bytes):
         p.write_bytes(text)
     else:
-        p.write_text(text)
+        p.write_text(text, encoding="utf-8")
     w = frozen(env)
     assert w.on is False and w.rules == ("silence",)
     assert (w.after_seconds, w.chain_seconds) == (720, 900)
@@ -132,7 +133,7 @@ def test_a_dangling_symlink_is_off_with_a_why(env, tmp_path):
     assert w.on is False and "symlink to nothing" in w.why
 
 
-@pytest.mark.skipif(sys.platform == "win32" or os.geteuid() == 0, reason="mode 000 needs a non-root POSIX")
+@pytest.mark.skipif(MODES_NOT_ENFORCED, reason="mode 000 needs a non-root POSIX")
 def test_an_unreadable_file_is_off_with_a_why(env):
     p = host(env, {FROZEN_WATCH: True})
     p.chmod(0)

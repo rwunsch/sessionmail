@@ -122,7 +122,7 @@ def test_the_label_is_the_kits_and_nothing_the_verb_prints_names_the_org(bare):
     """The template's Label is dev.sessionkit.mail.*, and no output of `message seat
     agent` (the template, both help pages, the refusal) carries the old org word, in
     any case. Nor does the packaged wrapper, whose words land in the launchd log."""
-    text = TEMPLATE.read_text()
+    text = TEMPLATE.read_text(encoding="utf-8")
     labels = re.findall(r"<key>Label</key>\s*<string>(.*?)</string>", text)
     assert labels == [LABEL] and labels[0].startswith("dev.sessionkit.mail.")
     printed = [TEMPLATE.read_bytes(), WRAPPER.read_bytes()]
@@ -143,7 +143,7 @@ def test_the_org_word_pattern_catches_any_case():
 def test_the_template_is_valid_xml_its_comment_holds_no_double_hyphen():
     """`--` ends nothing in an XML comment and is illegal inside one: a header that
     names the flag literally would make every rendered plist fail to load."""
-    comment = TEMPLATE.read_text().split("<!--", 1)[1].split("-->", 1)[0]
+    comment = TEMPLATE.read_text(encoding="utf-8").split("<!--", 1)[1].split("-->", 1)[0]
     assert "--" not in comment
 
 
@@ -153,7 +153,7 @@ def test_the_template_is_valid_xml_its_comment_holds_no_double_hyphen():
 def test_a_broken_install_exits_2_and_starts_nothing(tmp_path, bare, broken):
     agent = tmp_path / "seat-agent"
     if broken == "not-executable":
-        agent.write_text("#!/bin/bash\ntouch \"$HOME/ran\"\n")
+        agent.write_text("#!/bin/bash\ntouch \"$HOME/ran\"\n", encoding="utf-8")
         agent.chmod(0o644)
     proc = door(agent, "desk.uma", env=bare)
     out, err = proc.communicate(timeout=30)
@@ -179,7 +179,7 @@ def test_the_door_execs_with_sigpipe_and_sigxfsz_restored(tmp_path, bare):
     (killed by SIGPIPE), and `dd` past `ulimit -f` gets EFBIG (1), not 153 (SIGXFSZ).
     The same pid is the exec: the script reports the pid the door was started as."""
     agent = tmp_path / "seat-agent"
-    agent.write_text(PROBE)
+    agent.write_text(PROBE, encoding="utf-8")
     agent.chmod(0o755)
     proc = door(agent, "desk.uma", "/some/sock", env=bare)
     out, err = proc.communicate(timeout=30)
@@ -195,7 +195,7 @@ def test_the_signal_probe_can_say_no(tmp_path, bare):
     """The instrument above, shown failing: the same script started from Python
     WITHOUT the restore inherits both ignores."""
     agent = tmp_path / "seat-agent"
-    agent.write_text(PROBE)
+    agent.write_text(PROBE, encoding="utf-8")
     agent.chmod(0o755)
     done = subprocess.run([str(agent)], env=bare, capture_output=True, text=True,
                           restore_signals=False, timeout=30, check=False)

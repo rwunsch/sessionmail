@@ -33,7 +33,7 @@ ADDRESS = "bot.alice"
 PLUS = "heard+airpods"
 LABEL = f"dev.sessionkit.mail.seat-agent.{ADDRESS}"
 SCHEMA = json.loads((Path(__file__).parent / "fixtures" / "service" /
-                     "service.schema.json").read_text())
+                     "service.schema.json").read_text(encoding="utf-8"))
 
 darwin = pytest.mark.skipif(sys.platform != "darwin", reason="launchd is macOS's")
 
@@ -57,13 +57,13 @@ def host(tmp_path, launchctl_fake, monkeypatch):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     message = bin_dir / "message"
-    message.write_text("#!/bin/sh\nexit 0\n")
+    message.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     message.chmod(0o755)
     keys = tmp_path / "state" / "seat-keys"
     for address in (ADDRESS, PLUS):
         (keys / address).mkdir(parents=True)
-        (keys / address / "id_ed25519").write_text("not a key\n")
-        (keys / address / "seat.pub").write_text("ssh-ed25519 AAAA not-a-key\n")
+        (keys / address / "id_ed25519").write_text("not a key\n", encoding="utf-8")
+        (keys / address / "seat.pub").write_text("ssh-ed25519 AAAA not-a-key\n", encoding="utf-8")
     env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(home),
            "SESSIONMAIL_HOME": str(tmp_path / "state"), **launchctl_fake.env}
     launchctl_fake.knob("no-start")
@@ -91,7 +91,7 @@ def uninstall(env, address):
 
 
 def load(path: Path) -> dict:
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 # ── where the file lives ───────────────────────────────────────────────────
@@ -210,10 +210,10 @@ def test_a_reinstall_rewrites_the_file_whole_and_is_idempotent(host):
     assert rc == 0 and "already installed" in err
     assert host["file"].read_bytes() == first
     # a hand-edited file, or one that is not JSON, is replaced whole: nothing is merged
-    host["file"].write_text('{"service": 1, "enabled": false, "note": "mine"}\n')
+    host["file"].write_text('{"service": 1, "enabled": false, "note": "mine"}\n', encoding="utf-8")
     assert install(host["env"], ADDRESS)[0] == 0
     assert host["file"].read_bytes() == first
-    host["file"].write_text("not json")
+    host["file"].write_text("not json", encoding="utf-8")
     assert install(host["env"], ADDRESS)[0] == 0
     assert host["file"].read_bytes() == first
 
@@ -270,7 +270,7 @@ def test_a_refused_install_writes_no_file(host):
 def test_a_write_that_fails_before_the_rename_leaves_the_old_file_intact(host, monkeypatch,
                                                                           launchctl_fake):
     assert install(host["env"], ADDRESS)[0] == 0
-    host["file"].write_text("the previous file\n")
+    host["file"].write_text("the previous file\n", encoding="utf-8")
 
     real = os.replace
 
@@ -282,7 +282,7 @@ def test_a_write_that_fails_before_the_rename_leaves_the_old_file_intact(host, m
     monkeypatch.setattr(_service_file.os, "replace", no_rename)
     rc, out, err = install(host["env"], ADDRESS)
     assert rc == _launchd.EX_UNDECLARED == 3, err
-    assert host["file"].read_text() == "the previous file\n"
+    assert host["file"].read_text(encoding="utf-8") == "the previous file\n"
     assert sorted(p.name for p in host["file"].parent.iterdir()) == [host["file"].name], \
         "the temp file is removed"
     assert err.splitlines()[-1] == (
@@ -381,13 +381,13 @@ def test_the_exit_codes_are_four_distinct_values():
 @darwin
 def test_a_symlink_at_the_target_is_replaced_never_followed(host, tmp_path):
     elsewhere = tmp_path / "elsewhere.json"
-    elsewhere.write_text("not ours\n")
+    elsewhere.write_text("not ours\n", encoding="utf-8")
     host["file"].parent.mkdir(parents=True)
     host["file"].symlink_to(elsewhere)
     assert install(host["env"], ADDRESS)[0] == 0
     assert not host["file"].is_symlink()
     assert load(host["file"]) == expected(ADDRESS, True)
-    assert elsewhere.read_text() == "not ours\n"
+    assert elsewhere.read_text(encoding="utf-8") == "not ours\n"
 
 
 # ── uninstall ──────────────────────────────────────────────────────────────
@@ -487,7 +487,7 @@ def test_an_uninstall_whose_write_fails_still_boots_the_job_out(host, monkeypatc
 
 
 def test_the_docs_example_is_what_install_writes():
-    doc = (Path(__file__).resolve().parents[1] / "docs" / "message-seat.md").read_text()
+    doc = (Path(__file__).resolve().parents[1] / "docs" / "message-seat.md").read_text(encoding="utf-8")
     section = doc.split("### The service file", 1)[1]
     example = section.split("```json\n", 1)[1].split("```", 1)[0]
     assert example == _service_file.render(_launchd.service_record(ADDRESS, enabled=True))

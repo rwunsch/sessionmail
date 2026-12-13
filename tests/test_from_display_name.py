@@ -66,7 +66,7 @@ def test_a_json_send_names_the_seat_and_the_envelope_stays_bare(world):
     r, said = run("beta", "-s", "the point", "-f", str(world.body), "--json")
     assert r.exit_code == 0 and said["sent"] == "yes", r.output
     assert b"\nFrom: Alpha <alpha>\n" in b"\n" + world.wire()
-    argv = (world.tmp / "sendmail.argv").read_text().split("\x1f")
+    argv = (world.tmp / "sendmail.argv").read_text(encoding="utf-8").split("\x1f")
     assert argv == ["-t", "-i", "-f", "alpha"], "-f is an address, never a name-addr"
 
 
@@ -94,7 +94,7 @@ def _parent(world, box: str, delivered_to: str, mid: str) -> None:
         (d / sub).mkdir(parents=True, exist_ok=True)
     (d / "new" / f"1.P1.{HOST}.{abs(hash(mid))}").write_text(
         f"From: beta\nTo: {delivered_to}\nX-Original-To: {delivered_to}\n"
-        f"Subject: parent\nMessage-ID: {mid}\n\nhi\n")
+        f"Subject: parent\nMessage-ID: {mid}\n\nhi\n", encoding="utf-8")
 
 
 @pytest.fixture

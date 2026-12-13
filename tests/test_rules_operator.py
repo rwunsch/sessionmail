@@ -48,11 +48,11 @@ def load(tmp_path: Path, *, seat_rules: str | None = None,
     if seat_rules is not None:
         path = home / "seats" / "eve" / rules.RULES_FILE
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(seat_rules)
+        path.write_text(seat_rules, encoding="utf-8")
     locked_path = tmp_path / "etc" / rules.LOCKED_FILE
     if locked is not None:
         locked_path.parent.mkdir(parents=True, exist_ok=True)
-        locked_path.write_text(locked)
+        locked_path.write_text(locked, encoding="utf-8")
     return rules.load_layers("eve", None, {}, home=home, locked=locked_path)
 
 
@@ -176,7 +176,7 @@ def test_a_locked_alias_line_is_written_through_the_verb(rig, monkeypatch):  # n
     result = CliRunner().invoke(pager.cli, ["rule", "add", "--locked", "set urgent $judy eve@*"],
                                 prog_name="pager")
     assert result.exit_code == 0, result.output
-    assert rules.locked_path().read_text() == "set urgent $judy eve@*\n"
+    assert rules.locked_path().read_text(encoding="utf-8") == "set urgent $judy eve@*\n"
     assert rules.load_layers(None, SESSION).settings.urgent == ("$operator", "eve@*")
 
 
@@ -207,7 +207,7 @@ def test_a_drop_in_edited_in_place_is_re_read(tmp_path, stranger):
     stranger(SC6_OPERATOR)
     drop_in = _operator.settings_home() / _operator.DIR / "session.d" / "x.json"
     drop_in.parent.mkdir(parents=True, exist_ok=True)
-    drop_in.write_text('{"operator": {"mailbox": "alice"}}')
+    drop_in.write_text('{"operator": {"mailbox": "alice"}}', encoding="utf-8")
     live = rules.LiveLayers("eve", None, {}, home=tmp_path / "home",
                             locked=tmp_path / rules.LOCKED_FILE)
     assert rules.operator(live.current().settings) == ("alice@*",)

@@ -81,7 +81,7 @@ def minted(short_home, git_env, registry):  # noqa: F811
 
 
 def start(minted, *extra: str):
-    log = open(minted["home"].parent.parent / f"wrapper-{time.monotonic_ns()}.log", "w+")
+    log = open(minted["home"].parent.parent / f"wrapper-{time.monotonic_ns()}.log", "w+", encoding="utf-8")
     proc = subprocess.Popen([*AGENT, ADDRESS, *extra], env=minted["env"],
                             stdout=log, stderr=log)
     return proc, log
@@ -131,7 +131,7 @@ def seat_send(sender, env, tmp_path, agent):  # noqa: F811
                 "SESSIONMAIL_REQUIRE_SIGNATURE": "1",
                 "PATH": env["PATH"] + os.pathsep + ssh_dir()})
     body = tmp_path / "body.md"
-    body.write_text("from the desk\n")
+    body.write_text("from the desk\n", encoding="utf-8")
     return sender.run(["eve", "--from", ADDRESS, "--subject", "desk", "--body-file", str(body)], env)
 
 
@@ -176,7 +176,7 @@ def test_term_stops_the_agent_and_removes_its_socket(seat_agent):
 # ── a load that fails exits non-zero, with nothing left running ──────────────
 
 def test_a_key_that_will_not_load_exits_1(minted, tools):  # noqa: F811
-    minted["key"].write_text("not a key\n")
+    minted["key"].write_text("not a key\n", encoding="utf-8")
     rc, err = run_wrapper(minted)
     assert rc == 1 and "did not load" in err, err
     assert not os.path.exists(minted["sock"]) and agents_on(minted["sock"]) == []
@@ -185,7 +185,7 @@ def test_a_key_that_will_not_load_exits_1(minted, tools):  # noqa: F811
 def test_a_pub_that_names_another_key_exits_1(minted, tmp_path, tools):  # noqa: F811
     other = tmp_path / "other"
     subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(other)], check=True)
-    minted["pub"].write_text(Path(f"{other}.pub").read_text())
+    minted["pub"].write_text(Path(f"{other}.pub").read_text(encoding="utf-8"), encoding="utf-8")
     rc, err = run_wrapper(minted)
     assert rc == 1 and "does not hold seat.pub's key" in err, err
     assert not os.path.exists(minted["sock"]) and agents_on(minted["sock"]) == []
@@ -204,17 +204,17 @@ def test_it_refuses_and_starts_nothing(minted, tools, case):  # noqa: F811
     elif case == "loose-dir":
         os.chmod(minted["home"], 0o750)
     elif case == "private-beside-pub":
-        (minted["home"] / "seat").write_text("a private key where probe 8c finds it\n")
+        (minted["home"] / "seat").write_text("a private key where probe 8c finds it\n", encoding="utf-8")
     elif case == "plus":
         args = ["uma+desk+x"]      # two '+': not a seat address (one '+' is, test_seat_plus.py)
     elif case == "not-a-socket":
-        Path(minted["sock"]).write_text("someone's file\n")
+        Path(minted["sock"]).write_text("someone's file\n", encoding="utf-8")
     done = subprocess.run([*AGENT, *args], env=minted["env"], capture_output=True, text=True,
                           timeout=15)
     assert done.returncode == 2 and "Nothing was started" in done.stderr, done.stderr
     assert agents_on(minted["sock"]) == []
     if case == "not-a-socket":
-        assert Path(minted["sock"]).read_text() == "someone's file\n", "never removed"
+        assert Path(minted["sock"]).read_text(encoding="utf-8") == "someone's file\n", "never removed"
 
 
 def test_a_live_agent_on_the_socket_is_refused_and_left_alone(minted, tools):  # noqa: F811
@@ -286,7 +286,7 @@ def test_the_template_renders_to_a_plist_that_lints(tmp_path):
     plutil = shutil.which("plutil")
     if plutil is None:
         pytest.skip("plutil is macOS's; the template is for launchd")
-    text = TEMPLATE.read_text()
+    text = TEMPLATE.read_text(encoding="utf-8")
     for name in PLACEHOLDERS:
         assert f"@{name}@" in text
         text = text.replace(f"@{name}@", {"ADDRESS": ADDRESS,
@@ -294,7 +294,7 @@ def test_the_template_renders_to_a_plist_that_lints(tmp_path):
                             .get(name, f"/scratch/{name.lower()}"))
     assert "@" not in text.split("<plist", 1)[1], "an unrendered placeholder"
     rendered = tmp_path / f"dev.sessionkit.mail.seat-agent.{ADDRESS}.plist"
-    rendered.write_text(text)
+    rendered.write_text(text, encoding="utf-8")
     lint = subprocess.run([plutil, "-lint", str(rendered)], capture_output=True, text=True)
     assert lint.returncode == 0, lint.stdout + lint.stderr
     for var in ("TM_AGENT_ADDRESS", "DESK_SIGNER_SOCK", "DESK_SIGNER_PUB",
@@ -304,7 +304,7 @@ def test_the_template_renders_to_a_plist_that_lints(tmp_path):
     args = re.search(r"<key>ProgramArguments</key>\s*<array>(.*?)</array>", text, re.DOTALL).group(1)
     assert re.findall(r"<string>(.*?)</string>", args) == [
         "/scratch/message", "seat", "agent", ADDRESS, "/scratch/socket"], "launchd runs `message seat agent`"
-    assert "SEAT_AGENT" not in TEMPLATE.read_text(), "the old placeholder is gone, so an old render fails loudly"
+    assert "SEAT_AGENT" not in TEMPLATE.read_text(encoding="utf-8"), "the old placeholder is gone, so an old render fails loudly"
 
 
 def test_nothing_installs_or_bootstraps_it_and_message_seat_agent_reaches_the_packaged_files():
@@ -313,8 +313,8 @@ def test_nothing_installs_or_bootstraps_it_and_message_seat_agent_reaches_the_pa
     message, pager and memory, and the wrapper is reached as `message seat agent`
     (the verb's own paths are the packaged files)."""
     repo = REPO
-    makefile = (repo / "Makefile").read_text()
-    pyproject = (repo / "pyproject.toml").read_text()
+    makefile = (repo / "Makefile").read_text(encoding="utf-8")
+    pyproject = (repo / "pyproject.toml").read_text(encoding="utf-8")
     for word in ("launchctl", "LaunchAgents", "seat-agent"):
         assert word not in makefile, f"the Makefile mentions {word}"
     assert "seat-agent" not in pyproject and 'packages = ["src/sessionmail"]' in pyproject
@@ -322,6 +322,6 @@ def test_nothing_installs_or_bootstraps_it_and_message_seat_agent_reaches_the_pa
     from sessionmail import message
     assert Path(message.SEAT_AGENT) == WRAPPER.resolve()
     assert Path(message.SEAT_TEMPLATE) == TEMPLATE.resolve()
-    code = [line for line in WRAPPER.read_text().splitlines() if not line.lstrip().startswith("#")]
+    code = [line for line in WRAPPER.read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("#")]
     assert not any("launchctl" in line or "LaunchAgents" in line for line in code)
     assert os.access(WRAPPER, os.X_OK) and (SHIMS / "README.md").is_file()

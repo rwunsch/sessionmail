@@ -274,7 +274,7 @@ def test_follow_exec_runs_the_command_per_wake(tmp_path):
     proc.kill()
     out, _ = proc.communicate(timeout=5)
     assert out == ""
-    assert log.read_text().splitlines() == ["<x-1@example>", "<x-2@example>"]
+    assert log.read_text(encoding="utf-8").splitlines() == ["<x-1@example>", "<x-2@example>"]
 
 
 def test_paths_hands_the_hook_a_file_it_can_hardlink(tmp_path):
@@ -429,7 +429,7 @@ def test_dies_with_its_caller(tmp_path):
          f"{sys.executable} -m sessionmail._detect {box} --poll 0.05 & "
          f"echo $! > {pidfile}; sleep 0.3; exit 0"])
     parent.wait(timeout=10)
-    pid = int(pidfile.read_text())
+    pid = int(pidfile.read_text(encoding="utf-8"))
     for _ in range(40):
         try:
             os.kill(pid, 0)

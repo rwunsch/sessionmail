@@ -34,7 +34,7 @@ def refusal_sites() -> list[tuple[str, int, ast.Call]]:
     for path in sorted(PACKAGE.glob("*.py")):
         if path.name in OWN_REFUSED:
             continue
-        for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"), filename=str(path))):
             if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) == "Refused":
                 sites.append((path.name, node.lineno, node))
     return sites
@@ -42,7 +42,7 @@ def refusal_sites() -> list[tuple[str, int, ast.Call]]:
 
 @pytest.mark.parametrize("name", OWN_REFUSED)
 def test_a_module_left_out_of_the_walk_refuses_with_its_own_class(name):
-    tree = ast.parse((PACKAGE / name).read_text())
+    tree = ast.parse((PACKAGE / name).read_text(encoding="utf-8"))
     own = [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "Refused"]
     assert len(own) == 1, f"{name} must define its own Refused to stay out of the walk"
     imported = [a.name for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom))

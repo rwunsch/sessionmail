@@ -27,7 +27,7 @@ NOTMUCH_DIR = ROOT / "src" / "sessionmail" / "notmuch"
 TOOL = NOTMUCH_DIR / "store-index"
 TEMPLATE = NOTMUCH_DIR / "notmuch-config.store.template"
 #: The hook's fallback list, read from the hook (as test_notmuch_post_new does).
-NOTMUCH_PATHS = re.search(r'^NOTMUCH_PATHS="([^"]+)"$', (NOTMUCH_DIR / "post-new").read_text(),
+NOTMUCH_PATHS = re.search(r'^NOTMUCH_PATHS="([^"]+)"$', (NOTMUCH_DIR / "post-new").read_text(encoding="utf-8"),
                           re.M).group(1).split()
 #: The binary the tool finds here (SM-796): notmuch on PATH, else the list's
 #: first runnable. SESSIONMAIL_NOTMUCH is dropped for every test (below).
@@ -64,7 +64,7 @@ class Home:
         for box in (self.root, self.root / "proj"):
             for sub in ("cur", "new", "tmp"):
                 (box / sub).mkdir(parents=True)
-        (self.root / ".tm-store").write_text("")
+        (self.root / ".tm-store").write_text("", encoding="utf-8")
         self.env = {"HOME": str(self.home), "PATH": "/usr/bin:/bin"}
         self.profile = self.home / f".notmuch-config.{store}"
         self.stores = self.home / ".sessionkit" / "mail" / ".notmuch" / "stores"
@@ -82,7 +82,7 @@ def keyfile(path: Path) -> dict[str, str]:
     are comments, `key=value` splits at the first `=`, nothing is unquoted."""
     out: dict[str, str] = {}
     section = ""
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         if line.startswith("["):
@@ -113,7 +113,7 @@ def test_profile_renders_the_template_into_the_dot_profile_and_nothing_else(home
     assert cfg["database.path"] == str(home.stores / "acme")
     assert cfg["database.mail_root"] == str(home.root)
     assert cfg["database.hook_dir"] == str(home.stores / "acme" / "hooks")
-    assert "${" not in home.profile.read_text(), "a placeholder was left unfilled"
+    assert "${" not in home.profile.read_text(encoding="utf-8"), "a placeholder was left unfilled"
 
 
 def test_the_profile_keeps_todays_settings(home):
@@ -152,9 +152,9 @@ def test_the_rendered_profile_is_one_notmuch_reads_and_indexes_by(home):
         pytest.skip(f"no {NOTMUCH}")
     assert home.run("profile", "acme").returncode == 0
     (home.root / "proj" / "new" / "1.M1.t").write_text(
-        "From: a@example.invalid\nSubject: s\nMessage-ID: <m1@example.invalid>\n\nb\n")
+        "From: a@example.invalid\nSubject: s\nMessage-ID: <m1@example.invalid>\n\nb\n", encoding="utf-8")
     (home.root / "cur" / "2.M1.t:2,S").write_text(
-        "From: a@example.invalid\nSubject: s\nMessage-ID: <m2@example.invalid>\n\nb\n")
+        "From: a@example.invalid\nSubject: s\nMessage-ID: <m2@example.invalid>\n\nb\n", encoding="utf-8")
     env = {**home.env, "XDG_CONFIG_HOME": str(home.home / ".xdg")}
 
     def nm(*args: str) -> str:
@@ -179,7 +179,7 @@ def test_mail_root_is_one_parameter(home, tmp_path):
     """Q2: RULINGS 430's move is a one-line change, so mail_root is a flag."""
     other = tmp_path / "elsewhere" / "acme"
     (other / "cur").mkdir(parents=True)
-    (other / ".tm-store").write_text("")
+    (other / ".tm-store").write_text("", encoding="utf-8")
     r = home.run("profile", "acme", "--mail-root", str(other))
     assert r.returncode == 0, r.stderr
     assert keyfile(home.profile)["database.mail_root"] == str(other)
@@ -225,11 +225,11 @@ def test_an_identical_profile_is_left_as_it_is(home):
 
 
 def test_a_differing_profile_is_not_overwritten_without_force(home):
-    home.profile.write_text("[database]\npath=/somewhere/else\n")
+    home.profile.write_text("[database]\npath=/somewhere/else\n", encoding="utf-8")
     r = home.run("profile", "acme")
     assert r.returncode == 1
     assert "differs" in r.stderr and "--force" in r.stderr
-    assert home.profile.read_text() == "[database]\npath=/somewhere/else\n"
+    assert home.profile.read_text(encoding="utf-8") == "[database]\npath=/somewhere/else\n"
 
     r = home.run("profile", "acme", "--force")
     assert r.returncode == 0, r.stderr
@@ -251,7 +251,7 @@ def test_an_existing_xdg_profile_is_refused_even_with_force(home, tmp_path, xdg,
         base = home.home / ".config"
     shadow = base / "notmuch" / "acme" / "config"
     shadow.parent.mkdir(parents=True)
-    shadow.write_text("[database]\npath=/x\n")
+    shadow.write_text("[database]\npath=/x\n", encoding="utf-8")
     r = home.run("profile", "acme", *(["--force"] if force else []))
     assert r.returncode == 1
     assert str(shadow) in r.stderr and "shadowed" in r.stderr
@@ -280,7 +280,7 @@ def test_the_tool_agrees_with_the_resolver(home):
     And the file it writes is the one the resolver then resolves."""
     from sessionmail import _boxes, _index
 
-    text = TOOL.read_text()
+    text = TOOL.read_text(encoding="utf-8")
     assert f'STORE_MARKER = "{_boxes.STORE_MARKER}"' in text
     assert home.run("profile", "acme").returncode == 0
     for env in (home.env, {**home.env, "XDG_CONFIG_HOME": str(home.home / "x")}):
@@ -289,7 +289,7 @@ def test_the_tool_agrees_with_the_resolver(home):
         found, _tried = _index.profile_file("acme", env)
         assert found == home.profile
         xdg.parent.mkdir(parents=True)
-        xdg.write_text("")
+        xdg.write_text("", encoding="utf-8")
         r = subprocess.run([sys.executable, str(TOOL), "profile", "acme"],
                            capture_output=True, text=True, env=env, timeout=30)
         assert r.returncode == 1 and str(xdg) in r.stderr, "the tool's XDG path is not the resolver's"
@@ -301,7 +301,7 @@ def test_the_template_ships_beside_the_tool():
     src/sessionmail/notmuch/ (package data; do-006's wheel test lists them)."""
     assert TEMPLATE.is_file() and TOOL.is_file()
     assert "TEMPLATE = Path(__file__).resolve().parent / \"notmuch-config.store.template\"" \
-        in TOOL.read_text()
+        in TOOL.read_text(encoding="utf-8")
 
 
 # --- build and update (do-008: design §4.3, §5, §13) -------------------------
@@ -340,7 +340,7 @@ def mail(path: Path, msgid: str, extra: str = "") -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"From: a@example.invalid\nTo: b@example.invalid\nSubject: {msgid}\n"
                     f"Message-ID: <{msgid}@x>\nDate: Sun, 09 Jun 2030 12:34:56 +0000\n"
-                    f"{extra}\nbody {msgid}\n")
+                    f"{extra}\nbody {msgid}\n", encoding="utf-8")
 
 
 def rename_shapes(root: Path, tag: str = "") -> None:
@@ -378,7 +378,7 @@ class Stores(Home):
     def add_store(self, store: str) -> tuple[Path, Path]:
         root = self.home / ".sessionkit" / "mail" / "stores" / store
         root.mkdir(parents=True)
-        (root / ".tm-store").write_text("")
+        (root / ".tm-store").write_text("", encoding="utf-8")
         rename_shapes(root, tag=store)
         r = self.run("profile", store)
         assert r.returncode == 0, r.stderr
@@ -481,7 +481,7 @@ def test_sc5_no_maildir_path_changes_under_build_update_and_rebuild(stores):
     """SC5 with E20's shapes under synchronize_flags=true (design §5, §13):
     the listing is the same after build, after update (with new mail in each
     rename shape) and after a rebuild. P still says true, byte for byte."""
-    profile_text = stores.profile.read_text()
+    profile_text = stores.profile.read_text(encoding="utf-8")
     tree = stores.tree()
     stores.ok("build", "acme")
     assert stores.tree() == tree, "build renamed a maildir file"
@@ -498,7 +498,7 @@ def test_sc5_no_maildir_path_changes_under_build_update_and_rebuild(stores):
     stores.ok("build", "acme")
     assert stores.tree() == tree, "the rebuild renamed a maildir file"
     assert stores.state() == ("12", ["id:a@x", "id:o@x", "id:t@x"])
-    assert stores.profile.read_text() == profile_text
+    assert stores.profile.read_text(encoding="utf-8") == profile_text
     assert stores.nm("config", "get", "maildir.synchronize_flags") == "true"
 
 
@@ -569,9 +569,9 @@ def test_the_tag_copy_differs_from_p_in_exactly_one_key(stores):
     tool = load_tool()
     gen = stores.stores / stores.gens()[0]
     base = stores.home / "base.cfg"
-    base.write_text(tool.set_key(stores.profile.read_text(), "database", "path", str(gen)))
+    base.write_text(tool.set_key(stores.profile.read_text(encoding="utf-8"), "database", "path", str(gen)), encoding="utf-8")
     tagc = stores.home / "tag.cfg"
-    tagc.write_text(tool.tag_copy(base.read_text(), stores.profile))
+    tagc.write_text(tool.tag_copy(base.read_text(encoding="utf-8"), stores.profile), encoding="utf-8")
     b, t = listed(base), listed(tagc)
     # The FILES differ in database.path alone (notmuch's list also moves
     # database.backup_dir, a default it derives from the path).
@@ -596,11 +596,11 @@ def test_a_second_concurrent_run_is_refused_by_the_stores_lock(stores):
     """One run at a time per store (design §5): while stores/.acme.lock is
     held, build and update are refused and write nothing. Another store's
     lock is its own (R3)."""
-    import fcntl
+    import platform_support as fcntl   # flock on any host
     stores.ok("build", "acme")
     beta_root, _ = stores.add_store("beta")
     listing = sorted(p.name for p in stores.stores.iterdir())
-    with open(stores.stores / ".acme.lock", "a") as held:
+    with open(stores.stores / ".acme.lock", "a", encoding="utf-8") as held:
         fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
         for verb in ("build", "update"):
             r = stores.run(verb, "acme")
@@ -623,8 +623,8 @@ def test_a_planted_notmuch_database_never_reaches_notmuch(stores, tmp_path):
         (decoy / "mail" / "box" / sub).mkdir()
     cfg = decoy / "config"
     cfg.write_text(f"[database]\npath={decoy / 'db'}\nmail_root={decoy / 'mail'}\n"
-                   "[new]\ntags=unread\n")
-    (stores.home / ".notmuch-config.decoy").write_text(cfg.read_text())
+                   "[new]\ntags=unread\n", encoding="utf-8")
+    (stores.home / ".notmuch-config.decoy").write_text(cfg.read_text(encoding="utf-8"), encoding="utf-8")
     clean = dict(stores.env)
     stores.nm("new", "--no-hooks", profile=cfg)
     probe = stores.nm("count", "--lastmod", "*", profile=cfg)
@@ -674,8 +674,8 @@ def test_build_refuses_a_profile_whose_database_is_not_its_own(home, path):
     """The tool writes only stores/STORE: a profile edited to name the host
     index (or another store's) is refused before anything is written."""
     assert home.run("profile", "acme").returncode == 0
-    text = home.profile.read_text()
-    home.profile.write_text(re.sub(r"(?m)^path=.*$", f"path={path.format(home=home.home)}", text))
+    text = home.profile.read_text(encoding="utf-8")
+    home.profile.write_text(re.sub(r"(?m)^path=.*$", f"path={path.format(home=home.home)}", text), encoding="utf-8")
     before = home.listing()
     for verb in ("build", "update"):
         r = home.run(verb, "acme")
@@ -740,7 +740,7 @@ def test_an_env_with_no_path_never_asks_the_hosts_message(tmp_path, monkeypatch)
     live = tmp_path / "live"        # stands in for the host's real root; never made
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    (bindir / "message").write_text(f"#!/bin/sh\necho {live}\n")
+    (bindir / "message").write_text(f"#!/bin/sh\necho {live}\n", encoding="utf-8")
     (bindir / "message").chmod(0o755)
     monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}")
     monkeypatch.delenv("SESSIONMAIL_ROOT", raising=False)
@@ -773,7 +773,7 @@ def test_the_tool_finds_notmuch_the_way_the_hook_does(tmp_path, monkeypatch):
     bindir = tmp_path / "bin"
     bindir.mkdir()
     for name in ("notmuch", "nm-by-name"):
-        (bindir / name).write_text("#!/bin/sh\nexit 0\n")
+        (bindir / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         (bindir / name).chmod(0o755)
     tool = load_tool()
     scratch = {"PATH": str(bindir)}
@@ -798,7 +798,7 @@ HDR = "From: a@example.invalid\nTo: b@example.invalid\nSubject: s\n"
 
 def put(path: Path, text: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     return path
 
 
@@ -904,7 +904,7 @@ def test_count_ignores_exclude_tags(counted):
     """search.exclude_tags (deleted;spam;) applies to count, so a tagged
     message would make a correct index look short without --exclude=false."""
     tool = load_tool()
-    copy = put(counted.home / "nosync.cfg", tool.tag_copy(counted.profile.read_text(),
+    copy = put(counted.home / "nosync.cfg", tool.tag_copy(counted.profile.read_text(encoding="utf-8"),
                                                          counted.profile))
     counted.nm("tag", "+deleted", "--", "id:plain@x", config=copy)   # sync off: renames nothing
     assert counted.nm("count", "*") == "14", "the exclude applies without the flag"
@@ -1006,7 +1006,7 @@ def test_the_scan_matches_notmuch_file_by_file_on_message_id_parser_edges(tmp_pa
         (box / "new" / name).write_bytes(head + b"Message-ID: <" + name.encode() + b"@x>\n\nb\n")
     cfg = tmp_path / "cfg"
     cfg.write_text(f"[database]\npath={db}\nmail_root={root}\n[new]\ntags=unread\n"
-                   "[maildir]\nsynchronize_flags=false\n")
+                   "[maildir]\nsynchronize_flags=false\n", encoding="utf-8")
     env = {"HOME": str(tmp_path), "PATH": "/usr/bin:/bin"}
 
     def nm(*args: str) -> bytes:
@@ -1058,7 +1058,7 @@ def test_count_refuses_a_missing_profile_or_an_unbuilt_index(home):
 def dated(path: Path, msgid: str, date: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"From: a@example.invalid\nTo: b@example.invalid\nSubject: {msgid}\n"
-                    f"Message-ID: <{msgid}@x>\nDate: {date}\n\nbody {msgid}\n")
+                    f"Message-ID: <{msgid}@x>\nDate: {date}\n\nbody {msgid}\n", encoding="utf-8")
 
 
 class Joined(Stores):
@@ -1177,9 +1177,9 @@ def test_a_profile_whose_database_is_not_its_own_is_refused(joined, tmp_path):
     host = joined.home / ".notmuch-config.hostlike"
     root = joined.home / ".sessionkit" / "mail" / "stores" / "hostlike"
     root.mkdir(parents=True)
-    (root / ".tm-store").write_text("")
+    (root / ".tm-store").write_text("", encoding="utf-8")
     joined.stores.joinpath("hostlike").mkdir()
-    host.write_text(f"[database]\npath={joined.home / '.sessionkit' / 'mail'}\nmail_root={root}\n")
+    host.write_text(f"[database]\npath={joined.home / '.sessionkit' / 'mail'}\nmail_root={root}\n", encoding="utf-8")
     r = joined.run("search", "--store", "hostlike", "*")
     assert r.returncode == 1 and "database.path" in r.stderr and r.stdout == ""
 
@@ -1212,7 +1212,7 @@ def test_a_planted_host_config_or_database_never_answers_a_search(joined, tmp_pa
     for sub in ("cur", "tmp"):
         (decoy / "mail" / "box" / sub).mkdir()
     cfg = joined.home / ".notmuch-config"
-    cfg.write_text(f"[database]\npath={decoy / 'db'}\nmail_root={decoy / 'mail'}\n")
+    cfg.write_text(f"[database]\npath={decoy / 'db'}\nmail_root={decoy / 'mail'}\n", encoding="utf-8")
     joined.nm("new", "--no-hooks", profile=cfg)
     assert joined.nm("count", "id:decoy@x", profile=cfg) == "1"
     joined.env.update({"NOTMUCH_CONFIG": str(cfg), "NOTMUCH_DATABASE": str(decoy / "db")})
@@ -1225,8 +1225,8 @@ def test_a_planted_host_config_or_database_never_answers_a_search(joined, tmp_pa
 def test_search_writes_nothing_and_takes_no_lock(joined):
     before = joined.listing()
     stamps = {p: p.stat().st_mtime_ns for p in joined.stores.rglob("*") if p.is_file()}
-    with open(joined.stores / ".acme.lock") as fd:
-        import fcntl
+    with open(joined.stores / ".acme.lock", encoding="utf-8") as fd:
+        import platform_support as fcntl   # flock on any host
         fcntl.flock(fd, fcntl.LOCK_EX)      # a build of acme is running
         assert joined.search("--store", "acme", "id:a@x")
     assert joined.listing() == before
@@ -1248,20 +1248,20 @@ def test_the_query_goes_to_each_store_as_given_after_its_profile(home, tmp_path)
         "  *acme) echo '[{\"thread\":\"01\",\"timestamp\":5,\"subject\":\"x\"}]' ;;\n"
         "  *) echo '[{\"thread\":\"01\",\"timestamp\":5,\"subject\":\"y\"},"
         "{\"thread\":\"02\",\"timestamp\":9,\"subject\":\"z\"}]' ;;\n"
-        "esac\n")
+        "esac\n", encoding="utf-8")
     fake.chmod(0o755)
     tool.NOTMUCH = str(fake)
     env = dict(home.env)
     for store in ("acme", "zed"):
         root = home.home / ".sessionkit" / "mail" / "stores" / store
         root.mkdir(parents=True, exist_ok=True)
-        (root / ".tm-store").write_text("")
+        (root / ".tm-store").write_text("", encoding="utf-8")
         assert tool.main(["profile", store], env=env) == 0
         (home.stores / store).mkdir(parents=True)
     rows = tool.search("acme,zed,acme", ["tag:x", "and", "-foo", "(a b)"], 7, env)
     assert [(r["store"], r["thread"], r["subject"]) for r in rows] == [
         ("zed", "02", "z"), ("acme", "01", "x"), ("zed", "01", "y")]
-    calls = log.read_text().splitlines()
+    calls = log.read_text(encoding="utf-8").splitlines()
     assert calls == [
         f"--config={home.home / f'.notmuch-config.{s}'} search --format=json "
         "--output=summary --sort=newest-first --limit=7 -- tag:x and -foo (a b)"
@@ -1273,6 +1273,6 @@ def test_the_query_goes_to_each_store_as_given_after_its_profile(home, tmp_path)
 
 
 def test_search_is_documented_and_count_is_not_the_last_verb():
-    text = TOOL.read_text()
+    text = TOOL.read_text(encoding="utf-8")
     assert "arrives with SM-731's later slices" not in text
     assert "search [--store A[,B...]]" in text

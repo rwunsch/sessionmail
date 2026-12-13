@@ -75,7 +75,7 @@ def test_a_child_a_test_spawns_starts_with_sigint_at_its_default():
 
 #: Every signal a test could see handled, for "no other signal is touched".
 _OTHERS = [s for s in signal.valid_signals()
-           if s not in (signal.SIGINT, signal.SIGKILL, signal.SIGSTOP)]
+           if s not in (signal.SIGINT, getattr(signal, "SIGKILL", None), getattr(signal, "SIGSTOP", None))]
 
 
 def _dispositions() -> dict:

@@ -51,7 +51,7 @@ _CLI_ENV = {**os.environ, "OPENSPEC_TELEMETRY": "0"}
 def pointer_store() -> str:
     """The store id `openspec/config.yaml` names. SKIPS in the release
     export (absent and untracked); fails on a pointer that says more."""
-    text = export_ignored(POINTER).read_text()
+    text = export_ignored(POINTER).read_text(encoding="utf-8")
     match = POINTER_LINE.fullmatch(text)
     assert match, f"{POINTER} must read exactly 'store: <id>', not {text!r}"
     return match.group("id")

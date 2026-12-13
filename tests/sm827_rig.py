@@ -85,13 +85,13 @@ class Key:
         self.key = d / "key"
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "sm827-test",
                         "-f", str(self.key)], check=True)
-        kt, kb = (d / "key.pub").read_text().split()[:2]
+        kt, kb = (d / "key.pub").read_text(encoding="utf-8").split()[:2]
         h = hashlib.sha256(base64.b64decode(kb)).digest()[:16].hex()
         sid = f"{h[0:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:32]}"
         self.registry = d / "registry"
         (self.registry / "certs").mkdir(parents=True)
         (self.registry / "certs" / f"{sid}.cert").write_text(
-            f"session-birth-v1\nsession-id: {sid}\npubkey: {kt} {kb}\nagent: alice\n")
+            f"session-birth-v1\nsession-id: {sid}\npubkey: {kt} {kb}\nagent: alice\n", encoding="utf-8")
 
     def sign(self, raw: bytes) -> bytes:
         h, p = _sig.h_for(raw), _sig.digests(raw)
@@ -215,7 +215,7 @@ def make_home(home: Path, mails: dict[str, bytes], extra: dict[str, bytes] | Non
     (home / "notmuch-config").write_text(
         "# SM-827 test: a SCRATCH notmuch config. Never the live database.\n"
         f"[database]\npath={box}\n[user]\nname=alice\nprimary_email={A}\n"
-        "[new]\ntags=\nignore=\n[maildir]\nsynchronize_flags=false\n")
+        "[new]\ntags=\nignore=\n[maildir]\nsynchronize_flags=false\n", encoding="utf-8")
     env = env_for(home, shutil.which("python3"))
     got = subprocess.run([NOTMUCH, "config", "get", "database.path"], env=env,
                          capture_output=True, text=True, check=True).stdout.strip()
@@ -265,10 +265,10 @@ class Tree:
         shutil.copytree(src, self.pkg, ignore=shutil.ignore_patterns("__pycache__"))
         if bypass:
             sig = self.pkg / "_sig.py"
-            sig.write_text(sig.read_text() + BYPASS)
+            sig.write_text(sig.read_text(encoding="utf-8") + BYPASS, encoding="utf-8")
         if yes_verifier:
             v = self.pkg / "mhs" / "session-mail-verify"
-            v.write_text(YES_VERIFIER)
+            v.write_text(YES_VERIFIER, encoding="utf-8")
             v.chmod(0o755)
         self.mhs = self.pkg / "mhs"
 

@@ -26,6 +26,7 @@ end of this module too.
 
 from __future__ import annotations
 
+from platform_support import home_of_user
 import json
 
 import pytest
@@ -211,8 +212,7 @@ def test_the_fixture_is_hermetic(make_rig, required):
     """The rig's HOME is the conftest's tmp HOME, never the real one, and
     the settings file it writes is under it."""
     import os
-    import pwd
     _rig(make_rig, {"hooks": True, "stop_nag": False}, required)
-    real = pwd.getpwuid(os.getuid()).pw_dir
+    real = str(home_of_user())
     assert os.environ["HOME"] != real
     assert _settings.path().is_relative_to(os.environ["HOME"]), _settings.path()

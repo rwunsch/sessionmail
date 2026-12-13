@@ -151,11 +151,11 @@ def test_changelog_shas_reads_the_archive(tmp_path):
          "-c", "commit.gpgsign=false"]
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
     sha, ref = "ab" + "c1234", "SM" + "-1"
-    (repo / "CHANGELOG.md").write_text(f"# Changelog\n\n- a fix ({ref})\n- a map (`{sha}`)\n")
+    (repo / "CHANGELOG.md").write_text(f"# Changelog\n\n- a fix ({ref})\n- a map (`{sha}`)\n", encoding="utf-8")
     subprocess.run(g + ["add", "-A"], check=True)
     subprocess.run(g + ["commit", "-qm", "base"], check=True)
     assert changelog_shas(repo) == [4]
-    (repo / "CHANGELOG.md").write_text(f"# Changelog\n\n- a fix ({ref})\n- a map\n")
+    (repo / "CHANGELOG.md").write_text(f"# Changelog\n\n- a fix ({ref})\n- a map\n", encoding="utf-8")
     subprocess.run(g + ["commit", "-qam", "drop"], check=True)
     assert changelog_shas(repo) == []
 
@@ -173,17 +173,17 @@ def test_measure_counts_archive_members_and_reports_no_text(tmp_path):
          "-c", "commit.gpgsign=false"]
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
     stamp = _stamp(10, 30)
-    (repo / "a.md").write_text(f"noted {stamp}\nand {stamp}\n")
+    (repo / "a.md").write_text(f"noted {stamp}\nand {stamp}\n", encoding="utf-8")
     (repo / "src").mkdir()
-    (repo / "src" / "b.py").write_text(f"# {stamp}\n")
-    (repo / "late.md").write_text(_stamp(17, 30, day="Sun") + "\n")
+    (repo / "src" / "b.py").write_text(f"# {stamp}\n", encoding="utf-8")
+    (repo / "late.md").write_text(_stamp(17, 30, day="Sun") + "\n", encoding="utf-8")
     (repo / "ignored").mkdir()
-    (repo / "ignored" / "c.md").write_text(stamp + "\n")
-    (repo / ".gitattributes").write_text("/ignored/** export-ignore\n")
+    (repo / "ignored" / "c.md").write_text(stamp + "\n", encoding="utf-8")
+    (repo / ".gitattributes").write_text("/ignored/** export-ignore\n", encoding="utf-8")
     (repo / "bin.dat").write_bytes(b"\0" + stamp.encode())
     subprocess.run(g + ["add", "-A"], check=True)
     subprocess.run(g + ["commit", "-qm", "base"], check=True)
-    (repo / "uncommitted.md").write_text(stamp + "\n")      # not in HEAD's archive
+    (repo / "uncommitted.md").write_text(stamp + "\n", encoding="utf-8")      # not in HEAD's archive
 
     files = measure(repo)
     assert dict(files) == {"a.md": 2, "src/b.py": 1, "late.md": 1}
@@ -192,9 +192,9 @@ def test_measure_counts_archive_members_and_reports_no_text(tmp_path):
     assert "a.md" in text and "src/b.py" in text and "late.md" in text
     assert stamp not in text and "10:30" not in text and "2030-12-08" not in text
 
-    (repo / "a.md").write_text("noted Sun 2030-12-08\n")
-    (repo / "src" / "b.py").write_text("# Sun 2030-12-08\n")
-    (repo / "late.md").write_text("Sun 2030-12-08\n")
+    (repo / "a.md").write_text("noted Sun 2030-12-08\n", encoding="utf-8")
+    (repo / "src" / "b.py").write_text("# Sun 2030-12-08\n", encoding="utf-8")
+    (repo / "late.md").write_text("Sun 2030-12-08\n", encoding="utf-8")
     subprocess.run(g + ["commit", "-qam", "strip"], check=True)
     assert measure(repo) == collections.Counter()
 

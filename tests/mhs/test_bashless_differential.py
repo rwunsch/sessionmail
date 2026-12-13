@@ -64,7 +64,7 @@ def tree(root: Path, spec: str) -> Path:
             (root / rest).mkdir(parents=True, exist_ok=True)
         elif kind == "f":
             (root / rest).parent.mkdir(parents=True, exist_ok=True)
-            (root / rest).write_text("")
+            (root / rest).write_text("", encoding="utf-8")
         elif kind == "l":
             name, _, target = rest.partition(" -> ")
             (root / name).parent.mkdir(parents=True, exist_ok=True)
@@ -177,7 +177,7 @@ def message_on_path(tmp_path: Path, prints: str | None, rc: int = 0) -> str:
     if prints is not None:
         m = bins / "message"
         m.write_text(f'#!/bin/sh\n[ "$*" = "path --root" ] || exit 64\nprintf \'%s\\n\' \'{prints}\'\n'
-                     f"exit {rc}\n")
+                     f"exit {rc}\n", encoding="utf-8")
         m.chmod(0o755)
     return f"{bins}:/usr/bin:/bin"
 
@@ -329,7 +329,7 @@ def test_the_modes_nothing_calls_are_refused_not_guessed(tmp_path, sub):
     callers = [p for p in HERE.parent.rglob("*") if p.is_file() and p.suffix in ("", ".py")
                and p.name != "bashless.py" and "__pycache__" not in p.parts]
     for p in callers:
-        text = p.read_text(errors="replace")
+        text = p.read_text(errors="replace", encoding="utf-8")
         assert not re.search(rf"mail-ext\.lib\.sh[\"', ]+\s*{sub}\b", text), p
 
 
@@ -339,7 +339,7 @@ def test_the_modes_nothing_calls_are_refused_not_guessed(tmp_path, sub):
 def test_a_shim_is_exactly_exec_python_mhs_thread_verb(verb):
     """The port's whole argument: the shim does nothing else. A change to a
     shim that adds a line fails here, before the port can drift."""
-    lines = [l for l in (HERE / f"session-mail-{verb}").read_text().splitlines()
+    lines = [l for l in (HERE / f"session-mail-{verb}").read_text(encoding="utf-8").splitlines()
              if l and not l.startswith("#")]
     assert lines == ['exec ${SESSIONMAIL_PYTHON:+"$SESSIONMAIL_PYTHON"} '
                      f'"$(dirname "$(realpath "${{BASH_SOURCE[0]}}")")/mhs-thread" {verb} "$@"']
@@ -356,7 +356,7 @@ def test_a_shim_and_its_port_answer_alike(tmp_path, verb, args, rooted):
     bins = tmp_path / "bin"
     bins.mkdir()
     nm = bins / "notmuch"
-    nm.write_text("#!/bin/sh\nexit 0\n")
+    nm.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     nm.chmod(0o755)
     env = base_env(tmp_path, PATH=f"{bins}:/usr/bin:/bin", CLAUDE_CODE_AGENT="alice",
                    NOTMUCH_CONFIG=str(tmp_path / "nm.cfg"))
@@ -442,8 +442,8 @@ def test_verify_with_a_registry_alike(corpus, tmp_path):
 def test_verify_runs_in_the_isolated_mode_the_wrapper_runs_in(tmp_path):
     """`-I` is the wrapper's security line: a `subprocess.py` planted in the
     caller's directory must not be imported by the port either."""
-    (tmp_path / "subprocess.py").write_text("raise SystemExit(99)\n")
-    (tmp_path / "m.eml").write_text("From: a@b\nTo: c@d\nSubject: s\n\nbody\n")
+    (tmp_path / "subprocess.py").write_text("raise SystemExit(99)\n", encoding="utf-8")
+    (tmp_path / "m.eml").write_text("From: a@b\nTo: c@d\nSubject: s\n\nbody\n", encoding="utf-8")
     env = base_env(tmp_path)
     out, err, rc = run([*PORT_VERIFY, str(tmp_path / "m.eml")], env, cwd=tmp_path)
     assert rc == 2, (out, err)       # unsigned: not 99
@@ -459,7 +459,7 @@ def test_verify_reads_a_checkout_whose_lines_ended_in_crlf(tmp_path):
     text = (HERE / "session-mail-verify").read_bytes()
     (inst / "mhs" / "session-mail-verify").write_bytes(text.replace(b"\n", b"\r\n"))
     mail = tmp_path / "m.eml"
-    mail.write_text("From: a@b\nTo: c@d\nSubject: s\n\nbody\n")
+    mail.write_text("From: a@b\nTo: c@d\nSubject: s\n\nbody\n", encoding="utf-8")
     env = base_env(tmp_path)
     cmd = [sys.executable, "-I", str(inst / "mhs" / "bashless.py"), "verify", str(mail)]
     got = run(cmd, env, cwd=tmp_path)
@@ -471,7 +471,7 @@ def test_verify_reads_a_checkout_whose_lines_ended_in_crlf(tmp_path):
 def test_verify_port_names_the_script_it_stands_for(tmp_path):
     """The wrapper sets SESSIONMAIL_VERIFY_SELF to its own path, which the
     verifier reads to load `_sig.py` from its install."""
-    src = (HERE / "session-mail-verify").read_text()
+    src = (HERE / "session-mail-verify").read_text(encoding="utf-8")
     assert 'SESSIONMAIL_VERIFY_SELF="${BASH_SOURCE[0]}" exec' in src
     sys.path.insert(0, str(HERE))
     try:

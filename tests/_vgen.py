@@ -37,7 +37,7 @@ def python_shim(directory: Path, *, default_map: str | None = None,
     directory.mkdir(parents=True, exist_ok=True)
     patch = f"gen.DEFAULT_MAP = {default_map!r}\n" if default_map else ""
     path = directory / name
-    path.write_text(SHIM.format(python=sys.executable, mark=MARK, patch=patch))
+    path.write_text(SHIM.format(python=sys.executable, mark=MARK, patch=patch), encoding="utf-8")
     path.chmod(0o755)
     return path
 
@@ -45,7 +45,7 @@ def python_shim(directory: Path, *, default_map: str | None = None,
 def is_python(generator: Path) -> bool:
     """Whether GENERATOR is a shim for the Python port."""
     try:
-        return MARK in Path(generator).read_text(errors="replace")[:400]
+        return MARK in Path(generator).read_text(errors="replace", encoding="utf-8")[:400]
     except OSError:
         return False
 

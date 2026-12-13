@@ -49,7 +49,7 @@ BODY = "hey eve, the build is green. " * 1000          # 29,000 characters: past
 
 def keygen(path: Path) -> tuple[str, str]:
     subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(path)], check=True)
-    kt, kb = (path.parent / (path.name + ".pub")).read_text().split()[:2]
+    kt, kb = (path.parent / (path.name + ".pub")).read_text(encoding="utf-8").split()[:2]
     return kt, kb
 
 
@@ -88,11 +88,11 @@ class Rig:
         """A registry holding a cert per KEY naming its agent; each blessed when BLESSED."""
         r = self.d / f"reg-{name}"
         (r / "certs").mkdir(parents=True)
-        (r / "allowed_signers").write_text(self.allowed)
+        (r / "allowed_signers").write_text(self.allowed, encoding="utf-8")
         for key, agent in certs.items():
             cert = r / "certs" / f"{key.sid}.cert"
             cert.write_text(f"session-birth-v1\nsession-id: {key.sid}\npubkey: {key.keyline}\n"
-                            f"agent: {agent}\n")
+                            f"agent: {agent}\n", encoding="utf-8")
             if blessed:
                 subprocess.run(["ssh-keygen", "-Y", "sign", "-q", "-f", str(self.bless), "-n",
                                 BLESS_NS, str(cert)], check=True, capture_output=True)
@@ -133,7 +133,7 @@ def v2(key: Key, wire: bytes, h: list[str] | None = None) -> bytes:
 def v1(key: Key, wire: bytes) -> bytes:
     """WIRE signed v1 by KEY: five fixed headers and the body, no `Ears-*`."""
     verifier = Path(_mhs.MHS_DIR) / "session-mail-verify"
-    text = verifier.read_text()
+    text = verifier.read_text(encoding="utf-8")
     src = text[text.index("<<'PYEOF'\n") + len("<<'PYEOF'\n"):text.index("\nPYEOF\n")]
     import ast
     import sys

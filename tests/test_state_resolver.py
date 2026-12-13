@@ -89,10 +89,10 @@ def lay(root_new: Path, root_old: Path, case: str, leaf: str, *, file: bool | No
     def make(p: Path) -> None:
         p.parent.mkdir(parents=True, exist_ok=True)
         if file:
-            p.write_text("")
+            p.write_text("", encoding="utf-8")
         else:
             p.mkdir(exist_ok=True)
-            (p / "held").write_text("")
+            (p / "held").write_text("", encoding="utf-8")
     if case in ("both", "linked", "new", "override"):
         make(root_new / leaf)
     if case in ("both", "old", "override", "parent"):
@@ -187,9 +187,9 @@ def test_the_wrong_kind_at_a_leaf_is_not_the_leaf(host):
     named `rules.locked`, or a file named `seats`, reads as absent."""
     (host.old_root / "rules.locked").mkdir(parents=True)
     host.new_root.mkdir(parents=True)
-    (host.new_root / "rules.locked").write_text("")
+    (host.new_root / "rules.locked").write_text("", encoding="utf-8")
     assert _settings.state_path("rules.locked") == host.new("rules.locked")
-    (host.old_root / "seats").write_text("")
+    (host.old_root / "seats").write_text("", encoding="utf-8")
     assert _settings.state_leaf("seats") == (host.new("seats"), "fresh-new")
 
 
@@ -369,9 +369,9 @@ def test_writer_path_is_reader_path_for_every_rules_layer(host, account, monkeyp
 
     # And what is written there is what is read.
     seat_rules.parent.mkdir(parents=True, exist_ok=True)
-    seat_rules.write_text("wake from:eve@*\n")
+    seat_rules.write_text("wake from:eve@*\n", encoding="utf-8")
     locked.parent.mkdir(parents=True, exist_ok=True)
-    locked.write_text("ride from:judy@*\n")
+    locked.write_text("ride from:judy@*\n", encoding="utf-8")
     got = [layer.name for layer in rules.load_layers(who.seat, SID)]
     assert "seat" in got and "locked" in got
     assert [layer.name for layer in rules.load_layers("ivan", SID)] == got

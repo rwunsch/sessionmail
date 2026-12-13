@@ -32,6 +32,7 @@ Sources are the spec's: `send:NNNN` is a line of session-mail-send.
 
 from __future__ import annotations
 
+from platform_support import MODES_NOT_ENFORCED
 import os
 import re
 import shutil
@@ -113,7 +114,7 @@ def fake_sendmail(bin_dir, tmp_path, monkeypatch):
     class Captured:
         @property
         def argv(self):
-            return argv.read_text().split("\x1f") if argv.exists() else None
+            return argv.read_text(encoding="utf-8").split("\x1f") if argv.exists() else None
 
         @property
         def wire(self):
@@ -163,7 +164,7 @@ def deliver(root: Path, box: str, *, mid: str, sender: str, to: str, subject: st
     lines += ["MIME-Version: 1.0", "Content-Type: text/plain; charset=utf-8",
               "Content-Transfer-Encoding: 8bit", f"X-Machine: {HOST}", ""]
     p = d / "new" / f"{int(time.time())}.P1R1.{HOST}.{abs(hash(mid))}"
-    p.write_text("\n".join(lines) + "\n" + body)
+    p.write_text("\n".join(lines) + "\n" + body, encoding="utf-8")
     return p
 
 
@@ -719,7 +720,7 @@ def test_body_file_refusals(sender, env, tmp_path, fake_sendmail, data, why):
 def test_missing_and_unreadable_body_files_refuse(sender, env, tmp_path, fake_sendmail):
     argv = ["eve", "--from", "eve", "--subject", "x", "--body-file", str(tmp_path / "nope")]
     assert sender.run(argv, env)[0] == EX_REFUSED
-    if os.geteuid() != 0:
+    if not MODES_NOT_ENFORCED:
         p = tmp_path / "locked"
         p.write_bytes(b"x\n")
         p.chmod(0)
@@ -864,7 +865,7 @@ def test_a_named_renderer_gets_a_private_file_and_the_typed_subject(sender, env,
     rc, _, err = send(sender, env, tmp_path, "--renderer", str(fake_renderer), to="judy",
                       body=b"# body\n", subject="Build green", boundary=B)
     assert rc == EX_OK, err
-    title, mode, seen = (tmp_path / "render.log").read_text().split("\x1f")
+    title, mode, seen = (tmp_path / "render.log").read_text(encoding="utf-8").split("\x1f")
     assert (title, mode, seen) == ("Build green", "0o600", "# body\n")
     assert body_of(fake_sendmail.wire) == multipart(B, b"# body\n", b"<!DOCTYPE html><p>fake</p>")
     assert not leftovers(tmp_path)                                     # both temp files gone
@@ -941,7 +942,7 @@ def test_the_shipped_list_names_nobody_and_the_operator_is_its_human(
 
 
 def test_the_roots_humans_file_overrides_the_shipped_one(sender, env, tmp_path, fake_sendmail, root):
-    (root / ".humans").write_text("# local\neve\n")
+    (root / ".humans").write_text("# local\neve\n", encoding="utf-8")
     rc, _, _ = send(sender, env, tmp_path, to="eve")
     assert rc == EX_OK and dict(headers_of(fake_sendmail.wire))["Content-Type"].startswith("multipart/")
     rc, _, _ = send(sender, env, tmp_path, to="judy")

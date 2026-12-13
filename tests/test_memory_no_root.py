@@ -47,7 +47,7 @@ def seat_env(tmp: Path, **extra: str) -> tuple[dict[str, str], Path]:
     bin_dir.mkdir()
     log = tmp / "notmuch.log"
     stub = bin_dir / "notmuch"
-    stub.write_text(STUB.format(log=log))
+    stub.write_text(STUB.format(log=log), encoding="utf-8")
     stub.chmod(0o755)
     env = {k: v for k, v in os.environ.items() if k not in (_mhs.ORACLE_VAR, "CLAUDE_ROOT")}
     env.update(PATH=f"{bin_dir}{os.pathsep}{env.get('PATH', '')}", CLAUDE_CODE_AGENT="claude",
@@ -76,7 +76,7 @@ def test_no_root_is_one_plain_line_exit_2_and_no_shipwreck(tmp_path, argv):
     # `memory init` refuses today on a seat with no box key (measured, SM-1023
     # fix-001): the line must not send a stranger to run it.
     assert "run `memory init" not in line and "memory init claude" not in line, line
-    assert 'subject:"claude ROOT"' in log.read_text(), "the subject search must still run"
+    assert 'subject:"claude ROOT"' in log.read_text(encoding="utf-8"), "the subject search must still run"
 
 
 def test_a_found_root_with_no_hint_still_says_shipwreck(tmp_path):
