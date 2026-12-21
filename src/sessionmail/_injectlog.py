@@ -29,7 +29,7 @@ subprocess, no network.
 
 from __future__ import annotations
 
-from sessionplatform import locks as fcntl
+from sessionplatform import fileio, locks as fcntl
 import json
 import math
 import os
@@ -115,6 +115,11 @@ class Ride:
         """Record cap BIT, keeping the most binding of those that applied."""
         if self.capped is None or CAPS.index(bit) < CAPS.index(self.capped):
             self.capped = bit
+
+
+#: Windows opens a descriptor in text mode, which writes `\n` as `\r\n`: every
+#: file here is its exact bytes, on every host.
+_BINARY = getattr(os, "O_BINARY", 0)
 
 
 def item(mid: str | None, *, kind: str, view: str, given: int, in_mail: int | None,
@@ -253,12 +258,12 @@ def _next_seq(lock: int) -> int:
     """The next seq, under the lock LOCK holds: written back FIRST, so a row
     that then fails leaves a gap, never a repeat. Fixed width, no truncate
     (SEQ_WIDTH)."""
-    raw = os.pread(lock, SEQ_WIDTH + 1, 0)
+    raw = fileio.pread(lock, SEQ_WIDTH + 1, 0)
     try:
         seq = int(raw.decode("ascii").strip() or 0) + 1
     except ValueError:
         seq = 1
-    os.pwrite(lock, f"{seq:0{SEQ_WIDTH}d}\n".encode("ascii"), 0)
+    fileio.pwrite(lock, f"{seq:0{SEQ_WIDTH}d}\n".encode("ascii"), 0)
     os.fchmod(lock, 0o600)
     return seq
 
@@ -273,7 +278,7 @@ def _put(d: Path, row: dict[str, Any], limit: int) -> None:
     except FileNotFoundError:
         pass
     data = (json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
-    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | _BINARY, 0o600)
     try:
         os.fchmod(fd, 0o600)
         os.write(fd, data)
@@ -308,9 +313,9 @@ def _capture(d: Path, seq: int, text: str, cap: int) -> tuple[str | None, bool]:
         if (cd / CAPTURE_FULL).exists():
             return None, False
         data = text.encode("utf-8")
-        size = os.open(cd / CAPTURE_SIZE, os.O_RDWR | os.O_CREAT, 0o600)
+        size = os.open(cd / CAPTURE_SIZE, os.O_RDWR | os.O_CREAT | _BINARY, 0o600)
         try:
-            raw = os.pread(size, SEQ_WIDTH + 1, 0)
+            raw = fileio.pread(size, SEQ_WIDTH + 1, 0)
             try:
                 used = int(raw.decode("ascii").strip() or 0)
             except ValueError:
@@ -320,18 +325,18 @@ def _capture(d: Path, seq: int, text: str, cap: int) -> tuple[str | None, bool]:
                 # makes it writes the one `capture full` row; no one after.
                 try:
                     os.close(os.open(cd / CAPTURE_FULL,
-                                     os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+                                     os.O_WRONLY | os.O_CREAT | os.O_EXCL | _BINARY, 0o600))
                 except FileExistsError:
                     return None, False
                 return None, True
             name = capture_name(seq)
-            fd = os.open(d / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            fd = os.open(d / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _BINARY, 0o600)
             try:
                 os.fchmod(fd, 0o600)
                 _write_all(fd, data)
             finally:
                 os.close(fd)
-            os.pwrite(size, f"{used + len(data):0{SEQ_WIDTH}d}\n".encode("ascii"), 0)
+            fileio.pwrite(size, f"{used + len(data):0{SEQ_WIDTH}d}\n".encode("ascii"), 0)
             os.fchmod(size, 0o600)
             return name, False
         finally:
@@ -351,7 +356,7 @@ def append(d: Path, row: dict[str, Any], *, roll_at: int | None = None,
     still held then raises `LockHeld` and nothing is written; with none it
     waits. Raises on failure: `write` is the never-raises door."""
     limit = ROLL_AT if roll_at is None else roll_at
-    lock = os.open(d / SEQ_FILE, os.O_RDWR | os.O_CREAT, 0o600)
+    lock = os.open(d / SEQ_FILE, os.O_RDWR | os.O_CREAT | _BINARY, 0o600)
     try:
         _flock(lock, fcntl.LOCK_EX, d / SEQ_FILE, deadline)
         seq = _next_seq(lock)
@@ -531,16 +536,16 @@ def bump_quiet(session: str, ms: int, env: Mapping[str, str] | None = None) -> b
         if d is None:
             return False
         _make(d)
-        fd = os.open(d / QUIET_FILE, os.O_RDWR | os.O_CREAT, 0o600)
+        fd = os.open(d / QUIET_FILE, os.O_RDWR | os.O_CREAT | _BINARY, 0o600)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX)
-            count, total, most = _quiet_parse(os.pread(fd, 3 * (QUIET_WIDTH + 1), 0))
+            count, total, most = _quiet_parse(fileio.pread(fd, 3 * (QUIET_WIDTH + 1), 0))
             ms = max(0, int(ms))
             w = QUIET_WIDTH
             line = f"{count + 1:0{w}d} {total + ms:0{w}d} {max(most, ms):0{w}d}\n"
             # Fixed width at offset 0, never truncated: a crash mid-write
             # cannot leave the counter empty (as SEQ_WIDTH).
-            os.pwrite(fd, line.encode("ascii"), 0)
+            fileio.pwrite(fd, line.encode("ascii"), 0)
             os.fchmod(fd, 0o600)
         finally:
             os.close(fd)
@@ -557,10 +562,10 @@ def _quiet(session: str, env: Mapping[str, str] | None,
     try:
         d = log_dir(session, env) if session and session != "-" else None
         if d is not None:
-            fd = os.open(d / QUIET_FILE, os.O_RDONLY)
+            fd = os.open(d / QUIET_FILE, os.O_RDONLY | _BINARY)
             try:
                 _flock(fd, fcntl.LOCK_SH, d / QUIET_FILE, deadline)
-                count, total, most = _quiet_parse(os.pread(fd, 3 * (QUIET_WIDTH + 1), 0))
+                count, total, most = _quiet_parse(fileio.pread(fd, 3 * (QUIET_WIDTH + 1), 0))
             finally:
                 os.close(fd)
     except LockHeld:
