@@ -52,6 +52,8 @@ KNOB = "SESSIONMAIL_BASH_PORTS"
 
 #: True on native Windows (a constant so a test can play it).
 WINDOWS = os.name == "nt"
+# A Windows pipe is in the machine's code page unless Python starts in UTF-8 mode.
+UTF8 = ["-X", "utf8"] if WINDOWS else []
 
 _ENC, _ERRS = "utf-8", "surrogateescape"
 
@@ -88,19 +90,19 @@ def ports_wanted(env=None, bash=None):
 def verify_argv(python=None):
     """The command that stands for `session-mail-verify`, minus the mail:
     this interpreter, isolated, on this file's `verify`."""
-    return [python or sys.executable, "-I", SELF, "verify"]
+    return [python or sys.executable, *UTF8, "-I", SELF, "verify"]
 
 
 def shim_argv(verb, python=None):
     """The command that stands for the `session-mail-VERB` shim (ls, tree,
     cat): mhs-thread's own verb, which is all the shim ever ran."""
-    return [python or sys.executable, os.path.join(HERE, "mhs-thread"), verb]
+    return [python or sys.executable, *UTF8, os.path.join(HERE, "mhs-thread"), verb]
 
 
 def lib_argv(lib, python=None):
     """The command that stands for `<lib>.lib.sh` run as a command: `mail-box`
     or `mail-ext`. The caller appends the library's own arguments."""
-    return [python or sys.executable, "-I", SELF, lib]
+    return [python or sys.executable, *UTF8, "-I", SELF, lib]
 
 
 # ── output ────────────────────────────────────────────────────────────────

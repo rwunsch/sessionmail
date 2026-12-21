@@ -30,6 +30,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from _vgen import command
 
 from test_postfix_vmailbox_gen import (  # noqa: F401  (fixtures, used by name)
     EXPECTED_MAP, FQDN, HOST, PLUS, _maildir, _run, _subscription_fleet, _valias, generator,
@@ -70,7 +71,7 @@ def closed_env(tmp_path: Path, path: str) -> dict[str, str]:
 
 
 def gen(generator: Path, env: dict[str, str], *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run([str(generator), *args], capture_output=True, text=True, env=env,
+    return subprocess.run([*command(generator), *args], capture_output=True, text=True, env=env,
                           check=False)
 
 

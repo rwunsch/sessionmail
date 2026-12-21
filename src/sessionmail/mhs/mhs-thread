@@ -42,6 +42,12 @@ Usage:
 """
 import json, os, re, shlex, subprocess, sys, threading
 
+# Windows only: UTF-8 mode for the whole script, its files and its children's
+# output, whoever started it. It can only be chosen at start, hence the re-run.
+if __name__ == "__main__" and os.name == "nt" and not sys.flags.utf8_mode:
+    sys.exit(subprocess.run([sys.executable, "-X", "utf8", *(["-I"] if sys.flags.isolated else []),
+                             os.path.abspath(__file__), *sys.argv[1:]]).returncode)
+
 # Python 3.11 or later (requires-python), checked before anything that needs
 # it. The package starts this script on its own interpreter; a run by hand
 # takes the shebang's python3, PATH's, and on an older one refuses in one line.

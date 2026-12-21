@@ -303,7 +303,7 @@ def _outside_in(root, key: str, subject: str = ORDER) -> str:
     mid = deliver(root, "alpha", key, subject=subject, body=BODY)
     p = root / "alpha" / "new" / f"{key}.M1P1.host"
     extra = "\r\n".join(GITHUB)
-    p.write_text(p.read_text(encoding="utf-8").replace("Subject:", f"{extra}\r\nSubject:", 1), encoding="utf-8")
+    p.write_text(p.read_text(encoding="utf-8").replace("Subject:", f"{extra}\r\nSubject:", 1), encoding="utf-8", newline="")
     return mid
 
 

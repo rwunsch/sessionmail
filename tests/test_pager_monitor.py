@@ -59,7 +59,7 @@ def rig(tmp_path, monkeypatch):
     monkeypatch.setattr(_seat, "idle_seconds", lambda session, now=None: 75.0)
     hooks_on = Path(os.environ["HOME"]) / _settings.RELATIVE
     hooks_on.parent.mkdir(parents=True, exist_ok=True)
-    hooks_on.write_text('{"version": 1, "hooks": true}\n', encoding="utf-8")
+    hooks_on.write_text('{"version": 1, "hooks": true}\n', encoding="utf-8", newline="")
 
     class Rig:
         def __init__(self) -> None:
@@ -849,7 +849,7 @@ def write_sidecar(directory: Path, pid: int, body) -> Path:
             data["sessionId"] = body["sessionId"]
         text = json.dumps(data)
     tmp = directory / f".{pid}.json.tmp"
-    tmp.write_text(text, encoding="utf-8")
+    tmp.write_text(text, encoding="utf-8", newline="")
     os.replace(tmp, directory / f"{pid}.json")   # never a half-written read
     return directory / f"{pid}.json"
 

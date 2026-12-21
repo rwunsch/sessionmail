@@ -47,7 +47,7 @@ def keydir(tmp_path_factory) -> Path:
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name,
                         "-f", str(d / name)], check=True)
     pub = (d / "box.pub").read_text(encoding="utf-8").split()
-    (d / "allowed_signers").write_text(f"{BOX} {pub[0]} {pub[1]}\n", encoding="utf-8")
+    (d / "allowed_signers").write_text(f"{BOX} {pub[0]} {pub[1]}\n", encoding="utf-8", newline="")
     return d
 
 
@@ -119,7 +119,7 @@ class Box:
         if signer:
             raw = self.signature(raw, signer) + "\n" + raw
         path = self.dir / "cur" / f"{1907540800 + self.n}.M{self.n}.example{SEP}2,S"
-        path.write_text(raw, encoding="utf-8")
+        path.write_text(raw, encoding="utf-8", newline="")
         return path
 
     def signature(self, raw: str, signer: str) -> str:
@@ -179,7 +179,7 @@ def test_an_unsigned_message_does_not_verify(box, key):
 
 def test_a_signed_field_changed_after_signing_does_not_verify(box, key):
     path = box.put("r1@example.invalid", "[ROOT]")
-    path.write_text(path.read_text(encoding="utf-8").replace("Subject: [ROOT]", "Subject: [RULES]"), encoding="utf-8")
+    path.write_text(path.read_text(encoding="utf-8").replace("Subject: [ROOT]", "Subject: [RULES]"), encoding="utf-8", newline="")
     assert not _root.ssh_verify(path, key)
 
 
@@ -276,7 +276,7 @@ def test_a_hint_that_agrees_is_exit_0_with_the_root(box, env, keyed, tmp_path):
     box.put("r1@example.invalid", "[ROOT]")
     env["ALPHA_ROOT"] = "<r1@example.invalid>"
     record = tmp_path / "PROJECT.md"
-    record.write_text('---\nname: alpha\nmail_root: "r1@example.invalid"   # a comment\n---\nbody\n', encoding="utf-8")
+    record.write_text('---\nname: alpha\nmail_root: "r1@example.invalid"   # a comment\n---\nbody\n', encoding="utf-8", newline="")
     assert _root.read_root(BOX, env=env, record=record, key_source=keyed).root_id == "r1@example.invalid"
 
 
@@ -299,7 +299,7 @@ def test_a_hint_that_disagrees_refuses_naming_both(box, env, keyed):
 def test_the_record_file_is_a_hint_too(box, env, keyed, tmp_path):
     box.put("r1@example.invalid", "[ROOT]")
     record = tmp_path / "PROJECT.md"
-    record.write_text("---\nmail_root: '<r0@example.invalid>'\n---\n", encoding="utf-8")
+    record.write_text("---\nmail_root: '<r0@example.invalid>'\n---\n", encoding="utf-8", newline="")
     err = refused(_root.read_root, BOX, env=env, record=record, key_source=keyed)
     assert (err.code, err.kind) == (2, "hint")
     assert f"mail_root: in {record}" in str(err)
@@ -666,18 +666,18 @@ def test_a_record_file_that_does_not_exist_is_usage(env, keyed, tmp_path):
 
 def test_a_record_file_without_front_matter_is_usage(env, keyed, tmp_path):
     flat = tmp_path / "README.md"
-    flat.write_text("# no front matter\nmail_root: r1@example.invalid\n", encoding="utf-8")
+    flat.write_text("# no front matter\nmail_root: r1@example.invalid\n", encoding="utf-8", newline="")
     err = refused(_root.read_root, BOX, env=env, key_source=keyed, record=flat)
     assert (err.code, err.kind) == (1, "record")
 
 
 def test_record_hint_reads_the_front_matter_only(tmp_path):
     f = tmp_path / "PROJECT.md"
-    f.write_text("---\nname: alpha\n---\nmail_root: r9@example.invalid\n", encoding="utf-8")
+    f.write_text("---\nname: alpha\n---\nmail_root: r9@example.invalid\n", encoding="utf-8", newline="")
     assert _root.record_hint(f) is None
-    f.write_text('---\nmail_root: ""\n---\n', encoding="utf-8")
+    f.write_text('---\nmail_root: ""\n---\n', encoding="utf-8", newline="")
     assert _root.record_hint(f) is None
-    f.write_text("---\nmail_root: <r1@example.invalid>  # set by hand\n---\n", encoding="utf-8")
+    f.write_text("---\nmail_root: <r1@example.invalid>  # set by hand\n---\n", encoding="utf-8", newline="")
     assert _root.record_hint(f) == "r1@example.invalid"
 
 
@@ -894,7 +894,7 @@ def test_a_hint_naming_the_direct_predecessor_is_step_2_left_undone(box, env, ke
     box.put(R1, "[ROOT]")
     box.put(R2, "[ROOT]", supersedes=R1)
     record = tmp_path / "PROJECT.md"
-    record.write_text(f'---\nname: alpha\nmail_root: "{R1}"\n---\n', encoding="utf-8")
+    record.write_text(f'---\nname: alpha\nmail_root: "{R1}"\n---\n', encoding="utf-8", newline="")
     state = sup(env, keyed, record=record)
     assert (state.root_id, state.predecessor, state.superseded) == (R2, R1, (R1,))
     err = refused(_root.read_root, BOX, env=env, key_source=keyed, record=record)
@@ -942,7 +942,7 @@ def test_two_hints_naming_two_predecessors_refuse(box, env, keyed, tmp_path):
     box.put(R2, "[ROOT]")
     box.put(R3, "[ROOT]", supersedes=(R1, R2))
     record = tmp_path / "PROJECT.md"
-    record.write_text(f'---\nmail_root: "{R2}"\n---\n', encoding="utf-8")
+    record.write_text(f'---\nmail_root: "{R2}"\n---\n', encoding="utf-8", newline="")
     err = refused(sup, {**env, "ALPHA_ROOT": R1}, keyed, record=record)
     assert (err.code, err.kind) == (2, "hint")
     assert R1 in str(err) and R2 in str(err)

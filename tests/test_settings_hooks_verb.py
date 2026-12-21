@@ -61,7 +61,7 @@ def old_file() -> Path:
 def write_old(data: str) -> Path:
     p = old_file()
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(data, encoding="utf-8")
+    p.write_text(data, encoding="utf-8", newline="")
     return p
 
 
@@ -178,7 +178,7 @@ def test_with_value_refuses_a_duplicate_only_when_a_write_is_needed():
 def test_add_key_still_adds_through_the_shared_replace(tmp_path):
     """`add_key` moved onto the shared helper: same answer, mode kept, link kept."""
     real = tmp_path / "real.json"
-    real.write_text('{"version": 1}', encoding="utf-8")
+    real.write_text('{"version": 1}', encoding="utf-8", newline="")
     os.chmod(real, 0o640)
     link = tmp_path / "link.json"
     link.symlink_to(real)
@@ -231,7 +231,7 @@ def test_a_second_run_touches_no_file():
 def test_already_runs_no_ensure_even_with_a_stale_schema(monkeypatch):
     write('{"version": 1, "hooks": true}\n')
     schema = mail_json().parent / _settings.SCHEMA
-    schema.write_text("{}", encoding="utf-8")                                    # stale: ensure would refresh it
+    schema.write_text("{}", encoding="utf-8", newline="")                                    # stale: ensure would refresh it
     called = []
     monkeypatch.setattr(_settings, "ensure", lambda *a, **k: called.append(1))
     r = _settings.set_hooks(True, env())
@@ -254,7 +254,7 @@ def test_ensure_loses_the_race_and_the_verb_still_sets_it(monkeypatch):
 
     def racer(target, body):
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text('{"version": 1, "hooks": false, "host": "other"}\n', encoding="utf-8")
+        target.write_text('{"version": 1, "hooks": false, "host": "other"}\n', encoding="utf-8", newline="")
         return real_publish(target, body)
 
     monkeypatch.setattr(_settings, "_publish", racer)
@@ -265,7 +265,7 @@ def test_ensure_loses_the_race_and_the_verb_still_sets_it(monkeypatch):
 
 def test_a_symlinked_mail_json_survives_and_its_target_changes(tmp_path):
     target = tmp_path / "elsewhere.json"
-    target.write_text('{"version": 1, "hooks": false}', encoding="utf-8")
+    target.write_text('{"version": 1, "hooks": false}', encoding="utf-8", newline="")
     mail_json().parent.mkdir(parents=True)
     mail_json().symlink_to(target)
     r = _settings.set_hooks(True, env())
@@ -639,7 +639,7 @@ def _stranded_not_copied(tmp_path: Path) -> None:
     (home() / _settings.LEGACY_DIR).mkdir(parents=True)
     real = tmp_path / "real-settings"
     real.mkdir()
-    (real / "mail.json").write_text('{"hooks": true}', encoding="utf-8")
+    (real / "mail.json").write_text('{"hooks": true}', encoding="utf-8", newline="")
     (home() / _settings.DIR).parent.mkdir(parents=True)
     (home() / _settings.DIR).symlink_to(real)
 
@@ -777,7 +777,7 @@ def test_an_existing_log_dir_keeps_its_mode_and_rows_append(seated):
     d = audit_log().parent
     d.mkdir(parents=True)
     os.chmod(d, 0o755)
-    audit_log().write_text('{"ts": "earlier"}\n', encoding="utf-8")
+    audit_log().write_text('{"ts": "earlier"}\n', encoding="utf-8", newline="")
     hooks("on")
     assert stat.S_IMODE(os.stat(d).st_mode) == 0o755
     assert [r.get("to") for r in audit_rows()] == [None, "on"]
@@ -874,7 +874,7 @@ def test_a_caller_that_cannot_be_read_still_logs_the_os_user(monkeypatch):
 def test_an_audit_that_cannot_be_written_never_fails_the_verb(seated):
     d = audit_log().parent
     d.parent.mkdir(parents=True, exist_ok=True)
-    d.write_text("not a folder", encoding="utf-8")
+    d.write_text("not a folder", encoding="utf-8", newline="")
     r = hooks("on")
     assert r.exit_code == 0
     assert _settings.read(env()).state == _settings.ON

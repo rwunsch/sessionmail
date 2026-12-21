@@ -1383,11 +1383,36 @@ def deny_row(payload, reason_text, ms, session):
     }
 
 
+def _log_lock(fd):
+    """Hold FD's file for this process alone until FD closes: `flock`, or on
+    Windows the byte that sessionplatform's `locks` takes, so the hook and the
+    pager still wait for each other."""
+    try:
+        import fcntl
+    except ImportError:
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+
+        class Overlapped(ctypes.Structure):
+            _fields_ = [("a", ctypes.c_void_p), ("b", ctypes.c_void_p),
+                        ("low", wintypes.DWORD), ("high", wintypes.DWORD), ("event", wintypes.HANDLE)]
+        lock_file = ctypes.WinDLL("kernel32", use_last_error=True).LockFileEx
+        lock_file.argtypes = [wintypes.HANDLE] + [wintypes.DWORD] * 4 + [ctypes.POINTER(Overlapped)]
+        lock_file.restype = wintypes.BOOL
+        at = Overlapped(None, None, 0xFFFFFFFE, 0x7FFFFFFF, None)
+        if not lock_file(msvcrt.get_osfhandle(fd), 2, 0, 1, 0, ctypes.byref(at)):   # 2: exclusive
+            raise ctypes.WinError(ctypes.get_last_error())
+    else:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+
+
 def log_append(directory, row, roll_at=None):
     """ROW into DIRECTORY's pager.jsonl under the seq lock; its seq. Raises:
     `log_deny` is the fail-open door."""
-    import fcntl
     import os
+    binary = getattr(os, "O_BINARY", 0)      # Windows: a line ends in one LF there too
+    fchmod = getattr(os, "fchmod", lambda fd, mode: None)
     limit = LOG_ROLL_AT if roll_at is None else roll_at
     parent = os.path.dirname(directory)
     os.makedirs(parent, exist_ok=True)
@@ -1396,16 +1421,17 @@ def log_append(directory, row, roll_at=None):
         os.chmod(directory, 0o700)
     except FileExistsError:
         pass
-    lock = os.open(os.path.join(directory, LOG_SEQ), os.O_RDWR | os.O_CREAT, 0o600)
+    lock = os.open(os.path.join(directory, LOG_SEQ), os.O_RDWR | os.O_CREAT | binary, 0o600)
     try:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        raw = os.pread(lock, LOG_SEQ_WIDTH + 1, 0)
+        _log_lock(lock)
+        raw = os.read(lock, LOG_SEQ_WIDTH + 1)
         try:
             seq = int(raw.decode("ascii").strip() or 0) + 1
         except ValueError:
             seq = 1
-        os.pwrite(lock, ("%0*d\n" % (LOG_SEQ_WIDTH, seq)).encode("ascii"), 0)
-        os.fchmod(lock, 0o600)
+        os.lseek(lock, 0, os.SEEK_SET)
+        os.write(lock, ("%0*d\n" % (LOG_SEQ_WIDTH, seq)).encode("ascii"))
+        fchmod(lock, 0o600)
         path = os.path.join(directory, LOG_FILE)
         try:
             if os.stat(path).st_size >= limit:
@@ -1414,9 +1440,9 @@ def log_append(directory, row, roll_at=None):
             pass
         row["seq"] = seq
         data = (json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
-        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | binary, 0o600)
         try:
-            os.fchmod(fd, 0o600)
+            fchmod(fd, 0o600)
             os.write(fd, data)
         finally:
             os.close(fd)

@@ -57,7 +57,7 @@ def _copy_of_pager(directory, version: str):
     """A `pager` on the PATH that answers --version and nothing else."""
     directory.mkdir(parents=True, exist_ok=True)
     script = directory / "pager"
-    script.write_text(f"#!{sys.executable}\nprint({version!r})\n", encoding="utf-8")
+    script.write_text(f"#!{sys.executable}\nprint({version!r})\n", encoding="utf-8", newline="")
     script.chmod(script.stat().st_mode | stat.S_IEXEC)
     return script
 
@@ -92,7 +92,7 @@ def rig(tmp_path, monkeypatch):
     # the `pager hook stop` runs below keep their meaning.
     hooks_on = Path(os.environ["HOME"]) / _settings.RELATIVE
     hooks_on.parent.mkdir(parents=True, exist_ok=True)
-    hooks_on.write_text('{"version": 1, "hooks": true}\n', encoding="utf-8")
+    hooks_on.write_text('{"version": 1, "hooks": true}\n', encoding="utf-8", newline="")
 
     class Rig:
         def __init__(self) -> None:
@@ -319,7 +319,7 @@ def test_it_reads_no_subscriptions_and_writes_none(rig):
     assert not (rig.seat.root / "subscriptions").exists()
     (rig.seat.root / "subscriptions").mkdir(parents=True)
     loud = rig.seat.root / "subscriptions" / "loud"
-    loud.write_text("query: to:me\nroute: pager\n", encoding="utf-8")
+    loud.write_text("query: to:me\nroute: pager\n", encoding="utf-8", newline="")
     result = run("--timeout", "0")
     assert result.exit_code == EX_TIMEOUT                           # not consulted
     assert "born       :" not in result.stderr and "repaired" not in result.stderr
@@ -1193,7 +1193,7 @@ def test_the_caller_going_ends_the_wait(rig, sid, tmp_path):
     rig.box(sid)
     env = dict(os.environ, PYTHONPATH="src")
     child = tmp_path / "waiting_child.py"
-    child.write_text(_WAITING_CHILD, encoding="utf-8")
+    child.write_text(_WAITING_CHILD, encoding="utf-8", newline="")
     pidfile, callerfile, waiting = tmp_path / "pid", tmp_path / "caller", tmp_path / "waiting"
     parent = subprocess.Popen(
         ["sh", "-c", f"echo $$ > {callerfile}; "
@@ -1832,8 +1832,8 @@ def _postfix(tmp_path, monkeypatch, alias: bool, mailbox: bool):
     write_fake(bin_dir / "postmap", FAKE_POSTMAP)
     maps = tmp_path / "postfix-maps"
     maps.mkdir()
-    (maps / "valias").write_text(f"alpha@{host}\talpha@{host}, sess-a@{host}\n" if alias else "", encoding="utf-8")
-    (maps / "vmailbox").write_text(f"sess-a@{host}\tagents/sess-a/\n" if mailbox else "", encoding="utf-8")
+    (maps / "valias").write_text(f"alpha@{host}\talpha@{host}, sess-a@{host}\n" if alias else "", encoding="utf-8", newline="")
+    (maps / "vmailbox").write_text(f"sess-a@{host}\tagents/sess-a/\n" if mailbox else "", encoding="utf-8", newline="")
     monkeypatch.setenv("POSTFIX_MAPS", str(maps))
     monkeypatch.setenv("PATH", str(bin_dir))
     return host
@@ -1949,7 +1949,7 @@ def test_sm450_the_commands_are_not_the_hooks_listen_pages_with_the_hooks_off(ri
     since the session began - the ride-along ran and said nothing - and
     `pager listen` still pages, saying the ride-along has not run."""
     settings = Path(os.environ["HOME"]) / _settings.RELATIVE
-    settings.write_text('{"version": 1, "hooks": false}\n', encoding="utf-8")
+    settings.write_text('{"version": 1, "hooks": false}\n', encoding="utf-8", newline="")
     rig.box()
     rig.deliver("sess-a", "q1c@example.invalid", "hooks off")
     rig.stopped()
@@ -2109,7 +2109,7 @@ def test_an_mbox_MAIL_is_refused_never_read(rig, monkeypatch, tmp_path):
     """Spec scenario "MAIL is not a maildir" (RULED S7)."""
     _no_session(monkeypatch)
     mbox = tmp_path / "var-mail-admin"
-    mbox.write_text("From MAILER-DAEMON Thu Jan  1 00:00:00 1970\nSubject: x\n\nbody\n", encoding="utf-8")
+    mbox.write_text("From MAILER-DAEMON Thu Jan  1 00:00:00 1970\nSubject: x\n\nbody\n", encoding="utf-8", newline="")
     before = mbox.read_bytes()
     monkeypatch.setenv("MAIL", str(mbox))
     result = run("--timeout", "1")

@@ -427,7 +427,7 @@ def test_fleet_wide_change_finds_the_focus_line_the_loader_reads(rig, sent, monk
     as_seat(monkeypatch, "ivan")
     path = rules.locked_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\ufefffocus sleep\r\nwake! from:eve@*\r\n", encoding="utf-8")
+    path.write_text("\ufefffocus sleep\r\nwake! from:eve@*\r\n", encoding="utf-8", newline="")
     assert rules.load_layers(None, SESSION).focus(now()) is not None, "the loader reads sleep"
     result = pager_cmd("focus", *argv)
     assert result.exit_code == EX_OK, result.stderr

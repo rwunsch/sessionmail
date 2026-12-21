@@ -56,7 +56,7 @@ def world(tmp_path, monkeypatch):
     # tripwire there proves --json never looks for one.
     write_fake(bin_dir / "session-mail-send", TRIPWIRE)
     body = tmp_path / "body.md"
-    body.write_text("dear beta\n", encoding="utf-8")
+    body.write_text("dear beta\n", encoding="utf-8", newline="")
 
     class World:
         pass
@@ -116,7 +116,7 @@ def _keyed_seat(world, monkeypatch):
     no ssh-keygen on this world's PATH, so the send goes unsigned and says so; the v2
     signature on every door is test_sender_v2's to prove. This proves the ROUTE."""
     pub = world.tmp / "session-key.pub"
-    pub.write_text("ssh-ed25519 AAAA test\n", encoding="utf-8")
+    pub.write_text("ssh-ed25519 AAAA test\n", encoding="utf-8", newline="")
     monkeypatch.setenv("CLAUDE_SESSION_AGENT_SOCK", str(world.tmp / "agent.sock"))
     monkeypatch.setenv("CLAUDE_SESSION_PUB", str(pub))
 
@@ -178,7 +178,7 @@ def test_a_usage_refusal_is_an_object_too_in_words_that_fit_both_doors(world, ar
 
 def test_the_bodys_own_refusals_reach_a_file_and_a_stdin_alike(world):
     blank = world.tmp / "blank"
-    blank.write_text("  \n", encoding="utf-8")
+    blank.write_text("  \n", encoding="utf-8", newline="")
     for args, stdin in ((["-f", str(blank)], None), (["-f", "-"], b" \n")):
         r, said = run("beta", "-s", "s", *args, "--json", input=stdin)
         assert r.exit_code == 2 and said["kind"] == "body" and said["sent"] == "no", r.output
@@ -841,7 +841,7 @@ def test_a_seat_cannot_raise_the_cap_by_a_rules_file(world, door, monkeypatch):
     for f in (home / "seats" / "alpha" / "rules", world.tmp / ".sessionmail" / "rules.locked",
               home / "rules.locked"):
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(line, encoding="utf-8")
+        f.write_text(line, encoding="utf-8", newline="")
     monkeypatch.setenv(rules.PAGE_RULES_VAR, line)
     r, said = _send_it(world, door, _over(11))
     _capped(world, r, said, door, _over(11), 11, 10)

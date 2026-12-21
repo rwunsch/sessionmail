@@ -624,7 +624,7 @@ def move_session_state(session: str, env: dict[str, str] | None = None) -> Moved
     if old is None or new is None:
         return Moved([])
     new.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(new.parent, os.O_RDONLY)
+    fd = fcntl.open_dir(new.parent)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
         return _move_locked(old, new)

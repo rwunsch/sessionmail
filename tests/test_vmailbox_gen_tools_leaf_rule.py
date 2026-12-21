@@ -53,7 +53,7 @@ from pathlib import Path
 
 import pytest
 
-from _vgen import IMPLS, bash_only, generator_for
+from _vgen import bash_only, command, generator_for, IMPLS, windows_env
 
 from test_regen_lock_burst import FAKE_PS, HOST, STARTED, SUFFIX, TRUE, _exe, _maildir
 
@@ -148,8 +148,8 @@ PATHS = {"no-session": _no_session_path, "verb-refuses": _refusing_session_path}
 
 def tools_leaf(generator: Path, home: Path, leaf: str, path: str,
                **extra: str) -> subprocess.CompletedProcess:
-    env = {"HOME": str(home), "PATH": path, "TMPDIR": str(home.parent), "LC_ALL": "C", **extra}
-    return subprocess.run([str(generator), "--tools-leaf", leaf],
+    env = {**windows_env(), "HOME": str(home), "PATH": path, "TMPDIR": str(home.parent), "LC_ALL": "C", **extra}
+    return subprocess.run([*command(generator), "--tools-leaf", leaf],
                           capture_output=True, text=True, env=env, check=False)
 
 
@@ -296,7 +296,7 @@ class _Regen:
             table.write(f"{pid:>5} {STARTED}    \n")
 
     def start(self, name: str, path: str, sid: str, hold: float | None = None) -> subprocess.Popen:
-        env = {"PATH": path, "HOME": str(self.home), "TMPDIR": str(self.tmp), "LC_ALL": "C",
+        env = {**windows_env(), "PATH": path, "HOME": str(self.home), "TMPDIR": str(self.tmp), "LC_ALL": "C",
                "MAGICDNS_SUFFIX": SUFFIX, "SESSION_SIDECAR_DIR": str(self.sidecars),
                "SESSIONMAIL_HOME": str(self.tmp / "sessionmail"),
                "SESSIONMAIL_POSTCONF": str(self.tmp / "no-postconf"),

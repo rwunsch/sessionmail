@@ -65,7 +65,7 @@ class Home:
         for box in (self.root, self.root / "proj"):
             for sub in ("cur", "new", "tmp"):
                 (box / sub).mkdir(parents=True)
-        (self.root / ".tm-store").write_text("", encoding="utf-8")
+        (self.root / ".tm-store").write_text("", encoding="utf-8", newline="")
         self.env = {"HOME": str(self.home), "PATH": "/usr/bin:/bin"}
         self.profile = self.home / f".notmuch-config.{store}"
         self.stores = self.home / ".sessionkit" / "mail" / ".notmuch" / "stores"
@@ -180,7 +180,7 @@ def test_mail_root_is_one_parameter(home, tmp_path):
     """Q2: RULINGS 430's move is a one-line change, so mail_root is a flag."""
     other = tmp_path / "elsewhere" / "acme"
     (other / "cur").mkdir(parents=True)
-    (other / ".tm-store").write_text("", encoding="utf-8")
+    (other / ".tm-store").write_text("", encoding="utf-8", newline="")
     r = home.run("profile", "acme", "--mail-root", str(other))
     assert r.returncode == 0, r.stderr
     assert keyfile(home.profile)["database.mail_root"] == str(other)
@@ -226,7 +226,7 @@ def test_an_identical_profile_is_left_as_it_is(home):
 
 
 def test_a_differing_profile_is_not_overwritten_without_force(home):
-    home.profile.write_text("[database]\npath=/somewhere/else\n", encoding="utf-8")
+    home.profile.write_text("[database]\npath=/somewhere/else\n", encoding="utf-8", newline="")
     r = home.run("profile", "acme")
     assert r.returncode == 1
     assert "differs" in r.stderr and "--force" in r.stderr
@@ -252,7 +252,7 @@ def test_an_existing_xdg_profile_is_refused_even_with_force(home, tmp_path, xdg,
         base = home.home / ".config"
     shadow = base / "notmuch" / "acme" / "config"
     shadow.parent.mkdir(parents=True)
-    shadow.write_text("[database]\npath=/x\n", encoding="utf-8")
+    shadow.write_text("[database]\npath=/x\n", encoding="utf-8", newline="")
     r = home.run("profile", "acme", *(["--force"] if force else []))
     assert r.returncode == 1
     assert str(shadow) in r.stderr and "shadowed" in r.stderr
@@ -290,7 +290,7 @@ def test_the_tool_agrees_with_the_resolver(home):
         found, _tried = _index.profile_file("acme", env)
         assert found == home.profile
         xdg.parent.mkdir(parents=True)
-        xdg.write_text("", encoding="utf-8")
+        xdg.write_text("", encoding="utf-8", newline="")
         r = subprocess.run([sys.executable, str(TOOL), "profile", "acme"],
                            capture_output=True, text=True, env=env, timeout=30)
         assert r.returncode == 1 and str(xdg) in r.stderr, "the tool's XDG path is not the resolver's"
@@ -379,7 +379,7 @@ class Stores(Home):
     def add_store(self, store: str) -> tuple[Path, Path]:
         root = self.home / ".sessionkit" / "mail" / "stores" / store
         root.mkdir(parents=True)
-        (root / ".tm-store").write_text("", encoding="utf-8")
+        (root / ".tm-store").write_text("", encoding="utf-8", newline="")
         rename_shapes(root, tag=store)
         r = self.run("profile", store)
         assert r.returncode == 0, r.stderr
@@ -625,7 +625,7 @@ def test_a_planted_notmuch_database_never_reaches_notmuch(stores, tmp_path):
     cfg = decoy / "config"
     cfg.write_text(f"[database]\npath={decoy / 'db'}\nmail_root={decoy / 'mail'}\n"
                    "[new]\ntags=unread\n", encoding="utf-8")
-    (stores.home / ".notmuch-config.decoy").write_text(cfg.read_text(encoding="utf-8"), encoding="utf-8")
+    (stores.home / ".notmuch-config.decoy").write_text(cfg.read_text(encoding="utf-8"), encoding="utf-8", newline="")
     clean = dict(stores.env)
     stores.nm("new", "--no-hooks", profile=cfg)
     probe = stores.nm("count", "--lastmod", "*", profile=cfg)
@@ -741,7 +741,7 @@ def test_an_env_with_no_path_never_asks_the_hosts_message(tmp_path, monkeypatch)
     live = tmp_path / "live"        # stands in for the host's real root; never made
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    (bindir / "message").write_text(f"#!/bin/sh\necho {live}\n", encoding="utf-8")
+    (bindir / "message").write_text(f"#!/bin/sh\necho {live}\n", encoding="utf-8", newline="")
     (bindir / "message").chmod(0o755)
     monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}")
     monkeypatch.delenv("SESSIONMAIL_ROOT", raising=False)
@@ -774,7 +774,7 @@ def test_the_tool_finds_notmuch_the_way_the_hook_does(tmp_path, monkeypatch):
     bindir = tmp_path / "bin"
     bindir.mkdir()
     for name in ("notmuch", "nm-by-name"):
-        (bindir / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (bindir / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="")
         (bindir / name).chmod(0o755)
     tool = load_tool()
     scratch = {"PATH": str(bindir)}
@@ -799,7 +799,7 @@ HDR = "From: a@example.invalid\nTo: b@example.invalid\nSubject: s\n"
 
 def put(path: Path, text: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8", newline="")
     return path
 
 
@@ -1178,9 +1178,9 @@ def test_a_profile_whose_database_is_not_its_own_is_refused(joined, tmp_path):
     host = joined.home / ".notmuch-config.hostlike"
     root = joined.home / ".sessionkit" / "mail" / "stores" / "hostlike"
     root.mkdir(parents=True)
-    (root / ".tm-store").write_text("", encoding="utf-8")
+    (root / ".tm-store").write_text("", encoding="utf-8", newline="")
     joined.stores.joinpath("hostlike").mkdir()
-    host.write_text(f"[database]\npath={joined.home / '.sessionkit' / 'mail'}\nmail_root={root}\n", encoding="utf-8")
+    host.write_text(f"[database]\npath={joined.home / '.sessionkit' / 'mail'}\nmail_root={root}\n", encoding="utf-8", newline="")
     r = joined.run("search", "--store", "hostlike", "*")
     assert r.returncode == 1 and "database.path" in r.stderr and r.stdout == ""
 
@@ -1213,7 +1213,7 @@ def test_a_planted_host_config_or_database_never_answers_a_search(joined, tmp_pa
     for sub in ("cur", "tmp"):
         (decoy / "mail" / "box" / sub).mkdir()
     cfg = joined.home / ".notmuch-config"
-    cfg.write_text(f"[database]\npath={decoy / 'db'}\nmail_root={decoy / 'mail'}\n", encoding="utf-8")
+    cfg.write_text(f"[database]\npath={decoy / 'db'}\nmail_root={decoy / 'mail'}\n", encoding="utf-8", newline="")
     joined.nm("new", "--no-hooks", profile=cfg)
     assert joined.nm("count", "id:decoy@x", profile=cfg) == "1"
     joined.env.update({"NOTMUCH_CONFIG": str(cfg), "NOTMUCH_DATABASE": str(decoy / "db")})
@@ -1256,7 +1256,7 @@ def test_the_query_goes_to_each_store_as_given_after_its_profile(home, tmp_path)
     for store in ("acme", "zed"):
         root = home.home / ".sessionkit" / "mail" / "stores" / store
         root.mkdir(parents=True, exist_ok=True)
-        (root / ".tm-store").write_text("", encoding="utf-8")
+        (root / ".tm-store").write_text("", encoding="utf-8", newline="")
         assert tool.main(["profile", store], env=env) == 0
         (home.stores / store).mkdir(parents=True)
     rows = tool.search("acme,zed,acme", ["tag:x", "and", "-foo", "(a b)"], 7, env)

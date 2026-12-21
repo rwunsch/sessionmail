@@ -46,7 +46,7 @@ def deliver(root, box, key, *, sender="beta@example.invalid", subject="hello",
         lines.append(f"Supersedes: <{supersedes}>")
     raw = "\r\n".join(lines) + "\r\n\r\n" + body
     name = f"{key}.M1P1.host" + ("" if new else f"{SEP}2,S")
-    (d / name).write_text(raw, encoding="utf-8")
+    (d / name).write_text(raw, encoding="utf-8", newline="")
     return mid
 
 

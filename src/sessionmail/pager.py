@@ -26,7 +26,7 @@ import tomllib
 
 import click
 
-from . import __version__, _arm, _birth, _injectlog, _layer, _seat, _settings, _why
+from . import __version__, _arm, _birth, _injectlog, _layer, _seat, _settings, _stdio, _why
 from ._help import CONTEXT_SETTINGS, OrderedGroup, PageCommand, unwrapped
 # SESSIONMAIL_SUBSCRIBE and its birth-time
 # reader moved to `_birth`, the ONE birth path (R5); re-exported here, where
@@ -482,6 +482,7 @@ Exit: 0 ok · 2 usage, or could not look (each verb's page has the rest)"""
 def cli() -> None:
     """pager - alerts an agent: a line at the desk, a wake when idle; it blocks"""
     _seat.drop_inherited()   # first, before anything resolves
+    _stdio.utf8_on_windows()
 
 
 @cli.command(

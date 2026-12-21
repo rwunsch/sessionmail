@@ -353,7 +353,7 @@ def test_kill_a_live_listener_stamp_is_kept_whatever_the_state(seated, no_idlene
     when its pid is dead; an idle-with-children seat's live one stays."""
     stamp = _seat.stamp_dir(seated, SID) / _seat.LISTENING_STAMP
     stamp.parent.mkdir(parents=True, exist_ok=True)
-    stamp.write_text(f"{os.getpid()}\n", encoding="utf-8")
+    stamp.write_text(f"{os.getpid()}\n", encoding="utf-8", newline="")
     assert _seat.is_listening(seated, SID, ps=lambda: ({}, {})) == os.getpid()
     assert stamp.exists()
 

@@ -101,7 +101,7 @@ def test_thread_prints_the_whole_thread_oldest_first(box):
     root = deliver(box, "alpha", "1923171201", subject="root")
     deliver(box, "alpha", "1923171203", subject="reply two", to="alpha")
     p = box / "alpha" / "new" / "1923171203.M1P1.host"
-    p.write_text(p.read_text(encoding="utf-8").replace("Subject:", f"In-Reply-To: <{root}>\r\nSubject:", 1), encoding="utf-8")
+    p.write_text(p.read_text(encoding="utf-8").replace("Subject:", f"In-Reply-To: <{root}>\r\nSubject:", 1), encoding="utf-8", newline="")
     deliver(box, "alpha", "1923171202", subject="unrelated")
     r = run("3", "--thread", "--peek")
     assert r.exit_code == EX_OK

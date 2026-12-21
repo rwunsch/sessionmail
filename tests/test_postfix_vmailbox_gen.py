@@ -52,7 +52,7 @@ from pathlib import Path
 import pytest
 
 from _seatmap import session_declare, session_subscribe
-from _vgen import IMPLS, bash_only, generator_for, is_python
+from _vgen import bash_only, command, generator_for, IMPLS, is_python, windows_env
 from sessionmail import _subscription
 
 HOST = "testhost"
@@ -132,6 +132,7 @@ def _run(generator: Path, tmp_path: Path, *args: str) -> subprocess.CompletedPro
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
     env = {
+        **windows_env(),
         "PATH": os.environ.get("PATH", "/usr/bin:/bin:/usr/sbin:/sbin"),
         "HOME": str(home),
         "TMPDIR": str(tmp_path),
@@ -139,7 +140,7 @@ def _run(generator: Path, tmp_path: Path, *args: str) -> subprocess.CompletedPro
         "LC_ALL": "C",
     }
     return subprocess.run(
-        [str(generator), *args],
+        [*command(generator), *args],
         capture_output=True,
         text=True,
         env=env,
@@ -374,6 +375,7 @@ def _valias(generator: Path, tmp_path: Path, sessions: list[dict],
     (tmp_path / "ps-local.txt").write_text("".join(_as_local(r) + "\n" for r in ps_rows), encoding="utf-8")
     (tmp_path / "home").mkdir(exist_ok=True)
     env = {
+        **windows_env(),
         "PATH": f"{bin_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}",
         "HOME": str(tmp_path / "home"),
         "TMPDIR": str(tmp_path),
@@ -391,7 +393,7 @@ def _valias(generator: Path, tmp_path: Path, sessions: list[dict],
         else:
             env[key] = value
     return subprocess.run(
-        [str(generator), "--print-valias", "--host", HOST, "--root", str(root), *args],
+        [*command(generator), "--print-valias", "--host", HOST, "--root", str(root), *args],
         capture_output=True, text=True, env=env, check=False)
 
 
@@ -857,7 +859,7 @@ def test_the_written_alias_map_counts_subscriptions(generator: Path, tmp_path: P
                          "seats/ivan/subscriptions/seat": OLD_QUERY})
     printed = done.stdout
     import json, os as _os
-    env = {"PATH": f"{tmp_path / 'bin'}:{_os.environ.get('PATH', '/usr/bin:/bin')}",
+    env = {**windows_env(), "PATH": f"{tmp_path / 'bin'}:{_os.environ.get('PATH', '/usr/bin:/bin')}",
            "HOME": str(tmp_path / "home"), "TMPDIR": str(tmp_path),
            "MAGICDNS_SUFFIX": SUFFIX, "LC_ALL": "C",
            "FAKE_PS_TABLE": str(tmp_path / "ps.txt"),
@@ -866,7 +868,7 @@ def test_the_written_alias_map_counts_subscriptions(generator: Path, tmp_path: P
            "SESSION_SIDECAR_DIR": str(tmp_path / "claude-sessions"),
            "SESSIONMAIL_HOME": str(tmp_path / "sessionmail")}
     wrote = subprocess.run(
-        [str(generator), "--valias-only", "--no-postmap", "--host", HOST,
+        [*command(generator), "--valias-only", "--no-postmap", "--host", HOST,
          "--root", str(tmp_path / "root"), "--out", str(out)],
         capture_output=True, text=True, env=env, check=False)
     assert wrote.returncode == 0, wrote.stderr
@@ -1147,7 +1149,7 @@ def test_both_codecs_refuse_non_ascii_in_every_locale(
     with pytest.raises(_sub.BadBox):
         _sub.file_name(stored)
     env = {**os.environ, "HOME": str(tmp_path), "LC_ALL": locale}
-    done = subprocess.run([str(generator), "--subscription-box", stored],
+    done = subprocess.run([*command(generator), "--subscription-box", stored],
                           capture_output=True, text=True, env=env, check=False)
     assert (done.returncode, done.stdout) == (3, ""), done.stderr
     assert "ASCII" in done.stderr
@@ -1469,7 +1471,7 @@ def test_a_print_valias_refusal_writes_no_file_and_no_dir(
     before_root = _tree(root)
     before_all = _tree(tmp_path)
     done = subprocess.run(
-        [str(generator), "--print-valias", "--host", HOST, "--root", str(root)],
+        [*command(generator), "--print-valias", "--host", HOST, "--root", str(root)],
         capture_output=True, text=True, check=False,
         env=_sm809_env(tmp_path, root, path, sidecars))
     if cause == "no-jq" and is_python(generator):
@@ -1497,7 +1499,7 @@ def test_a_regenerate_refusal_still_leaves_the_breadcrumb(
     maps.mkdir()
     before_root = _tree(root)
     done = subprocess.run(
-        [str(generator), "--no-postmap", "--host", HOST, "--root", str(root),
+        [*command(generator), "--no-postmap", "--host", HOST, "--root", str(root),
          "--out", str(maps / "vmailbox")],
         capture_output=True, text=True, check=False,
         env=_sm809_env(tmp_path, root, os.environ.get("PATH", "/usr/bin:/bin"),
@@ -1707,7 +1709,7 @@ def test_sm218_the_written_alias_map_counts_withheld_records(
                     {"session_id": "p1", "agent": "eve"}], {}, ["w1", "p1", "eve"])
     printed = done.stdout
     import json, os as _os
-    env = {"PATH": f"{tmp_path / 'bin'}:{_os.environ.get('PATH', '/usr/bin:/bin')}",
+    env = {**windows_env(), "PATH": f"{tmp_path / 'bin'}:{_os.environ.get('PATH', '/usr/bin:/bin')}",
            "HOME": str(tmp_path / "home"), "TMPDIR": str(tmp_path),
            "MAGICDNS_SUFFIX": SUFFIX, "LC_ALL": "C",
            "FAKE_PS_TABLE": str(tmp_path / "ps.txt"),
@@ -1716,7 +1718,7 @@ def test_sm218_the_written_alias_map_counts_withheld_records(
            "SESSION_SIDECAR_DIR": str(tmp_path / "claude-sessions"),
            "SESSIONMAIL_HOME": str(tmp_path / "sessionmail")}
     wrote = subprocess.run(
-        [str(generator), "--valias-only", "--no-postmap", "--host", HOST,
+        [*command(generator), "--valias-only", "--no-postmap", "--host", HOST,
          "--root", str(tmp_path / "root"), "--out", str(out)],
         capture_output=True, text=True, env=env, check=False)
     assert wrote.returncode == 0, wrote.stderr
@@ -1844,10 +1846,10 @@ LEAF_CASES = {
 
 def _state_leaf(generator: Path, home: Path, leaf: str,
                 override: str | None = None) -> subprocess.CompletedProcess:
-    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home), "LC_ALL": "C"}
+    env = {**windows_env(), "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home), "LC_ALL": "C"}
     if override is not None:
         env["SESSIONMAIL_HOME"] = override
-    return subprocess.run([str(generator), "--state-leaf", leaf],
+    return subprocess.run([*command(generator), "--state-leaf", leaf],
                           capture_output=True, text=True, env=env, check=False)
 
 
@@ -1867,7 +1869,7 @@ def test_the_shell_finds_each_leaf_where_the_package_reads_and_writes_it(
     home.mkdir()
     _lay(home, leaf, case)
     monkeypatch.setenv("HOME", str(home))     # `_seat.home` expands `~` from the process
-    env = {"HOME": str(home)}
+    env = {**windows_env(), "HOME": str(home)}
     before = _tree_names(home)
     done = _state_leaf(generator, home, leaf)
     assert done.returncode == 0, done.stderr
@@ -1891,7 +1893,7 @@ def test_sessionmail_home_still_wins_decided_on_the_value_given(
     _lay(home, leaf, case)
     monkeypatch.setenv("HOME", str(home))
     over = str(tmp_path / "elsewhere")
-    env = {"HOME": str(home), "SESSIONMAIL_HOME": over}
+    env = {**windows_env(), "HOME": str(home), "SESSIONMAIL_HOME": over}
     done = _state_leaf(generator, home, leaf, override=over)
     assert done.returncode == 0, done.stderr
     writer = _seat.seats_root(env) if leaf == "seats" else _seat.sessions_root(env)
@@ -1909,7 +1911,7 @@ def test_an_empty_sessionmail_home_is_not_set(
     monkeypatch.setenv("HOME", str(home))
     done = _state_leaf(generator, home, leaf, override="")
     assert done.returncode == 0, done.stderr
-    env = {"HOME": str(home), "SESSIONMAIL_HOME": ""}
+    env = {**windows_env(), "HOME": str(home), "SESSIONMAIL_HOME": ""}
     assert done.stdout == str(_settings.state_path(leaf, env)) == str(home / NEW_ROOT / leaf)
 
 
@@ -2063,7 +2065,7 @@ def test_output_is_byte_identical_to_base_when_only_the_old_root_exists(
     assert _fleet_shows(got[0]) == (True, True), "the fixture exercises both leaves"
     assert (got[0].returncode, got[0].stdout, got[0].stderr) == \
            (got[1].returncode, got[1].stdout, got[1].stderr)
-    printed = [subprocess.run([str(gen), "--print", "--no-postmap", "--host", HOST,
+    printed = [subprocess.run([*command(gen), "--print", "--no-postmap", "--host", HOST,
                                "--root", str(tmp_path / "root")],
                               capture_output=True, text=True, check=False,
                               env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
@@ -2133,7 +2135,7 @@ def _path_stub(tmp_path: Path, answer: object, exit_code: int | None = None) -> 
     fake.chmod(0o755)
     body = tmp_path / "path.json"
     body.write_text(answer if isinstance(answer, str) else json.dumps(answer), encoding="utf-8")
-    env = {"PATH": f"{stub}:{tmp_path / 'bin'}:{os.environ.get('PATH', '/usr/bin:/bin')}",
+    env = {**windows_env(), "PATH": f"{stub}:{tmp_path / 'bin'}:{os.environ.get('PATH', '/usr/bin:/bin')}",
            "FAKE_PATH_JSON": str(body), "FAKE_SESSION_CALLS": str(tmp_path / "session-calls")}
     if exit_code is not None:
         env["FAKE_PATH_EXIT"] = str(exit_code)
@@ -2144,9 +2146,9 @@ def _tools_leaf(generator: Path, tmp_path: Path, leaf: str,
                 env_over: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
-    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home),
+    env = {**windows_env(), "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home),
            "TMPDIR": str(tmp_path), "LC_ALL": "C", **(env_over or {})}
-    return subprocess.run([str(generator), "--tools-leaf", leaf],
+    return subprocess.run([*command(generator), "--tools-leaf", leaf],
                           capture_output=True, text=True, env=env, check=False)
 
 
@@ -2201,7 +2203,7 @@ def test_tools_leaf_with_no_session_on_path_is_the_leaf_rule(generator: Path, tm
     keep = [d for d in os.environ.get("PATH", "/usr/bin:/bin").split(os.pathsep)
             if d and not os.access(os.path.join(d, "session"), os.X_OK)]
     home = tmp_path / "home"
-    env = {"PATH": os.pathsep.join(keep)}
+    env = {**windows_env(), "PATH": os.pathsep.join(keep)}
     assert _tools_leaf(generator, tmp_path, "seats", env).stdout == f"{home}/{FRESH_SEATS}"
     assert _tools_leaf(generator, tmp_path, "sessions", env).stdout == f"{home}/{FRESH_SESSIONS}"
     assert not (home / ".session").exists()          # a read births no old root

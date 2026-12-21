@@ -79,7 +79,7 @@ def rig(tmp_path, monkeypatch):
     monkeypatch.setattr(_seat, "idle_seconds", lambda session, now=None: 75.0)
     hooks = Path(os.environ["HOME"]) / _settings.RELATIVE
     hooks.parent.mkdir(parents=True, exist_ok=True)
-    hooks.write_text('{"version": 1, "hooks": true}\n', encoding="utf-8")
+    hooks.write_text('{"version": 1, "hooks": true}\n', encoding="utf-8", newline="")
 
     class Rig:
         def __init__(self) -> None:
@@ -447,7 +447,7 @@ def test_a_failed_confirm_mail_is_an_error_row_and_the_listener_listens(rig, mon
 def test_a_log_that_cannot_be_written_never_costs_the_page(rig):
     d = log_dir()
     d.parent.mkdir(parents=True, exist_ok=True)
-    d.write_text("a FILE where the log dir goes", encoding="utf-8")
+    d.write_text("a FILE where the log dir goes", encoding="utf-8", newline="")
     rig.deliver("safe@example.invalid")
     result = listen("--timeout", "10")
     assert result.exit_code == EX_PAGE and result.exception is None, result.stderr
@@ -522,7 +522,7 @@ def test_the_counter_is_fixed_width_and_survives_a_torn_read(rig):
     assert _injectlog.bump_quiet(SID, 3)
     raw = quiet_file().read_text(encoding="utf-8")
     assert raw == f"{1:020d} {3:020d} {3:020d}\n"
-    quiet_file().write_text("garbage", encoding="utf-8")
+    quiet_file().write_text("garbage", encoding="utf-8", newline="")
     assert _injectlog.read_quiet(SID) == {"quiet": 0, "quiet_ms_total": 0, "quiet_ms_max": 0}
     assert _injectlog.bump_quiet(SID, 4)
     assert _injectlog.read_quiet(SID)["quiet"] == 1
@@ -547,7 +547,7 @@ def test_concurrent_bumps_lose_no_count(rig, tmp_path):
     import subprocess
     import sys
     script = tmp_path / "bump.py"
-    script.write_text(WRITER, encoding="utf-8")
+    script.write_text(WRITER, encoding="utf-8", newline="")
     env = dict(os.environ)
     env["PYTHONPATH"] = str(Path(_injectlog.__file__).resolve().parents[1])
     procs = [subprocess.Popen([sys.executable, str(script), SID, "80"], env=env) for _ in range(3)]

@@ -164,7 +164,7 @@ def deliver(root: Path, box: str, *, mid: str, sender: str, to: str, subject: st
     lines += ["MIME-Version: 1.0", "Content-Type: text/plain; charset=utf-8",
               "Content-Transfer-Encoding: 8bit", f"X-Machine: {HOST}", ""]
     p = d / "new" / f"{int(time.time())}.P1R1.{HOST}.{abs(hash(mid))}"
-    p.write_text("\n".join(lines) + "\n" + body, encoding="utf-8")
+    p.write_text("\n".join(lines) + "\n" + body, encoding="utf-8", newline="")
     return p
 
 
@@ -942,7 +942,7 @@ def test_the_shipped_list_names_nobody_and_the_operator_is_its_human(
 
 
 def test_the_roots_humans_file_overrides_the_shipped_one(sender, env, tmp_path, fake_sendmail, root):
-    (root / ".humans").write_text("# local\neve\n", encoding="utf-8")
+    (root / ".humans").write_text("# local\neve\n", encoding="utf-8", newline="")
     rc, _, _ = send(sender, env, tmp_path, to="eve")
     assert rc == EX_OK and dict(headers_of(fake_sendmail.wire))["Content-Type"].startswith("multipart/")
     rc, _, _ = send(sender, env, tmp_path, to="judy")

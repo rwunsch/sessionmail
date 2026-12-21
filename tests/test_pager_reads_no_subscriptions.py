@@ -90,9 +90,9 @@ def rig(tmp_path, monkeypatch):
             file the OLD reader refused outright (no `query:` line)."""
             d = self.seat.root / "subscriptions"
             d.mkdir(parents=True, exist_ok=True)
-            (d / "seat").write_text('query: to:"$ADDRESS"\nroute: pager,ride-along\n', encoding="utf-8")
-            (d / "session").write_text("query: to:$SESSION\nroute: pager\n", encoding="utf-8")
-            (d / "atomnote").write_text("# a new-format file: one line naming a box\n", encoding="utf-8")
+            (d / "seat").write_text('query: to:"$ADDRESS"\nroute: pager,ride-along\n', encoding="utf-8", newline="")
+            (d / "session").write_text("query: to:$SESSION\nroute: pager\n", encoding="utf-8", newline="")
+            (d / "atomnote").write_text("# a new-format file: one line naming a box\n", encoding="utf-8", newline="")
 
         def asked_notmuch(self) -> bool:
             return self.log.exists() and bool(self.log.read_text(encoding="utf-8").strip())
@@ -239,7 +239,7 @@ def test_the_hook_scoops_with_no_subscriptions_directory(rig):
     # into feat/SM-450-pager-settings, refresh-001).
     settings = Path(os.environ["HOME"]) / _settings.RELATIVE
     settings.parent.mkdir(parents=True, exist_ok=True)
-    settings.write_text('{"version": 1, "hooks": true}\n', encoding="utf-8")
+    settings.write_text('{"version": 1, "hooks": true}\n', encoding="utf-8", newline="")
     _queued("q1@example.invalid", "queued for the hook")
     result = CliRunner().invoke(cli, ["hook", "batch"], prog_name="pager",
                                 input="{}")

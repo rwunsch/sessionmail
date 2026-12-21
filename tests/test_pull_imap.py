@@ -146,7 +146,7 @@ def server():
 def home(tmp_path: Path) -> Path:
     pw = tmp_path / "imap" / "alpha@127.0.0.1.pass"
     pw.parent.mkdir(parents=True)
-    pw.write_text("secret\n", encoding="utf-8")
+    pw.write_text("secret\n", encoding="utf-8", newline="")
     pw.chmod(0o600)
     return tmp_path
 
@@ -203,7 +203,7 @@ def test_url_refusals(bad):
 
 def test_password_file_readable_by_others_is_refused(tmp_path):
     pw = tmp_path / "p"
-    pw.write_text("secret", encoding="utf-8")
+    pw.write_text("secret", encoding="utf-8", newline="")
     pw.chmod(0o640)
     with pytest.raises(_pull_imap.BadTarget, match="only its owner"):
         _pull_imap.read_password(pw)

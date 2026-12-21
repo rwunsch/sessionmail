@@ -111,7 +111,7 @@ def rig(tmp_path, monkeypatch):
     # all. Hooks-off-by-default is pinned by tests/test_pager_hook.py.
     hooks_on = Path(os.environ["HOME"]) / _settings.RELATIVE
     hooks_on.parent.mkdir(parents=True, exist_ok=True)
-    hooks_on.write_text('{"version": 1, "hooks": true}\n', encoding="utf-8")
+    hooks_on.write_text('{"version": 1, "hooks": true}\n', encoding="utf-8", newline="")
 
     class Rig:
         def __init__(self) -> None:
@@ -148,13 +148,13 @@ def rig(tmp_path, monkeypatch):
         def session_rules(self, text: str, name: str = rules.RULES_FILE) -> Path:
             path = _mail(SESSION) / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
+            path.write_text(text, encoding="utf-8", newline="")
             return path
 
         def locked(self, text: str) -> Path:
             path = rules.locked_path()
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
+            path.write_text(text, encoding="utf-8", newline="")
             return path
 
         def marks(self) -> str:
@@ -266,7 +266,7 @@ def test_editing_the_session_rules_between_two_arrivals_changes_the_second_verdi
     path = rig.session_rules("ride from:beta@*\n")
     rig.stopped()
     later(0.2, lambda: rig.deliver("e1@x.invalid"))
-    later(0.6, lambda: path.write_text("ride from:gamma@*\n", encoding="utf-8"))
+    later(0.6, lambda: path.write_text("ride from:gamma@*\n", encoding="utf-8", newline=""))
     later(0.9, lambda: rig.deliver("e2@x.invalid"))
     result = run("--timeout", "3")
     assert result.exit_code == EX_PAGE, (result.stdout, result.stderr)
@@ -383,7 +383,7 @@ def test_a_bad_line_that_appears_later_is_named_once_in_the_next_ride_along(rig)
     rig.box()
     path = rig.session_rules("ride from:gamma@*\n")
     assert not any("bogus" in ln for ln in batch())
-    path.write_text("ride from:gamma@*\nbogus x:y\n", encoding="utf-8")
+    path.write_text("ride from:gamma@*\nbogus x:y\n", encoding="utf-8", newline="")
     first = [ln for ln in batch() if "bogus" in ln]
     assert len(first) == 1 and f"{path}:2:" in first[0], first
     assert not any("bogus" in ln for ln in batch()), "once, not on every tool call"
@@ -402,9 +402,9 @@ def test_a_bad_line_fixed_then_broken_again_is_named_again(rig):
     rig.box()
     path = rig.session_rules("bogus x:y\n")
     assert any("bogus" in ln for ln in batch())
-    path.write_text("ride *\n", encoding="utf-8")
+    path.write_text("ride *\n", encoding="utf-8", newline="")
     assert not any("bogus" in ln for ln in batch())
-    path.write_text("bogus x:y\n", encoding="utf-8")
+    path.write_text("bogus x:y\n", encoding="utf-8", newline="")
     assert any("bogus" in ln for ln in batch())
 
 
@@ -416,7 +416,7 @@ def test_live_layers_reread_a_file_whose_stat_differs_even_when_older(tmp_path):
     home = tmp_path / "home"
     path = _mail(SESSION) / rules.RULES_FILE
     path.parent.mkdir(parents=True)
-    path.write_text("ride from:aa@*\n", encoding="utf-8")
+    path.write_text("ride from:aa@*\n", encoding="utf-8", newline="")
     old = path.stat().st_mtime - 3600
     os.utime(path, (old, old))
     live = rules.LiveLayers("alpha", SESSION, {}, home=home, locked=tmp_path / "none")
@@ -424,7 +424,7 @@ def test_live_layers_reread_a_file_whose_stat_differs_even_when_older(tmp_path):
     loads = live.loads
     assert live.current() is live.current() and live.loads == loads, "unchanged: not re-read"
     time.sleep(0.01)
-    path.write_text("ride from:bb@*\n", encoding="utf-8")                  # same size
+    path.write_text("ride from:bb@*\n", encoding="utf-8", newline="")                  # same size
     os.utime(path, (old - 60, old - 60))                  # and OLDER
     assert [r.text for r in live.current()[0].rules] == ["ride from:bb@*"]
     assert live.loads == loads + 1
@@ -432,7 +432,7 @@ def test_live_layers_reread_a_file_whose_stat_differs_even_when_older(tmp_path):
 
 def test_live_layers_carry_the_settings(tmp_path):
     locked = tmp_path / "rules.locked"
-    locked.write_text("set operator boss@*\n", encoding="utf-8")
+    locked.write_text("set operator boss@*\n", encoding="utf-8", newline="")
     live = rules.LiveLayers("alpha", SESSION, {}, home=tmp_path / "home", locked=locked)
     # SM-727: the loader fills `configured` from the host config (SC6 here)
     assert live.current().settings == replace(SC6_SETTINGS, operator=("boss@*",))

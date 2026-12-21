@@ -125,7 +125,7 @@ def _parent(root, box, *, mid, original_to):
                         "Date: Sun, 09 Jun 2030 12:00:00 +0000",
                         "Subject: parent",
                         f"Message-ID: <{mid}>"]) + "\r\n\r\nbody\r\n")
-    (d / "new" / "1923171201.M1P1.host").write_text(raw, encoding="utf-8")
+    (d / "new" / "1923171201.M1P1.host").write_text(raw, encoding="utf-8", newline="")
     return mid
 
 

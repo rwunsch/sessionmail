@@ -11,7 +11,7 @@ import click
 from . import __version__
 from ._help import CONTEXT_SETTINGS, OrderedGroup, PageCommand, unwrapped
 from ._init import EX_USAGE
-from . import _mhs, _seat, _settings
+from . import _mhs, _seat, _settings, _stdio
 
 CAPABILITY = "memory"
 
@@ -42,6 +42,7 @@ is not 1); each verb's page (-h) gives the rest of its own codes"""
 def cli() -> None:
     """memory - a mailbox as a filesystem: labels, numbered items, never edited"""
     _seat.drop_inherited()   # first, before anything resolves
+    _stdio.utf8_on_windows()
 
 
 def _go(verb: str, argv: list[str], env: dict[str, str] | None = None) -> None:

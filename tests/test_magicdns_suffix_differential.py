@@ -32,7 +32,7 @@ JSON_OK = ('{"Version":"1.0","BackendState":"Running",'
 def cli(path: Path, body: str, *, shebang: str | None = "#!/bin/sh") -> Path:
     """An executable at PATH whose text is BODY (under SHEBANG, when given)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text((shebang + "\n" if shebang else "") + body + "\n", encoding="utf-8")
+    path.write_text((shebang + "\n" if shebang else "") + body + "\n", encoding="utf-8", newline="")
     path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     return path
 

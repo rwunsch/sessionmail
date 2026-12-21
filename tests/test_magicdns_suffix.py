@@ -56,7 +56,7 @@ def helper(request, bash_helper, tmp_path_factory) -> Path:
     if request.param == "bash":
         return bash_helper
     shim = tmp_path_factory.mktemp("magicdns-shim") / "magicdns-suffix"
-    shim.write_text(SHIM.format(python=sys.executable), encoding="utf-8")
+    shim.write_text(SHIM.format(python=sys.executable), encoding="utf-8", newline="")
     shim.chmod(0o755)
     return shim
 
@@ -91,7 +91,7 @@ def fake_tailscale(path: Path, suffix: str | None = "tail.example", *,
         lines += ["cat <<'EOF'", "{", '  "Version": "1.0",', '  "BackendState": "Running",',
                   body, '  "CurrentTailnet": {', f'    "MagicDNSSuffix": "{suffix or ""}"',
                   "  }", "}", "EOF"]
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="")
     path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     return path
 
@@ -393,7 +393,7 @@ def test_python_runs_the_port_where_bash_is_not_on_the_path(tmp_path, monkeypatc
     bins = tmp_path / "bin"
     bins.mkdir()
     fake = bins / "tailscale"
-    fake.write_text("#!/bin/sh\nprintf '%s\\n' '{\"MagicDNSSuffix\":\"nobash.example\"}'\n", encoding="utf-8")
+    fake.write_text("#!/bin/sh\nprintf '%s\\n' '{\"MagicDNSSuffix\":\"nobash.example\"}'\n", encoding="utf-8", newline="")
     fake.chmod(0o755)
     env = {**env_of(tmp_path), "PATH": str(bins)}
     seen = _ran(monkeypatch)

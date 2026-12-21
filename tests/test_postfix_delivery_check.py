@@ -29,6 +29,8 @@ import pytest
 
 from sessionmail import _setup
 
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="postfix's own check: there is no postfix on Windows")
+
 ROOT = Path(__file__).resolve().parents[1]
 CHECK = ROOT / "src" / "sessionmail" / "postfix" / "delivery-check"
 PACKAGE_WRAPPER = ROOT / "src" / "sessionmail" / "postfix" / "nm-deliver"

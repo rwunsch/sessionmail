@@ -515,7 +515,7 @@ def test_notmuch_and_python_decode_the_emitted_qp_to_the_same_bytes(mta, tmp_pat
         (db / "box" / sub).mkdir(parents=True)
     (db / "box" / "new" / "1922716800.M1P1.test").write_bytes(raw)
     config = tmp_path / "notmuch-config"
-    config.write_text(f"[database]\npath={db}\n[new]\ntags=\n[maildir]\nsynchronize_flags=false\n", encoding="utf-8")
+    config.write_text(f"[database]\npath={db}\n[new]\ntags=\n[maildir]\nsynchronize_flags=false\n", encoding="utf-8", newline="")
     nm_env = {"NOTMUCH_CONFIG": str(config), "HOME": str(tmp_path), "PATH": os.defpath}
     subprocess.run([notmuch, "new", "--quiet"], env=nm_env, check=True, capture_output=True)
     mid = msg["Message-ID"].strip().strip("<>")

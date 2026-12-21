@@ -9,6 +9,7 @@ out of the script, a git revision) is about the bash and says so with
 """
 from __future__ import annotations
 
+import os
 import sys
 from importlib.resources import as_file, files
 from pathlib import Path
@@ -40,6 +41,19 @@ def python_shim(directory: Path, *, default_map: str | None = None,
     path.write_text(SHIM.format(python=sys.executable, mark=MARK, patch=patch), encoding="utf-8")
     path.chmod(0o755)
     return path
+
+
+def command(generator: Path) -> list[str]:
+    """The words that start GENERATOR. Windows cannot exec a `#!` script (WinError 193),
+    and nobody does there: `_generator.argv` runs the port by its interpreter, as here."""
+    if os.name == "nt" and is_python(generator):
+        return [sys.executable, str(generator)]
+    return [str(generator)]
+
+
+def windows_env() -> dict[str, str]:
+    """What a hand-built environment must still hold for a program to start on Windows."""
+    return {k: os.environ[k] for k in ("SYSTEMROOT", "SYSTEMDRIVE") if k in os.environ and os.name == "nt"}
 
 
 def is_python(generator: Path) -> bool:

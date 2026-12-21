@@ -96,7 +96,7 @@ class Roots:
     def write(self, path: Path, text: str, at: datetime = SET_AT) -> Path:
         """Write PATH and stamp its mtime AT (local): the time it was set."""
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        path.write_text(text, encoding="utf-8", newline="")
         stamp = at.timestamp()
         os.utime(path, (stamp, stamp))
         return path

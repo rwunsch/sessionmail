@@ -72,7 +72,7 @@ sys.stdout.write("<sent@example.invalid>\\n")
 @pytest.fixture
 def oracle(tmp_path, monkeypatch):
     fake = tmp_path / "fake-send"
-    fake.write_text(FAKE_ORACLE.format(python=sys.executable), encoding="utf-8")
+    fake.write_text(FAKE_ORACLE.format(python=sys.executable), encoding="utf-8", newline="")
     fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
     log = tmp_path / "argv.log"
     monkeypatch.setenv("SESSIONMAIL_SEND_ORACLE", str(fake))
@@ -88,7 +88,7 @@ def oracle(tmp_path, monkeypatch):
     monkeypatch.setenv("TM_AGENT_ADDRESS", "alpha")
     monkeypatch.delenv("CLAUDE_CODE_AGENT", raising=False)
     body = tmp_path / "body.md"
-    body.write_text("dear beta\n", encoding="utf-8")
+    body.write_text("dear beta\n", encoding="utf-8", newline="")
 
     class O:
         def calls(self):
@@ -308,7 +308,7 @@ def _parent(root, box, *, mid, original_to):
                         "Date: Sun, 09 Jun 2030 12:00:00 +0000",
                         "Subject: parent",
                         f"Message-ID: <{mid}>"]) + "\r\n\r\nbody\r\n")
-    (d / "new" / "1923171201.M1P1.host").write_text(raw, encoding="utf-8")
+    (d / "new" / "1923171201.M1P1.host").write_text(raw, encoding="utf-8", newline="")
     return mid
 
 
@@ -452,7 +452,7 @@ def test_a_copy_notmuch_finds_in_ANOTHER_box_is_never_the_answer(replying, tmp_p
     bindir = tmp_path / "fakebin"
     bindir.mkdir()
     fake = bindir / "notmuch"
-    fake.write_text(f"#!/bin/sh\nprintf '%s\\n' '{theirs}' '{ours}'\n", encoding="utf-8")
+    fake.write_text(f"#!/bin/sh\nprintf '%s\\n' '{theirs}' '{ours}'\n", encoding="utf-8", newline="")
     fake.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ['PATH']}")
     r = run("beta", "-s", "re", "-f", str(replying.body), "-r", f"<{mid}>")

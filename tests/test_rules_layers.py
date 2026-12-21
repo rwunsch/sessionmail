@@ -77,7 +77,7 @@ class Roots:
 
     def write_locked(self, text: str) -> Path:
         self.locked.parent.mkdir(parents=True, exist_ok=True)
-        self.locked.write_text(text, encoding="utf-8")
+        self.locked.write_text(text, encoding="utf-8", newline="")
         return self.locked
 
     def session_file(self, sid: str = SID) -> Path:
@@ -88,7 +88,7 @@ class Roots:
 
     def write(self, path: Path, text: str) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        path.write_text(text, encoding="utf-8", newline="")
         return path
 
     def load(self, seat: str | Seat | None = "ivan", session: str | None = SID,
@@ -412,7 +412,7 @@ def test_the_default_locked_path_ignores_home_and_sessionmail_home(monkeypatch, 
     planted = tmp_path / "planted"
     for root in (planted / ".sessionkit/mail/state", planted / ".sessionmail"):
         root.mkdir(parents=True)
-        (root / "rules.locked").write_text("ride *\n", encoding="utf-8")
+        (root / "rules.locked").write_text("ride *\n", encoding="utf-8", newline="")
     monkeypatch.setenv("HOME", str(planted))
     monkeypatch.setenv("SESSIONMAIL_HOME", str(planted / ".sessionmail"))
     assert rules.account_home() == real
@@ -428,10 +428,10 @@ def test_the_default_locked_path_ignores_home_and_sessionmail_home(monkeypatch, 
     assert rules.default_locked_path() == new                    # fresh: rule 4, NEW
     (account / ".sessionkit/mail/state").mkdir(parents=True)        # the parent only
     assert rules.default_locked_path() == new
-    new.write_text("", encoding="utf-8")
+    new.write_text("", encoding="utf-8", newline="")
     assert rules.default_locked_path() == new
     (account / ".sessionmail").mkdir()
-    (account / ".sessionmail/rules.locked").write_text("", encoding="utf-8")          # a real old file
+    (account / ".sessionmail/rules.locked").write_text("", encoding="utf-8", newline="")          # a real old file
     assert rules.default_locked_path() == account / ".sessionmail" / "rules.locked"
 
 
@@ -442,7 +442,7 @@ def test_the_suite_never_reads_the_real_locked_file(tmp_path):
     path = rules.locked_path()
     assert path != rules.default_locked_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("wake! from:alerts@*\n", encoding="utf-8")
+    path.write_text("wake! from:alerts@*\n", encoding="utf-8", newline="")
     layers = load_layers(None, None, {}, home=tmp_path / "home")
     assert names(layers) == ["locked", "built-in"]
 
