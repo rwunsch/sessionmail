@@ -49,7 +49,12 @@ import tempfile
 import time
 from pathlib import Path
 
-from sessionplatform import private
+try:
+    from sessionplatform.private import mkdir as private_dir
+except ImportError:      # scripts/seat-init under a python without the kit's packages: POSIX
+    def private_dir(path: Path) -> None:
+        os.mkdir(path, 0o700)
+        os.chmod(path, 0o700)
 
 #: The birth namespace when the registry's namespaces= list names none: the
 #: same neutral fallback as the sender's and session-mail-verify's namespaces.
@@ -196,7 +201,7 @@ def generate(home: Path, address: str) -> tuple[Path, Path, str]:
     home.parent.parent.mkdir(parents=True, exist_ok=True)
     for d in (home.parent, home):
         try:
-            private.mkdir(d)
+            private_dir(d)
         except FileExistsError:
             os.chmod(d, 0o700)
     key = home / "id_ed25519"
