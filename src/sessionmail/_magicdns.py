@@ -140,10 +140,9 @@ def _ask_helper(env: Mapping[str, str]) -> str:
     if run_env is not None:
         run_env.pop(SUFFIX_VAR, None)      # blank here, so blank there
     from . import _generator             # here, not at import: it reads this module
-    cmd = _generator.argv(str(HELPER), [], os.environ if run_env is None else run_env, PORT)
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True,
-                              env=run_env, timeout=HELPER_TIMEOUT, check=False)
+        proc = _generator.run(str(HELPER), [], os.environ if run_env is None else run_env,
+                              run_env, HELPER_TIMEOUT, PORT)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise SuffixUnknown(f"no MagicDNS suffix: {HELPER} could not answer ({exc}) - "
                             f"{FIX}") from exc

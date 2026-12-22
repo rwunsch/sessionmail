@@ -227,11 +227,9 @@ def generator(env: Mapping[str, str], root: Path) -> str:
 def _run_gen(gen: str, args: list[str], env: Mapping[str, str]) -> subprocess.CompletedProcess:
     # By its own shebang; a copy that lost its execute bit in an install
     # still runs, through bash; where bash cannot run (Windows, no bash on
-    # PATH) a bash generator runs as its Python port (`_generator.argv`).
-    cmd = _generator.argv(gen, args, env)
+    # PATH) a bash generator runs as its Python port (`_generator.run`).
     try:
-        return subprocess.run(cmd, capture_output=True, text=True,
-                              env=_generator.spawn_env(env) or dict(env), timeout=GEN_TIMEOUT)
+        return _generator.run(gen, args, env, _generator.spawn_env(env) or dict(env), GEN_TIMEOUT)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise NotDelivered(f"the map generator could not run ({gen}): {exc}", EX_UNAVAILABLE)
 
