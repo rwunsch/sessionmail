@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import errno
 import os
-import stat
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 import _leaves
+from _private import owner_only
 from sessionmail import _reach, _seat
 
 SID = "7f3a0c2e-1111-2222-3333-444455556666"
@@ -54,7 +54,7 @@ def place(tmp_path, monkeypatch):
 
 
 def private(path: Path) -> bool:
-    return (path.is_dir() and stat.S_IMODE(path.stat().st_mode) == 0o700
+    return (path.is_dir() and owner_only(path)
             and (path / ".gitignore").read_text() == "*\n")
 
 
