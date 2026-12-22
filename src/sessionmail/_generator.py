@@ -37,9 +37,15 @@ never a writer. The tests pin both orders.
 """
 from __future__ import annotations
 
+import importlib
+import io
+import locale
 import os
 import shutil
+import subprocess
 import sys
+import threading
+import traceback
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -162,6 +168,51 @@ def argv(path: str, args: Sequence[str], env: Mapping[str, str],
     if executable or WINDOWS:
         return [path, *args]
     return [bash or BASH_FALLBACK, path, *args]
+
+
+def run(path: str, args: Sequence[str], env: Mapping[str, str],
+        child_env: Mapping[str, str] | None, timeout: float,
+        port: Sequence[str] | None = None) -> subprocess.CompletedProcess:
+    """`argv(PATH, ARGS, ENV, PORT)`, run with CHILD_ENV (None: this process's
+    own) and its output captured as text. Raises what `subprocess.run` does.
+
+    When the command is the Python port it runs INSIDE this process, if that
+    is the same thing: the environment it would get is this process's, and no
+    other thread is here to see the standard streams change hands. On Windows
+    a Python child costs about half a second, and one send ran four
+    (2.2 s of 2.9 s, measured 2026-12-22). TIMEOUT is the child's alone:
+    inside, the port's own limits on what it asks (`ps`, tailscale) hold."""
+    cmd = argv(path, args, env, port)
+    stand_in = list(PORT if port is None else port)
+    if cmd[:len(stand_in)] == stand_in and _same_place(child_env):
+        return _inside(stand_in[-1], cmd)
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False,
+                          env=None if child_env is None else dict(child_env))
+
+
+def _same_place(child_env: Mapping[str, str] | None) -> bool:
+    return threading.active_count() == 1 and (child_env is None or dict(child_env) == dict(os.environ))
+
+
+def _inside(module: str, cmd: list[str]) -> subprocess.CompletedProcess:
+    """MODULE's `main` with the words of CMD after `-m MODULE`, as its own
+    process would answer: a crash is exit 1 with the traceback on stderr."""
+    out, err = (io.TextIOWrapper(io.BytesIO(), encoding="utf-8", errors="replace", write_through=True)
+                for _ in range(2))
+    kept, collate = (sys.stdout, sys.stderr), locale.setlocale(locale.LC_COLLATE)
+    sys.stdout, sys.stderr = out, err
+    try:
+        code = importlib.import_module(module).main(cmd[cmd.index(module) + 1:])
+    except SystemExit as e:
+        code = e.code if isinstance(e.code, int) else int(e.code is not None)
+    except Exception:  # noqa: BLE001 - what a child's crash is to its caller
+        traceback.print_exc()
+        code = 1
+    finally:
+        sys.stdout, sys.stderr = kept
+        locale.setlocale(locale.LC_COLLATE, collate)
+    said = [s.buffer.getvalue().decode("utf-8", "replace").replace("\r\n", "\n") for s in (out, err)]
+    return subprocess.CompletedProcess(cmd, code or 0, *said)
 
 
 def _shebang(path: str) -> str | None:
