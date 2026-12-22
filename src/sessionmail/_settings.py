@@ -56,6 +56,8 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Literal, Mapping
 
+from sessionplatform import private
+
 from ._maildir import strict_mode
 
 #: The template, package data beside this module: the ONE source of what a
@@ -420,12 +422,11 @@ def make_log_dir(env: Mapping[str, str] | None = None) -> Path:
         return d
     d.parent.mkdir(parents=True, exist_ok=True)
     try:
-        d.mkdir(mode=LOG_MODE)
+        private.mkdir(d)            # LOG_MODE under any umask
     except FileExistsError:
         if not d.is_dir():
             raise
         return d                    # a racing writer made it: its mode stands
-    os.chmod(d, LOG_MODE)           # mkdir's mode is masked by the umask
     return d
 
 

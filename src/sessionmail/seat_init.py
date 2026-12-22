@@ -49,6 +49,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from sessionplatform import private
+
 #: The birth namespace when the registry's namespaces= list names none: the
 #: same neutral fallback as the sender's and session-mail-verify's namespaces.
 BIRTH_NS_FALLBACK = "session-birth@example.com"
@@ -191,9 +193,12 @@ def check_key_home(keys: Path, home: Path) -> None:
 # ── mint ─────────────────────────────────────────────────────────────────────
 
 def generate(home: Path, address: str) -> tuple[Path, Path, str]:
-    home.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(home.parent, 0o700)
-    os.chmod(home, 0o700)
+    home.parent.parent.mkdir(parents=True, exist_ok=True)
+    for d in (home.parent, home):
+        try:
+            private.mkdir(d)
+        except FileExistsError:
+            os.chmod(d, 0o700)
     key = home / "id_ed25519"
     made = run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", f"{address} seat",
                 "-f", str(key)])

@@ -39,6 +39,7 @@ from email.policy import default as default_policy
 from pathlib import Path
 
 from sessionplatform import maildir as _md
+from sessionplatform import private
 
 from . import _outside
 from ._headers import UNREADABLE, Unreadable, as_written, read_header, safe_header
@@ -362,7 +363,8 @@ def strict_mode(path: Path, *, follow_symlinks: bool = True) -> int:
 # owner's alone: 0700 directories, 0600 files, whatever the process umask
 # says. `mkdir(mode=)` and `open(mode=)` are both masked by the umask, and
 # `Path.mkdir(parents=True)` ignores `mode=` for the parents it makes, so
-# every level is made one at a time and then chmodded. What already exists is
+# every level is made one at a time (sessionplatform.private: 0700 on POSIX,
+# an access list that names the account on Windows). What already exists is
 # never touched: an existing box, or a `~/.mail` its host owner set to some
 # other mode, keeps its mode (narrowing those is a migration, not a create).
 
@@ -384,10 +386,9 @@ def make_private_dirs(path: Path) -> list[Path]:
     made: list[Path] = []
     for d in reversed(missing):
         try:
-            os.mkdir(d, DIR_MODE)
+            private.mkdir(d)
         except FileExistsError:
             continue                     # a racing maker's: not ours to chmod
-        os.chmod(d, DIR_MODE)            # mode= was umask-masked
         made.append(d)
     if not path.is_dir():                # an existing non-directory in the way
         raise NotADirectoryError(f"{path} is not a directory")

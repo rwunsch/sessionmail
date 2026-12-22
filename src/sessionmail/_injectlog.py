@@ -30,6 +30,7 @@ subprocess, no network.
 from __future__ import annotations
 
 from sessionplatform import locks as fcntl
+from sessionplatform import private
 import json
 import math
 import os
@@ -169,10 +170,9 @@ def _make(d: Path) -> None:
     with other tools' logs; only ours is private)."""
     d.parent.mkdir(parents=True, exist_ok=True)
     try:
-        d.mkdir(mode=0o700)
+        private.mkdir(d)
     except FileExistsError:
         return
-    os.chmod(d, 0o700)
 
 
 def _now() -> str:
