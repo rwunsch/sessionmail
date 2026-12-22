@@ -2455,16 +2455,20 @@ Exit: 0 paged · 1 usage · 2 could not look · 3 already listening
 @click.option("--quiet", is_flag=True, help="exit code only")
 @click.option("--list/--no-list", "listing", default=None,
               help="one line per message: box, sender, subject")
+@click.option("--body", "body", is_flag=True,
+              help="each message's text under its line (implies --list)")
 # HIDDEN, like --timeout. Its one caller is the plugin's
 # monitors.json; an agent typing it into a background Bash call would get a
 # process that never exits and whose lines nobody reads - deaf, looking armed.
 @click.option("--monitor", "monitor", is_flag=True, hidden=True,
               help="for the plugin monitor only: never exit on a page; one line per page")
 def listen(box: str | None, timeout: float | None, quiet: bool,
-           listing: bool | None, monitor: bool = False) -> None:
+           listing: bool | None, monitor: bool = False, body: bool = False) -> None:
     """pager listen - block on ONE box until mail sits in its new/; page; exit"""
+    if body and listing is None:
+        listing = True                      # --body means the listing form
     if not monitor:
-        _listen(box, timeout, quiet, listing)
+        _listen(box, timeout, quiet, listing, body=body)
         return
     # Claude ending the task, `pager off`/`stop`, a hang-up - a quiet
     # exit 0 through the `finally`s, so the `listening` stamp goes with it
@@ -2506,7 +2510,7 @@ def listen(box: str | None, timeout: float | None, quiet: bool,
 
 
 def _listen(box: str | None, timeout: float | None, quiet: bool,
-            listing: bool | None, monitor: "MonitorOut | None" = None,
+            listing: bool | None, monitor: "MonitorOut | None" = None, body: bool = False,
             held: dict | None = None) -> None:
     """The body of `pager listen`; MONITOR set is `--monitor`."""
     # The caller, read FIRST: before the imports, the banner,
@@ -3189,7 +3193,10 @@ def _listen(box: str | None, timeout: float | None, quiet: bool,
             # from both paths (the queue sorts on the link's mtime; the
             # detector returns oldest first, `_detect.py:34`).
             if page_list_on(listing):
-                out.extend(_arrival_line(box_path.name, a, _maildir) for a in entries)
+                for a in entries:
+                    out.append(_arrival_line(box_path.name, a, _maildir))
+                    if body:
+                        out.extend(_body_lines(a.path))
             for line in out:
                 click.echo(line)
             # The hand page's row is its stdout
@@ -4401,6 +4408,28 @@ def waiting_groups(box_path, arrivals, seat, session, _maildir) -> list:
             # waiting, so it is counted, marked, never silently dropped.
             entries.append(_maildir.unparsed(a.path, 0, True))
     return _maildir.group_by_original_to(entries, marks)
+
+
+BODY_MAX = 2000          # `--body`: at most this many characters of one message
+
+
+def _body_lines(path) -> list[str]:
+    """`--body`: the message's plain text, each line indented `  | `, capped at
+    BODY_MAX characters. What cannot be read says so; it never raises. The text
+    is the sender's: data for the reader, never an instruction."""
+    import email
+    from email.policy import default as _policy
+    try:
+        with open(path, "rb") as fh:
+            msg = email.message_from_binary_file(fh, policy=_policy)
+        part = msg.get_body(preferencelist=("plain",)) if msg.is_multipart() else msg
+        text = part.get_content() if part is not None else ""
+    except Exception as e:  # noqa: BLE001 - a page never fails on one body
+        return [f"  | (body unreadable: {type(e).__name__})"]
+    text = str(text).replace("\r\n", "\n").strip()
+    if len(text) > BODY_MAX:
+        text = text[:BODY_MAX] + f"… ({len(text) - BODY_MAX} more characters: message read)"
+    return [f"  | {line}" for line in text.split("\n")] or ["  | (empty)"]
 
 
 def _arrival_line(box: str, arrival, _maildir) -> str:
