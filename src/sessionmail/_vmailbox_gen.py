@@ -93,6 +93,9 @@ POSTCONF_FALLBACK = ("/usr/sbin/postconf", "/opt/homebrew/sbin/postconf")
 #: magicdns-suffix's own default for the macOS app bundle's CLI.
 BUNDLE_DEFAULT = "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
 
+#: True on native Windows (a module constant so a test can play Windows).
+WINDOWS = os.name == "nt"
+
 _ENC = "utf-8"
 _ERRS = "surrogateescape"
 
@@ -164,6 +167,19 @@ def _run(argv: list[str], *, stdin=None, stderr=subprocess.DEVNULL, env=None,
     except OSError:
         return 127, ""
     return _rc(done.returncode), done.stdout.decode(_ENC, _ERRS)
+
+
+def _session_path() -> tuple[int, str] | None:
+    """What `session path --json` answers, asked of sessiontools in this process
+    on Windows, where one more Python child costs about half a second. None
+    (ask the command) elsewhere, and when sessiontools cannot say."""
+    if not WINDOWS:
+        return None
+    try:
+        from sessiontools import paths
+        return 0, json.dumps(paths.report(None))
+    except Exception:  # noqa: BLE001 - an older or missing sessiontools: the command answers
+        return None
 
 
 def _rc(code: int) -> int:
@@ -818,7 +834,7 @@ class _Gen:
             if entry.get("source") not in ("override", "old", "new", "fresh-old", "fresh-new"):
                 continue
             path = entry.get("path")
-            if isinstance(path, str) and path.startswith("/"):
+            if isinstance(path, str) and os.path.isabs(path):
                 lines.append(path)
         del broken
         return _strip_nl("".join(p + "\n" for p in lines))
@@ -828,7 +844,7 @@ class _Gen:
         seats = sessions = ""
         session = _which("session")
         if session:
-            rc, out = _run([session, "path", "--json"], stdin=subprocess.DEVNULL)
+            rc, out = _session_path() or _run([session, "path", "--json"], stdin=subprocess.DEVNULL)
             if rc == 0:
                 out = _strip_nl(out)
                 seats = self._leaf_of("seats", out)
