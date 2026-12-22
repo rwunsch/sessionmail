@@ -659,6 +659,8 @@ def _jq_kind(v) -> str:
 
 
 _TICKS = re.compile(r"^[0-9]{1,20}$")
+#: A Windows FILETIME procStart (17-20 digits); _windows_started is in the same unit.
+_FILETIME = re.compile(r"^[0-9]{17,20}$")
 
 
 def _claimed(start, btime: str, hz: str):
@@ -667,6 +669,10 @@ def _claimed(start, btime: str, hz: str):
     if not isinstance(start, str):
         raise _JqError(f"{_jq_kind(start)} ({_jq_trunc(_jq_dump(start))}) cannot be "
                        "matched, as it is not a string")
+    if _FILETIME.search(start):
+        # Claude Code for Windows: a FILETIME, 100 ns steps since 1601-01-01 UTC.
+        # Clock ticks this long would be a machine up for millions of years.
+        return float(int(start) // 10_000_000 - 11_644_473_600)
     if _TICKS.search(start):
         if btime and hz:
             if not start.isdigit():

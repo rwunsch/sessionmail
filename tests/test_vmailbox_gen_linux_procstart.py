@@ -62,3 +62,16 @@ def test_a_wrong_tick_count_is_not_live(tmp_path):
 def test_an_overlong_digit_run_is_not_live(tmp_path):
     car = {"pid": os.getpid(), "sessionId": "s-1", "agent": "helper", "procStart": "9" * 21}
     assert _live(tmp_path, car) == []
+
+
+def test_a_windows_filetime_procstart_is_epoch_seconds_without_proc_stat():
+    # Claude Code for Windows writes procStart as a FILETIME (here 2030-06-09 17:00:00 UTC);
+    # Windows has no /proc/stat, so btime and hz are empty, as on a real Windows host.
+    from sessionmail import _vmailbox_gen as g
+    assert g._claimed("135517284000000000", "", "") == 1907254800.0
+
+
+def test_linux_clock_ticks_still_need_btime_and_hz():
+    from sessionmail import _vmailbox_gen as g
+    assert g._claimed("88300", "1900000000", "100") == 1900000883.0
+    assert g._claimed("88300", "", "") is None
