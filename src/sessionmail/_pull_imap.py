@@ -114,7 +114,7 @@ def read_password(path: Path) -> str:
     if mode & (stat.S_IRWXG | stat.S_IRWXO):
         raise BadTarget(f"password file {path} is mode {stat.S_IMODE(mode):o} - "
                         "only its owner may read it (chmod 600)")
-    secret = path.read_text().strip()
+    secret = path.read_text(encoding="utf-8").strip()
     if not secret:
         raise BadTarget(f"password file {path} is empty")
     return secret
@@ -130,7 +130,7 @@ def cursor_path(target: Target, home: Path) -> Path:
 
 def read_cursor(path: Path) -> tuple[int, int] | None:
     try:
-        validity, uid = path.read_text().split()[:2]
+        validity, uid = path.read_text(encoding="utf-8").split()[:2]
         return int(validity), int(uid)
     except (OSError, ValueError):
         return None

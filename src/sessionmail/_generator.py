@@ -186,7 +186,7 @@ def run(path: str, args: Sequence[str], env: Mapping[str, str],
     stand_in = list(PORT if port is None else port)
     if cmd[:len(stand_in)] == stand_in and _same_place(child_env):
         return _inside(stand_in[-1], cmd)
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False,
+    return subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout, check=False,
                           env=None if child_env is None else dict(child_env))
 
 

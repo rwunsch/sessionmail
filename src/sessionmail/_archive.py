@@ -104,7 +104,7 @@ def _read_sidecar(f: Path) -> dict | None:
     is Unknown."""
     for attempt in (1, 2):
         try:
-            car = json.loads(f.read_text())
+            car = json.loads(f.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return None
         except (OSError, ValueError):
@@ -180,7 +180,7 @@ def read_maps(paths: list[Path] | None, what: str) -> str:
     out = []
     for p in paths:
         try:
-            out.append(p.read_text())
+            out.append(p.read_text(encoding="utf-8"))
         except OSError as exc:
             raise Unknown(f"{what} map {p} unreadable: {exc.strerror or exc}") from None
     return "".join(out)
@@ -360,7 +360,7 @@ def ledger_last(archive: Path) -> dict[str, list[str]]:
     """Each box's LAST ledger line, split: its state is the second field."""
     last: dict[str, list[str]] = {}
     try:
-        text = (archive / LEDGER).read_text()
+        text = (archive / LEDGER).read_text(encoding="utf-8")
     except OSError:
         return last
     for line in text.splitlines():
@@ -382,7 +382,7 @@ def lock_owner(archive: Path) -> str | None:
     if not lock.is_dir():
         return None
     try:
-        text = (lock / "owner").read_text().strip()
+        text = (lock / "owner").read_text(encoding="utf-8").strip()
     except OSError:
         text = ""
     m = re.search(r"pid=(\d+)", text)
@@ -398,7 +398,7 @@ def take_lock(archive: Path, actor: str) -> None:
     except FileExistsError:
         raise Held(f"{lock_owner(archive)}. Never removed by this tool: if no run is live, "
                    f"the host owner runs: rm -f {lock}/owner && rmdir {lock}") from None
-    (lock / "owner").write_text(f"pid={os.getpid()} session={actor} since={_iso(time.time())}\n")
+    (lock / "owner").write_text(f"pid={os.getpid()} session={actor} since={_iso(time.time())}\n", encoding="utf-8")
 
 
 def release_lock(archive: Path) -> None:
@@ -461,7 +461,7 @@ def notmuch_problem(cfg: Path, archive: Path, env: dict[str, str]) -> str | None
     home = Path(env.get("HOME") or Path.home())
     cp = configparser.ConfigParser(interpolation=None, strict=False)
     try:
-        cp.read_string(cfg.read_text())
+        cp.read_string(cfg.read_text(encoding="utf-8"))
     except (OSError, configparser.Error) as exc:
         return f"notmuch config {cfg} unreadable: {exc}"
     db = (cp.get("database", "mail_root", fallback="") or cp.get("database", "path", fallback="")

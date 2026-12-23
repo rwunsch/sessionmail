@@ -685,7 +685,7 @@ def profile_step(mail_root: Path, env: Mapping[str, str]) -> Step:
 
     def apply() -> str:
         # A plain replace: the template's `new.ignore` holds a regex `$`.
-        body = PROFILE_TEMPLATE.read_text().replace("${database_path}", str(mail_root))
+        body = PROFILE_TEMPLATE.read_text(encoding="utf-8").replace("${database_path}", str(mail_root))
         if not _settings._publish(target, body.encode()):
             raise Failed(f"{target} appeared while setup ran: it is never written over")
         return f"wrote {target} (database.path={mail_root})"
@@ -754,7 +754,7 @@ def pins_hook_dir(profile: Path) -> bool:
     answers its XDG fallback exactly as it answers a pin. A file that
     cannot be read pins nothing, so the hook step refuses."""
     try:
-        text = profile.read_text()
+        text = profile.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return False
     section = ""
@@ -1105,7 +1105,7 @@ def render_nm_deliver(config: Path | str) -> bytes:
     why = config_path_problem(value)
     if why:
         raise ValueError(f"the notmuch config {value!r} cannot be baked into nm-deliver: {why}")
-    lines = PACKAGED_NM_DELIVER.read_text().split("\n")
+    lines = PACKAGED_NM_DELIVER.read_text(encoding="utf-8").split("\n")
     at = [i for i, line in enumerate(lines) if line == NM_DELIVER_MARK]
     if len(at) != 1:
         raise ValueError(f"{PACKAGED_NM_DELIVER} holds {len(at)} `{NM_DELIVER_MARK}` lines, "

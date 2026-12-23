@@ -376,7 +376,7 @@ def listening_pid(session: str, env: dict[str, str] | None = None) -> int | None
     if root is None:
         return None
     try:
-        pid = int((root / _seat.STAMPS_DIR / _seat.LISTENING_STAMP).read_text().strip())
+        pid = int((root / _seat.STAMPS_DIR / _seat.LISTENING_STAMP).read_text(encoding="utf-8").strip())
     except (OSError, ValueError):
         return None
     return pid if _seat._pid_alive(pid) else None

@@ -292,7 +292,7 @@ def main(argv: list[str] | None = None) -> int:
             "use --password-file")
         return EX_COULD_NOT_WATCH
     try:
-        password = open(os.path.expanduser(args.password_file)).read().strip()
+        password = open(os.path.expanduser(args.password_file), encoding="utf-8").read().strip()
     except OSError as exc:
         say(f"password file: {exc}")
         return EX_COULD_NOT_WATCH

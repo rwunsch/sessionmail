@@ -1857,7 +1857,7 @@ def write_listening(seat: Seat, session: str, pid: int) -> Path:
     path = d / LISTENING_STAMP
     tmp = d / f".{LISTENING_STAMP}.{os.getpid()}"
     try:
-        tmp.write_text(f"{pid}\n")
+        tmp.write_text(f"{pid}\n", encoding="utf-8")
         os.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
@@ -1973,7 +1973,7 @@ def clear_listening(seat: Seat, session: str, pid: int) -> None:
     written its own pid over it)."""
     path = stamp_dir(seat, session) / LISTENING_STAMP
     try:
-        if path.read_text().strip() == str(pid):
+        if path.read_text(encoding="utf-8").strip() == str(pid):
             path.unlink()
     except (OSError, ValueError):
         pass
@@ -2151,7 +2151,7 @@ def _stamped_elsewhere(session: str, env: dict[str, str] | None = None) -> dict[
             if sid == session:
                 continue
             try:
-                pid = int(path.read_text().strip())
+                pid = int(path.read_text(encoding="utf-8").strip())
             except (OSError, ValueError):
                 continue
             if pid not in found and _pid_alive(pid):
@@ -2205,7 +2205,7 @@ def is_listening(seat: Seat, session: str, ps=None) -> int | None:
     injectable for tests."""
     path = stamp_dir(seat, session) / LISTENING_STAMP
     try:
-        pid = int(path.read_text().strip())
+        pid = int(path.read_text(encoding="utf-8").strip())
     except (OSError, ValueError):
         pid = None
     if pid is not None:
@@ -2247,7 +2247,7 @@ def other_listener(seat: Seat | None, session: str, ps=None) -> int | None:
         p = ppid[p]
         mine.add(p)
     try:
-        pid = int((stamp_dir(seat, session) / LISTENING_STAMP).read_text().strip())
+        pid = int((stamp_dir(seat, session) / LISTENING_STAMP).read_text(encoding="utf-8").strip())
     except (OSError, ValueError, NoIdentity):
         pid = None
     if (pid is not None and pid not in mine and _pid_alive(pid)

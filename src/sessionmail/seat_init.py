@@ -160,7 +160,7 @@ def check_registry(registry: Path) -> tuple[Path, str]:
     signers = registry / "allowed_signers"
     if not signers.is_file():
         raise Refused(f"--registry {registry}: no allowed_signers file")
-    found = [m.group(2) for m in map(SESSION_LINE.match, signers.read_text().splitlines()) if m]
+    found = [m.group(2) for m in map(SESSION_LINE.match, signers.read_text(encoding="utf-8").splitlines()) if m]
     if not found:
         raise Refused(f"{signers}: no @session line with namespaces= to copy (the "
                       f"list comes from the registry, never a copy kept here)")
@@ -213,7 +213,7 @@ def generate(home: Path, address: str) -> tuple[Path, Path, str]:
     os.replace(home / "id_ed25519.pub", pub)     # no `seat` beside it: probe 8c
     os.chmod(key, 0o600)
     os.chmod(pub, 0o600)
-    return key, pub, " ".join(pub.read_text().split()[:2])
+    return key, pub, " ".join(pub.read_text(encoding="utf-8").split()[:2])
 
 
 def birth_cert(home: Path, key: Path, sid: str, publine: str, address: str,
@@ -223,7 +223,7 @@ def birth_cert(home: Path, key: Path, sid: str, publine: str, address: str,
     cert = home / "birth-cert.txt"
     cert.write_text(f"session-birth-v1\nsession-id: {sid}\npubkey: {publine}\n"
                     f"born: {time.strftime('%Y-%m-%dT%H:%M:%S%z')}\nagent: {address}\n"
-                    f"machine: {machine}\nkind: seat\n")
+                    f"machine: {machine}\nkind: seat\n", encoding="utf-8")
     signed = run(["ssh-keygen", "-Y", "sign", "-f", str(key), "-n", birth_ns, str(cert)])
     if signed.returncode != 0:
         raise RuntimeError(f"the birth cert could not be signed: {signed.stderr.strip()}")

@@ -57,7 +57,7 @@ def _read(path: Path) -> dict[str, int]:
     if not path.exists():
         return {}
     found = {}
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if not line or line.startswith("#"):
             continue
         m = _SAMPLE.match(line)
@@ -83,14 +83,14 @@ def count(reason: str, removed: int, env: dict[str, str] | None = None) -> str:
     if not d.is_dir():
         return ""
     try:
-        with open(d / f".{FILE}.lock", "a") as lock:
+        with open(d / f".{FILE}.lock", "a", encoding="utf-8") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             path = d / FILE
             values = _read(path)
             values[_sent(reason)] = values.get(_sent(reason), 0) + 1
             values[REMOVED] = values.get(REMOVED, 0) + max(0, removed)
             tmp = d / f".{FILE}.tmp"
-            tmp.write_text(_render(values))
+            tmp.write_text(_render(values), encoding="utf-8")
             os.replace(tmp, path)
     except Exception as e:   # best effort: ANY failure is a notice
         return f"message send: counter not written: {e}"

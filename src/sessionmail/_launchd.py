@@ -472,7 +472,7 @@ def answers(job: Job, env: Mapping[str, str]) -> bool:
     socket, never the caller's SSH_AUTH_SOCK."""
     ssh_add = shutil.which("ssh-add", path=env.get("PATH", "")) or "/usr/bin/ssh-add"
     try:
-        with open(job.pub) as f:
+        with open(job.pub, encoding="utf-8") as f:
             blob = f.read().split()[1]
     except (OSError, IndexError):
         return False
@@ -502,7 +502,7 @@ def _log_tail(job: Job) -> str:
     FALLBACK: drop the old-path read in the next release, 0.3.3."""
     for path in (job.log, job.old_log):
         try:
-            with open(path, errors="replace") as f:
+            with open(path, errors="replace", encoding="utf-8") as f:
                 lines = f.read().splitlines()[-LOG_TAIL:]
         except FileNotFoundError:
             continue

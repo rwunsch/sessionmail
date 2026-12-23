@@ -553,7 +553,7 @@ def sidecar_status(pid: int, session: str, env: Mapping[str, str] | None = None)
     from sessionmail import _seat  # lazy: no I/O, and no import cost, at import
     try:
         data = json.loads((_seat.sidecar_dir(dict(env) if env is not None else None)
-                           / f"{pid}.json").read_text())
+                           / f"{pid}.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     if not isinstance(data, dict):
@@ -580,7 +580,7 @@ def read_stamp(session: str, env: Mapping[str, str] | None = None) -> dict | Non
     if p is None:
         return None
     try:
-        data = json.loads(p.read_text())
+        data = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     if (not isinstance(data, dict) or data.get("version") != STAMP_VERSION
@@ -599,7 +599,7 @@ def write_stamp(session: str, data: dict, env: Mapping[str, str] | None = None) 
         raise OSError(f"no session id ({session!r}), so no stamp")
     _seat.make_dir(p.parent, session, dict(env) if env is not None else None)
     tmp = p.with_name(f".{STAMP}.{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n")
+    tmp.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     os.replace(tmp, p)
     return p
 

@@ -227,7 +227,7 @@ def ssh_verify(path: Path, key: BoxKey) -> bool:
     armor = f"{_BEGIN}\n" + "\n".join(textwrap.wrap(blob, 70)) + f"\n{_END}\n"
     with tempfile.TemporaryDirectory(prefix="sessionmail-verify-") as tmp:
         sig = Path(tmp) / "msg.sig"
-        sig.write_text(armor)
+        sig.write_text(armor, encoding="utf-8")
         try:
             done = subprocess.run(
                 [tool, "-Y", "verify", "-f", str(key.allowed_signers), "-I", key.principal,

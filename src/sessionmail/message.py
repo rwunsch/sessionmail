@@ -21,7 +21,7 @@ import time
 import json
 from pathlib import Path
 
-from . import (__version__, _archive, _boxes, _fresh, _maildir, _mhs, _notmuch, _reach, _seat, _send, _subscribe,
+from . import (__version__, _archive, _boxes, _fresh, _maildir, _mhs, _notmuch, _reach, _seat, _send, _stdio, _subscribe,
                _settings, _setup, _subscription, _tokens, _why)
 from ._help import CONTEXT_SETTINGS, OrderedGroup, PageCommand, unwrapped
 from ._stub import stub
@@ -60,6 +60,7 @@ Exit: 0 ok · 1 usage · 2 refused · 3 the MTA did not accept it"""
 def cli() -> None:
     """message - send, list, tree, read, mark and verify mail in an agent maildir"""
     _seat.drop_inherited()   # first, before anything resolves
+    _stdio.utf8_on_windows()
 
 
 def _reply_from(parent_id: str, declared: str) -> tuple[str, str]:

@@ -981,7 +981,7 @@ def read_boxes(path: Path) -> list[str]:
     unique; a line that is not a box name is skipped. [] when PATH cannot be
     read."""
     try:
-        lines = path.read_text().splitlines()
+        lines = path.read_text(encoding="utf-8").splitlines()
     except OSError:
         return []
     out = []
@@ -995,7 +995,7 @@ def read_boxes(path: Path) -> list[str]:
 def _take_lock(state_dir: Path):
     """The state dir's lock, held: the open file, or None when another
     puller holds it (said in the log, with its pid)."""
-    lock = open(state_dir / "puller.lock", "a+")
+    lock = open(state_dir / "puller.lock", "a+", encoding="utf-8")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
