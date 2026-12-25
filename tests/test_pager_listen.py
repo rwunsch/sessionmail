@@ -1251,7 +1251,7 @@ def test_a_caller_that_goes_at_once_never_leaves_an_orphan(rig, sid, tmp_path):
 
 
 @pytest.mark.parametrize("comm, leader, orphan", [
-    ("Relay(499)\n", False, True), ("Relay(499)\n", True, False), ("bash\n", False, False), (None, False, False)])
+    ("Relay(499)\n", False, True), ("Relay(499)\n", True, False), ("Relay\n", False, True), ("Relayed\n", False, False), ("bash\n", False, False), (None, False, False)])
 def test_on_wsl_an_orphan_goes_to_the_consoles_relay(monkeypatch, comm, leader, orphan):
     """WSL2, 2026-12-25: the adopter was pid 498, `Relay(499)`, so the listener took it for its caller."""
     from pathlib import Path

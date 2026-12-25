@@ -2512,11 +2512,11 @@ def listen(box: str | None, timeout: float | None, quiet: bool,
 
 def _wsl_orphan(parent: int) -> bool:
     """Is PARENT the process WSL hands an orphan to? Not pid 1 there: each console has a
-    `Relay(N)` (its command line `/init`) that adopts what is orphaned under it. What the
+    `Relay(N)` or `Relay` (its command line `/init`) that adopts what is orphaned under it. What the
     Relay started itself (`wsl -e pager listen`) leads its own session and is no orphan."""
     try:
         comm = Path(f"/proc/{parent}/comm").read_text(encoding="utf-8")
-        return comm.startswith("Relay(") and os.getsid(0) != os.getpid()
+        return (comm.strip() == "Relay" or comm.startswith("Relay(")) and os.getsid(0) != os.getpid()
     except (OSError, UnicodeError, AttributeError):    # no /proc, gone, or no sessions (Windows)
         return False
 
