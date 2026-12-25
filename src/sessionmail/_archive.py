@@ -272,7 +272,7 @@ class Ctx:
         try:
             res = subprocess.run(_generator.argv(gen, ["--print-valias", "--root",
                                                        str(self.mail_root)], self.env),
-                                 capture_output=True, text=True,
+                                 capture_output=True, text=True, encoding="utf-8",
                                  env=_generator.spawn_env(self.env) or self.env, timeout=120)
         except (OSError, subprocess.SubprocessError) as exc:
             raise Unknown(f"--print-valias could not run: {exc}") from None

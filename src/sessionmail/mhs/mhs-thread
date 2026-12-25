@@ -73,7 +73,7 @@ def sh(args, resolve=False):
         if not resolve:
             return ""
     try:
-        return subprocess.run(args, capture_output=True, text=True).stdout
+        return subprocess.run(args, capture_output=True, text=True, encoding="utf-8").stdout
     except FileNotFoundError:
         # No notmuch on PATH. `memory ls|tree|cat` refuses this in
         # `_mhs.run` before the script starts; this is the same refusal for
@@ -2077,7 +2077,7 @@ def main():
         if not fn:
             sys.exit("memory: boot item has no readable file")
         try:
-            v = subprocess.run([*VERIFY, fn], capture_output=True, text=True,
+            v = subprocess.run([*VERIFY, fn], capture_output=True, text=True, encoding="utf-8",
                                timeout=VERIFY_TIMEOUT)
         except subprocess.TimeoutExpired:
             sys.exit("memory: REFUSING boot item — session-mail-verify timed out after %gs"

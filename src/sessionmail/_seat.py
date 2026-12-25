@@ -1279,7 +1279,7 @@ def idle_seconds(session: str, now: float | None = None) -> float | None:
     state: str | None = None
     try:
         res = subprocess.run(["session", "get", "idle", session, "--json"],
-                             capture_output=True, text=True, timeout=3)
+                             capture_output=True, text=True, encoding="utf-8", timeout=3)
         if res.returncode == 0 and res.stdout.strip():
             answer = json.loads(res.stdout)
             value = float(answer["idle"])
@@ -1810,7 +1810,7 @@ def claude_age(pid: int) -> float | None:
     import subprocess
     try:
         out = subprocess.run(["ps", "-p", str(pid), "-o", "etime="],
-                             capture_output=True, text=True, timeout=2).stdout.strip()
+                             capture_output=True, text=True, encoding="utf-8", timeout=2).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         return None
     return etime_seconds(out)
@@ -2006,7 +2006,7 @@ def _ps(*which: str) -> tuple[dict[int, int], dict[int, str]]:
     cmd: dict[int, str] = {}
     try:
         out = subprocess.run(["ps", *which, "-o", "pid=,ppid=,command="],
-                             capture_output=True, text=True, timeout=2).stdout
+                             capture_output=True, text=True, encoding="utf-8", timeout=2).stdout
     except (OSError, subprocess.TimeoutExpired):
         return ppid, cmd
     for line in out.splitlines():
@@ -2583,7 +2583,7 @@ def _postfix_maps(parameter: str) -> list[str] | None:
     import subprocess
     try:
         out = subprocess.run(["postconf", "-h", parameter], capture_output=True,
-                             text=True, timeout=5).stdout
+                             text=True, encoding="utf-8", timeout=5).stdout
     except (OSError, subprocess.SubprocessError):
         return None
     return [m for m in out.replace(",", " ").split()
@@ -2595,7 +2595,7 @@ def _postconf_value(parameter: str) -> str | None:
     import subprocess
     try:
         return subprocess.run(["postconf", "-h", parameter], capture_output=True,
-                              text=True, timeout=5).stdout.strip() or None
+                              text=True, encoding="utf-8", timeout=5).stdout.strip() or None
     except (OSError, subprocess.SubprocessError):
         return None
 
@@ -2652,7 +2652,7 @@ def _postmap_lookup(key: str, maps: list[str]) -> tuple[str, str] | None:
     import subprocess
     for m in maps:
         try:
-            res = subprocess.run(["postmap", "-q", key, m], capture_output=True, text=True,
+            res = subprocess.run(["postmap", "-q", key, m], capture_output=True, text=True, encoding="utf-8",
                                  timeout=5)
         except (OSError, subprocess.SubprocessError):
             continue
@@ -2866,7 +2866,7 @@ def _run_generator(root: Path, env: dict[str, str] | None,
     t0 = _time.monotonic()
     try:
         proc = subprocess.Popen(_generator.argv(gen, ["--root", str(mailroot), *extra], env),
-                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8",
                                 env=_generator.spawn_env(env))
     except OSError as exc:
         return False, f"generator could not start ({gen}): {exc}"

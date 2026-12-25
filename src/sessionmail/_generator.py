@@ -186,7 +186,7 @@ def run(path: str, args: Sequence[str], env: Mapping[str, str],
     stand_in = list(PORT if port is None else port)
     if cmd[:len(stand_in)] == stand_in and _same_place(child_env):
         return _inside(stand_in[-1], cmd)
-    return subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout, check=False,
+    return subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="surrogateescape", timeout=timeout, check=False,
                           env=None if child_env is None else dict(child_env))
 
 
@@ -197,7 +197,7 @@ def _same_place(child_env: Mapping[str, str] | None) -> bool:
 def _inside(module: str, cmd: list[str]) -> subprocess.CompletedProcess:
     """MODULE's `main` with the words of CMD after `-m MODULE`, as its own
     process would answer: a crash is exit 1 with the traceback on stderr."""
-    out, err = (io.TextIOWrapper(io.BytesIO(), encoding="utf-8", errors="replace", write_through=True)
+    out, err = (io.TextIOWrapper(io.BytesIO(), encoding="utf-8", errors="surrogateescape", write_through=True)
                 for _ in range(2))
     kept, collate = (sys.stdout, sys.stderr), locale.setlocale(locale.LC_COLLATE)
     sys.stdout, sys.stderr = out, err
@@ -205,13 +205,15 @@ def _inside(module: str, cmd: list[str]) -> subprocess.CompletedProcess:
         code = importlib.import_module(module).main(cmd[cmd.index(module) + 1:])
     except SystemExit as e:
         code = e.code if isinstance(e.code, int) else int(e.code is not None)
+    except subprocess.TimeoutExpired:
+        raise                       # a program the port asked hangs: run()'s timeout to the caller
     except Exception:  # noqa: BLE001 - what a child's crash is to its caller
         traceback.print_exc()
         code = 1
     finally:
         sys.stdout, sys.stderr = kept
         locale.setlocale(locale.LC_COLLATE, collate)
-    said = [s.buffer.getvalue().decode("utf-8", "replace").replace("\r\n", "\n") for s in (out, err)]
+    said = [s.buffer.getvalue().decode("utf-8", "surrogateescape").replace("\r\n", "\n") for s in (out, err)]
     return subprocess.CompletedProcess(cmd, code or 0, *said)
 
 

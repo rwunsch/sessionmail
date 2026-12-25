@@ -414,7 +414,7 @@ def _diverged() -> list[str]:
             continue
         try:
             done = subprocess.run([candidate, "--version"],
-                                  capture_output=True, text=True, timeout=5)
+                                  capture_output=True, text=True, encoding="utf-8", timeout=5)
             seen[real] = (done.stdout or "").strip() or "unreadable"
         except (OSError, subprocess.TimeoutExpired):
             seen[real] = "unreadable"

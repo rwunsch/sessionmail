@@ -94,3 +94,26 @@ def test_a_crash_is_exit_1_with_its_traceback(no_bash, monkeypatch):
 def test_where_bash_runs_the_script_nothing_changes(children):
     ran = _generator.run(str(_generator.PACKAGED), ["--capabilities"], os.environ, None, 60)
     assert ran.returncode == 0 and len(children) == 1 and _generator.PORT[1] not in children[0]
+
+
+def test_a_program_the_port_asks_that_hangs_is_a_timeout_not_an_empty_answer(monkeypatch):
+    from sessionmail import _vmailbox_gen
+    hang = [sys.executable, "-c", "import time; time.sleep(30)"]
+    with pytest.raises(subprocess.TimeoutExpired):
+        _vmailbox_gen._run(hang, timeout=0.3)
+    monkeypatch.setattr(_vmailbox_gen, "main", lambda argv: _vmailbox_gen._run(hang, timeout=0.3)[0])
+    kept = sys.stdout, sys.stderr
+    with pytest.raises(subprocess.TimeoutExpired):
+        _generator._inside("sessionmail._vmailbox_gen", ["python", "-m", "sessionmail._vmailbox_gen"])
+    assert (sys.stdout, sys.stderr) == kept
+
+
+def test_a_name_that_is_not_utf8_comes_back_as_its_own_bytes(monkeypatch):
+    from sessionmail import _vmailbox_gen
+
+    def main(argv):
+        sys.stdout.buffer.write(b"box\xff\tpath\n")
+        return 0
+    monkeypatch.setattr(_vmailbox_gen, "main", main)
+    done = _generator._inside("sessionmail._vmailbox_gen", ["python", "-m", "sessionmail._vmailbox_gen"])
+    assert done.stdout.encode("utf-8", "surrogateescape") == b"box\xff\tpath\n" and done.returncode == 0

@@ -320,5 +320,5 @@ def oracle_env(renderer: str | None, env: dict[str, str] | None = None) -> dict[
 
 
 def run(command: list[str], env: dict[str, str] | None = None) -> tuple[int, str, str]:
-    done = subprocess.run(command, capture_output=True, text=True, env=env)
+    done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", env=env)
     return done.returncode, done.stdout, done.stderr

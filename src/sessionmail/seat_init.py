@@ -112,17 +112,17 @@ def own_hooks(repo: Path) -> str:
     cannot be read."""
     git = ["git", "-C", str(repo)]
     local = subprocess.run([*git, "config", "--local", "--includes", "--type=path", "--get",
-                            "core.hooksPath"], capture_output=True, text=True)
+                            "core.hooksPath"], capture_output=True, text=True, encoding="utf-8")
     if local.returncode not in (0, 1):   # 1 is "not set"
         raise RuntimeError(local.stderr.strip() or f"git config exit {local.returncode}")
     named = local.stdout.rstrip("\n") if local.returncode == 0 else ""
     if named and Path(named).is_absolute():
         return named
     where = ["--show-toplevel"] if named else ["--path-format=absolute", "--git-common-dir"]
-    base = subprocess.run([*git, "rev-parse", *where], capture_output=True, text=True)
+    base = subprocess.run([*git, "rev-parse", *where], capture_output=True, text=True, encoding="utf-8")
     if base.returncode != 0 and named:   # a bare repo: hooks run in the git dir
         base = subprocess.run([*git, "rev-parse", "--path-format=absolute", "--git-dir"],
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, encoding="utf-8")
     if base.returncode != 0 or not base.stdout.strip():
         raise RuntimeError(base.stderr.strip() or f"git rev-parse exit {base.returncode}")
     return str(Path(base.stdout.strip()) / (named or "hooks"))
@@ -133,7 +133,7 @@ def run(argv: list[str], *, drop: tuple[str, ...] = (), **kw) -> subprocess.Comp
     here, and $SSH_AUTH_SOCK (the user's launchd agent under launchd) is dropped,
     with any variable named in DROP."""
     env = {k: v for k, v in os.environ.items() if k != "SSH_AUTH_SOCK" and k not in drop}
-    return subprocess.run(argv, capture_output=True, text=True, env=env, **kw)
+    return subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", env=env, **kw)
 
 
 def loose(path: Path) -> bool:

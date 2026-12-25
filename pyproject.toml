@@ -21,7 +21,7 @@ dependencies = [
     "mcp>=2.2.0",
     "pymdown-extensions>=10.0",
     "sessiontools>=0.3.3",
-    "sessionplatform>=0.1.0",
+    "sessionplatform>=0.2.0",
 ]
 
 # One package, three commands (OpenSpec spec package):

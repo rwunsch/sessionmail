@@ -158,9 +158,16 @@ def _strip_nl(text: str) -> str:
     return text.rstrip("\n")
 
 
+#: Seconds for one program the generator asks (`ps`, `postconf`, `session`,
+#: `message`): under _drop.GEN_TIMEOUT, which cannot stop a port run in-process.
+RUN_TIMEOUT = 20.0
+
+
 def _run(argv: list[str], *, stdin=None, stderr=subprocess.DEVNULL, env=None,
-         timeout: float | None = None) -> tuple[int, str]:
-    """ARGV's exit code and stdout. 127 when it cannot be run, as a shell says."""
+         timeout: float | None = RUN_TIMEOUT) -> tuple[int, str]:
+    """ARGV's exit code and stdout. 127 when it cannot be run, as a shell says.
+    One that does not answer in time raises TimeoutExpired: taken for "no answer"
+    it would mean another mail root, or no postfix to look out for."""
     try:
         done = subprocess.run(argv, stdin=stdin, stdout=subprocess.PIPE, stderr=stderr,
                               env=env, timeout=timeout, check=False)

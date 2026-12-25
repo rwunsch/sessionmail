@@ -133,7 +133,7 @@ def _run_git(cwd: Path, args: list[str]) -> subprocess.CompletedProcess:
     try:
         pins = _pins(cwd, args)
         return subprocess.run(["git", "-C", str(cwd), *pins, *args], capture_output=True,
-                              text=True, check=False, env=env)
+                              text=True, encoding="utf-8", check=False, env=env)
     except OSError as exc:  # no git at all: the same answer as "not a repository"
         return subprocess.CompletedProcess(["git", *args], 127, "", str(exc))
     except RuntimeError as exc:  # the repo's own hooks dir could not be read

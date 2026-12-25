@@ -182,7 +182,7 @@ def sh(args, resolve=False):
         if not resolve:
             return ""
     try:
-        p = subprocess.run(args, capture_output=True, text=True, env=CHILD_ENV)
+        p = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", env=CHILD_ENV)
     except FileNotFoundError:
         # Deliberately NOT the raw exception text: it carries "[Errno 2]" and
         # a path, which reads as a broken checkout (the lesson:
@@ -252,7 +252,7 @@ def ext_cache_version():
     argv, how, _ = lib_command("mail-ext", "version")
     try:
         p = subprocess.run(argv, capture_output=True,
-                           text=True, env=CHILD_ENV)
+                           text=True, encoding="utf-8", env=CHILD_ENV)
     except OSError as e:
         sys.exit(f"memory wake: cannot run {how} ({e}) — the stamp-cache library needs bash. The "
                  f"library itself is present at {lib}; this is the "
@@ -302,7 +302,7 @@ def classify_exts(exts):
     argv, how, _ = lib_command("mail-ext", "classify")
     try:
         p = subprocess.run(argv, input="\n".join(exts) + "\n",
-                           capture_output=True, text=True, env=CHILD_ENV)
+                           capture_output=True, text=True, encoding="utf-8", env=CHILD_ENV)
     except OSError as e:
         sys.exit(f"memory wake: cannot run {how} ({e}) — the classification library needs bash. The "
                  f"library itself is present at {lib}; this is the "
@@ -371,7 +371,7 @@ def require_box(box, root):
     argv, how, _ = lib_command("mail-box", base, root)
     try:
         p = subprocess.run(argv, capture_output=True,
-                           text=True, env=CHILD_ENV)
+                           text=True, encoding="utf-8", env=CHILD_ENV)
     except OSError as e:
         # Only the INTERPRETER can fail here: the library was just confirmed
         # present, and a library bash itself cannot read is bash's error (rc
@@ -409,7 +409,7 @@ def env_root(env=None):
         exe = shutil.which("message", path=env.get("PATH", ""))
         if exe:
             try:
-                p = subprocess.run([exe, "path", "--root"], capture_output=True, text=True,
+                p = subprocess.run([exe, "path", "--root"], capture_output=True, text=True, encoding="utf-8",
                                    env=dict(env), timeout=10)
                 given = p.stdout.strip() if p.returncode == 0 else ""
             except (OSError, subprocess.SubprocessError):

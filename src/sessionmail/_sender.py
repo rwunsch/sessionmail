@@ -954,7 +954,7 @@ def notmuch_files(root: Path, ids: set[str], env: Mapping[str, str], *,
             timeout = min(timeout, left)
         try:
             res = subprocess.run([*prefix, "search", "--output=files", id_term(bare)],
-                                 capture_output=True, text=True, timeout=timeout,
+                                 capture_output=True, text=True, encoding="utf-8", timeout=timeout,
                                  env=child)
         except (OSError, subprocess.SubprocessError):
             return found                       # no index to ask: the walk answers
@@ -1206,7 +1206,7 @@ def preflight(req: Request, host: str, env: Mapping[str, str],
     maps: list[str] = []
     if postconf is not None:
         done = subprocess.run([postconf, "-h", "virtual_mailbox_maps", "virtual_alias_maps"],
-                              capture_output=True, text=True, env=dict(env))
+                              capture_output=True, text=True, encoding="utf-8", env=dict(env))
         maps = done.stdout.replace(",", " ").split()
     if not maps:
         return
@@ -1246,7 +1246,7 @@ def _relay(value: str, addr: str, postmap: str, postconf: str | None,
     domain = relay_domain(env)
     if not domain:
         return None
-    done = subprocess.run([postconf, "-h", "transport_maps"], capture_output=True, text=True,
+    done = subprocess.run([postconf, "-h", "transport_maps"], capture_output=True, text=True, encoding="utf-8",
                           env=dict(env))
     probe = f"{addr.partition('@')[0]}@{domain}"      # a regexp map keys the address,
     if not any(subprocess.run([postmap, "-q", key, m], capture_output=True,   # a hash map the domain
