@@ -1250,6 +1250,22 @@ def test_a_caller_that_goes_at_once_never_leaves_an_orphan(rig, sid, tmp_path):
     assert "pager listen: the caller went" in errfile.read_text()
 
 
+@pytest.mark.parametrize("comm, leader, orphan", [
+    ("Relay(499)\n", False, True), ("Relay(499)\n", True, False), ("bash\n", False, False), (None, False, False)])
+def test_on_wsl_an_orphan_goes_to_the_consoles_relay(monkeypatch, comm, leader, orphan):
+    """WSL2, 2026-12-25: the adopter was pid 498, `Relay(499)`, so the listener took it for its caller."""
+    from pathlib import Path
+
+    def read(self, *a, **k):
+        assert str(self) == "/proc/498/comm"
+        if comm is None:
+            raise FileNotFoundError(self)
+        return comm
+    monkeypatch.setattr(Path, "read_text", read)
+    monkeypatch.setattr(os, "getsid", lambda pid: os.getpid() if leader else 1)
+    assert pager._wsl_orphan(498) is orphan
+
+
 def test_an_orphan_at_start_returns_at_once_and_says_so(rig, monkeypatch):
     """SM-150 fix-002: parent already pid 1 (init / launchd) when `listen`
     starts = the caller is gone. A stated exit and one stderr line, and

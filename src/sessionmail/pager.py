@@ -2510,6 +2510,17 @@ def listen(box: str | None, timeout: float | None, quiet: bool,
             signal.signal(sig, handler)
 
 
+def _wsl_orphan(parent: int) -> bool:
+    """Is PARENT the process WSL hands an orphan to? Not pid 1 there: each console has a
+    `Relay(N)` (its command line `/init`) that adopts what is orphaned under it. What the
+    Relay started itself (`wsl -e pager listen`) leads its own session and is no orphan."""
+    try:
+        comm = Path(f"/proc/{parent}/comm").read_text(encoding="utf-8")
+        return comm.startswith("Relay(") and os.getsid(0) != os.getpid()
+    except (OSError, UnicodeError, AttributeError):    # no /proc, gone, or no sessions (Windows)
+        return False
+
+
 def _listen(box: str | None, timeout: float | None, quiet: bool,
             listing: bool | None, monitor: "MonitorOut | None" = None, body: bool = False,
             held: dict | None = None) -> None:
@@ -2570,11 +2581,11 @@ def _listen(box: str | None, timeout: float | None, quiet: bool,
         ctx.exit(EX_UNSUPPORTED)
         return
 
-    if parent == ORPHAN_PARENT:
+    if parent == ORPHAN_PARENT or _wsl_orphan(parent):
         # Gone before even this line: an orphan already. Nothing is born,
         # stamped or mailed for a caller that is not there to hear it.
         stop(f"the caller went before the listener started (parent is pid "
-             f"{ORPHAN_PARENT}); returning rather than waiting alone", EX_CALLER_GONE)
+             f"{parent}); returning rather than waiting alone", EX_CALLER_GONE)
         return
 
     session = _seat.session_id()
